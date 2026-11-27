@@ -131,6 +131,7 @@ extension PlayerView {
                     lineWidth: 3
                 )
             }
+            .hoverEffect()   // iPad pointer
             .accessibilityLabel(playerViewModel.isPlaying ? "Pause" : "Play")
             .accessibilityValue(playerViewModel.isTransportWaiting ? "Loading" : "")
             // Batch 490 (REVIEW 2026-11-11 A1): as Driving Mode's Play already does —
@@ -243,6 +244,7 @@ extension PlayerView {
         // instead of letting them fall back to the skip intervals ⟲/⟳ already provide.
         // Same 46pt frames either way, so the row doesn't reflow.
         .disabled(!enabled)
+        .hoverEffect()   // iPad pointer: the custom key style still gets a hover highlight
         .accessibilityLabel(Text(label))
     }
 

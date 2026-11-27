@@ -629,6 +629,15 @@ final class WatchAudiobookshelfAPI {
         try await postNoResponse("/api/session/\(pc(sessionId))/sync", body: body)
     }
 
+    /// Batch 499 (REVIEW 2026-11-11 F6): `POST /api/session/local-all`; nil when the request failed.
+    func syncLocalSessions(_ request: WatchLocalSessionsRequest) async -> [WatchLocalSessionResult]? {
+        struct Response: Decodable { let results: [WatchLocalSessionResult] }
+        guard let body = try? JSONEncoder().encode(request),
+              let data = try? await send(path: "/api/session/local-all", method: "POST", body: body),
+              let decoded = try? JSONDecoder().decode(Response.self, from: data) else { return nil }
+        return decoded.results
+    }
+
     func closeSession(sessionId: String, currentTime: Double, timeListened: Double, duration: Double) async throws {
         let body = WatchSyncSessionRequest(currentTime: currentTime, timeListened: timeListened, duration: duration)
         try await postNoResponse("/api/session/\(pc(sessionId))/close", body: body)

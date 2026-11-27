@@ -97,6 +97,8 @@ enum SettingsRow {
     static let cellularStreaming = "playback.cellularStreaming"
     static let autoplayNext = "playback.autoplayNext"
     static let autoContinueSeries = "playback.autoContinueSeries"
+    // Batch 499 (REVIEW 2026-11-11 F18)
+    static let carPlayAutoResume = "playback.carPlayAutoResume"
     static let keepScreenAwake = "playback.keepScreenAwake"
     static let haptics = "playback.haptics"
 
@@ -163,6 +165,8 @@ enum SettingsRow {
     // Batch 495 (REVIEW 2026-11-11 D6): the series turned on for auto-download.
     static let seriesAutoDownload = "downloads.seriesAutoDownload"
     static let storage = "downloads.storage"
+    // Batch 499 (REVIEW 2026-11-11 F21)
+    static let storageCap = "downloads.storageCap"
 
     // Diagnostics
     static let syncStatus = "diagnostics.sync"
@@ -362,6 +366,7 @@ enum SettingsSearchIndex {
         SettingsSearchEntry(title: String(localized: "Stream on cellular"), keywords: ["cellular", "streaming", "mobile data"], localizedKeywords: String(localized: "cellular, streaming, mobile data", comment: "Settings search keywords for 'Stream on cellular', comma-separated. Translate each term and add common synonyms; keep commas between terms."), page: .playback, row: SettingsRow.cellularStreaming),
         SettingsSearchEntry(title: String(localized: "Autoplay next"), keywords: ["autoplay", "queue"], localizedKeywords: String(localized: "autoplay, queue", comment: "Settings search keywords for 'Autoplay next', comma-separated. Translate each term and add common synonyms; keep commas between terms."), page: .playback, row: SettingsRow.autoplayNext),
         SettingsSearchEntry(title: String(localized: "Auto-continue series"), keywords: ["series", "auto-continue", "up next", "autoplay"], localizedKeywords: String(localized: "series, auto-continue, up next, autoplay", comment: "Settings search keywords for 'Auto-continue series', comma-separated. Translate each term and add common synonyms; keep commas between terms."), page: .playback, row: SettingsRow.autoContinueSeries),
+        SettingsSearchEntry(title: String(localized: "Resume when CarPlay connects"), keywords: ["carplay", "car", "resume", "auto"], localizedKeywords: String(localized: "carplay, car, resume, auto", comment: "Settings search keywords for 'Resume when CarPlay connects', comma-separated. Translate each term and add common synonyms; keep commas between terms."), page: .playback, row: SettingsRow.carPlayAutoResume),
         SettingsSearchEntry(title: String(localized: "Keep screen awake"), keywords: ["screen", "awake", "wake lock"], localizedKeywords: String(localized: "screen, awake, wake lock", comment: "Settings search keywords for 'Keep screen awake', comma-separated. Translate each term and add common synonyms; keep commas between terms."), page: .playback, row: SettingsRow.keepScreenAwake),
         SettingsSearchEntry(title: String(localized: "Haptics"), keywords: ["haptic", "vibration", "chapter tick"], localizedKeywords: String(localized: "haptic, vibration, chapter tick", comment: "Settings search keywords for 'Haptics', comma-separated. Translate each term and add common synonyms; keep commas between terms."), page: .playback, row: SettingsRow.haptics),
 
@@ -417,6 +422,7 @@ enum SettingsSearchIndex {
         SettingsSearchEntry(title: String(localized: "Auto-download"), keywords: ["auto-download", "auto download", "continue listening"], localizedKeywords: String(localized: "auto-download, auto download, continue listening", comment: "Settings search keywords for 'Auto-download', comma-separated. Translate each term and add common synonyms; keep commas between terms."), page: .downloads, row: SettingsRow.autoDownload),
         SettingsSearchEntry(title: String(localized: "Wi-Fi only downloads"), keywords: ["wifi", "cellular", "download on wifi"], localizedKeywords: String(localized: "wifi, cellular, download on wifi", comment: "Settings search keywords for 'Wi-Fi only downloads', comma-separated. Translate each term and add common synonyms; keep commas between terms."), page: .downloads, row: SettingsRow.wifiOnly),
         SettingsSearchEntry(title: String(localized: "Auto-delete finished"), keywords: ["delete", "finished", "storage"], localizedKeywords: String(localized: "delete, finished, storage", comment: "Settings search keywords for 'Auto-delete finished', comma-separated. Translate each term and add common synonyms; keep commas between terms."), page: .downloads, row: SettingsRow.autoDeleteFinished),
+        SettingsSearchEntry(title: String(localized: "Keep downloads under"), keywords: ["storage", "limit", "cap", "space", "gb"], localizedKeywords: String(localized: "storage, limit, cap, space, gb", comment: "Settings search keywords for 'Keep downloads under', comma-separated. Translate each term and add common synonyms; keep commas between terms."), page: .downloads, row: SettingsRow.storageCap),
         // Batch 490 (REVIEW 2026-11-11 D3): renamed with the row, which now clears covers on disk too.
         SettingsSearchEntry(title: String(localized: "Clear cover cache"), keywords: ["cache", "storage", "clear", "covers", "artwork", "images"], localizedKeywords: String(localized: "cache, storage, clear, covers, artwork, images", comment: "Settings search keywords for 'Clear cover cache', comma-separated. Translate each term and add common synonyms; keep commas between terms."), page: .downloads, row: SettingsRow.imageCache),
         // Batch 490 (REVIEW 2026-11-11 N3)

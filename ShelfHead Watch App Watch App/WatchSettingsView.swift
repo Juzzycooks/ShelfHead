@@ -36,6 +36,8 @@ struct SettingsView: View {
     // SwiftUI's view invalidation working correctly. See `WatchStore`'s own doc
     // comment for why the concrete-class shape was chosen over an existential.
     @Environment(WatchStore.self) private var store
+    // Batch 499 (F28a): opt-in, off by default.
+    @AppStorage(WatchKeepCurrentBook.defaultsKey) private var keepCurrentBook = false
 
     var body: some View {
         List {
@@ -106,10 +108,26 @@ struct SettingsView: View {
                         .font(WatchMetrics.contentRowTitleFont(weight: .medium))
                         .foregroundStyle(WatchTheme.primaryText)
                 }
+
+                // Batch 499 (REVIEW 2026-11-11 F28a): off by default; downloads the book most
+                // recently in progress when on Wi-Fi and charging, never removing another book.
+                Toggle(isOn: $keepCurrentBook) {
+                    Text("Keep Current Book")
+                        .font(WatchMetrics.contentRowTitleFont(weight: .medium))
+                        .foregroundStyle(WatchTheme.primaryText)
+                }
+                .onChange(of: keepCurrentBook) { _, isOn in
+                    guard isOn else { return }
+                    WatchKeepCurrentBook.scheduleNextRefresh()
+                    Task { await WatchKeepCurrentBook.run() }
+                }
             } header: {
                 Text("Downloads")
             } footer: {
-                Text("Wi\u{2011}Fi Only applies to downloads you start after turning it on.")
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Wi\u{2011}Fi Only applies to downloads you start after turning it on.")
+                    Text("Keep Current Book downloads your book in progress while this Watch is on Wi\u{2011}Fi and charging. It never removes another download to make room.")
+                }
             }
 
             // Critique 2026-10-06 (colorize/harden): these rows only show values, so they

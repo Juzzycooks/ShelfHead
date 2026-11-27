@@ -75,6 +75,11 @@ extension PlayerView {
                             Haptics.selection()
                             showTranscriptSearch = true
                         } label: { Label("Search in Book\u{2026}", systemImage: "text.magnifyingglass") }
+                        // Batch 499 (REVIEW 2026-11-11 F24): the whole transcript, following playback.
+                        Button {
+                            Haptics.selection()
+                            showFullTranscript = true
+                        } label: { Label("Read Transcript\u{2026}", systemImage: "text.alignleft") }
                         // Batch 428: on-device recap and "I zoned out" (iOS 26+). Shown even when Apple
                         // Intelligence is off; the sheet then says why (HIG: explain, don't hide).
                         if #available(iOS 26.0, *) {

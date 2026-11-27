@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import ShelfHead
 
@@ -41,5 +42,20 @@ final class PlayerFoldTests: XCTestCase {
         XCTAssertEqual(panes.gap, 40)
         XCTAssertEqual(panes.second, 760)
         XCTAssertEqual(panes.first + panes.gap + panes.second, 800)
+    }
+
+    func testSideBySideNeedsRegularWidthLandscapeAndRoom() {
+        let landscape = CGSize(width: 1194, height: 834)
+        let fold = PlayerFold.sideBySide(in: landscape, horizontalSizeClass: .regular)
+        XCTAssertEqual(fold?.runsVertically, true)
+        let panes = fold?.panes(in: landscape)
+        XCTAssertEqual(panes?.first, 597)
+        XCTAssertEqual(panes?.gap, 0)
+        XCTAssertEqual(panes?.second, 597)
+        // Portrait, compact width, a near-square Stage Manager window and a narrow one all keep the column.
+        XCTAssertNil(PlayerFold.sideBySide(in: CGSize(width: 834, height: 1194), horizontalSizeClass: .regular))
+        XCTAssertNil(PlayerFold.sideBySide(in: landscape, horizontalSizeClass: .compact))
+        XCTAssertNil(PlayerFold.sideBySide(in: CGSize(width: 900, height: 800), horizontalSizeClass: .regular))
+        XCTAssertNil(PlayerFold.sideBySide(in: CGSize(width: 780, height: 400), horizontalSizeClass: .regular))
     }
 }

@@ -114,6 +114,7 @@ enum SettingsExport {
         SettingsKeys.smartRewind,
         SettingsKeys.sleepFadeOut,
         SettingsKeys.autoDeleteFinished,
+        SettingsKeys.downloadStorageCapGB,   // Batch 499 F21
         SettingsKeys.keepScreenAwake,
         SettingsKeys.allowCellularStreaming,
         SettingsKeys.hapticsEnabled,
@@ -202,6 +203,8 @@ enum SettingsExport {
         SettingsKeys.streamWithURLToken,                   // security: opt-in token-in-URL behaviour shouldn't silently propagate
         SettingsKeys.perBookSpeed,                         // per-book state, not a global preference
         SettingsKeys.perBookChapterSkip,                   // per-book state, not a global preference
+        SettingsKeys.perBookSkipIntervals,                 // per-book state, not a global preference (Batch 499 F22)
+        SettingsKeys.autoResumeOnCarPlay,                  // sound: an import must never turn on something that starts playback (Batch 499 F18)
         SettingsKeys.scheduledSleepTimerSuppressedUntil,   // transient device-local timestamp, not a preference
         SettingsKeys.seenHomeBrowseSections,               // one-time Home migration bookkeeping
         SettingsKeys.homeBrowseSeenMigrated,                // one-time Home migration bookkeeping

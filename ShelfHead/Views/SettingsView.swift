@@ -636,6 +636,28 @@ struct AppleWatchSettingsSection: View {
                     }
                 }
             }
+
+            // Batch 499 (REVIEW 2026-11-11 F30): an SSO account's Watch would otherwise borrow
+            // this iPhone's one-hour token. A second browser sign-in gives it a session of its own.
+            if WatchSetupModel.offersOwnSignIn(usesSingleSignOn: model.usesSingleSignOn, status: status) {
+                Button {
+                    Task { await model.giveWatchOwnSignIn() }
+                } label: {
+                    settingRow("person.badge.key", "Give Apple Watch Its Own Sign-In")
+                }
+                .disabled(!model.isReachable || model.ownSignInState == .working)
+                .accessibilityHint("Signs in again with single sign-on so the Watch keeps its own session")
+                switch model.ownSignInState {
+                case .sent:
+                    SettingsCaption(text: "Signed in. Check your Watch.")
+                case .cancelled:
+                    SettingsCaption(text: "Sign-in cancelled.")
+                case .failed:
+                    SettingsCaption(text: "Couldn’t give the Watch its own sign-in. Open ShelfHead on it and try again.")
+                case .idle, .working:
+                    SettingsCaption(text: "Your account uses single sign-on, so the Watch only borrows this iPhone’s sign-in. Signing in once more here gives it one of its own that lasts without the iPhone.")
+                }
+            }
         } header: {
             RetroSectionHeader(title: "On Your Watch")
         } footer: {
@@ -656,7 +678,7 @@ struct AppleWatchSettingsSection: View {
             RetroSectionHeader(title: "What the Watch Can Do")
         }
         .listRowBackground(Color.shelfCard)
-        .task { model.refresh() }
+        .task { model.refresh(); await model.refreshAccountKind() }
     }
 
     private func capabilityRow(icon: String, title: LocalizedStringResource, detail: LocalizedStringResource) -> some View {

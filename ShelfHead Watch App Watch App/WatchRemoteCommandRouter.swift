@@ -215,6 +215,69 @@ final class WatchRemoteCommandRouter {
         }
     }
 
+    // MARK: - App Intents (Batch 499, REVIEW 2026-11-11 F15)
+
+    /// Batch 499 (REVIEW 2026-11-11 F15): what the Watch App Intents (`WatchPlaybackIntents.swift`) ask for.
+    enum IntentAction: Equatable {
+        case resume, pause, toggle, skipForward, skipBackward
+        case sleepTimer(WatchSleepTimerOption)
+    }
+
+    /// Batch 499: what an intent run did, so the intent can answer in words.
+    enum IntentOutcome: Equatable {
+        case performed
+        /// Resume while playing, or Pause while paused: nothing to do, and not an error.
+        case alreadyInState
+        /// No book loaded on whichever side owns playback; intents never pick a book or start new sound.
+        case nothingLoaded
+    }
+
+    /// Pure decision half of `performIntent(_:)`. `hasBook` is "the owning side has a loaded book"
+    /// (companion: a mirrored playback state; standalone: `isLoaded`).
+    nonisolated static func intentOutcome(for action: IntentAction, hasBook: Bool, isPlaying: Bool) -> IntentOutcome {
+        guard hasBook else { return .nothingLoaded }
+        switch action {
+        case .resume: return isPlaying ? .alreadyInState : .performed
+        case .pause: return isPlaying ? .performed : .alreadyInState
+        case .toggle, .skipForward, .skipBackward, .sleepTimer: return .performed
+        }
+    }
+
+    /// Batch 499 (F15): a minutes value from a Siri/Shortcuts sleep-timer request, kept to a sane range.
+    nonisolated static func clampedSleepMinutes(_ minutes: Int) -> Int { min(max(minutes, 1), 180) }
+
+    /// Batch 499 (F15): runs an intent action through the same paths as the Now Playing buttons and the
+    /// remote commands: the phone relay in companion mode (`WatchConnectivityStore`), the engine in
+    /// standalone. Mode is read now, at invocation time, like `dispatch(_:)`.
+    func performIntent(_ action: IntentAction) async -> IntentOutcome {
+        switch currentOwner {
+        case .companion:
+            let store = WatchConnectivityStore.shared
+            let state = store.playbackState
+            let outcome = Self.intentOutcome(for: action, hasBook: state != nil, isPlaying: state?.isPlaying ?? false)
+            guard outcome == .performed else { return outcome }
+            switch action {
+            case .resume, .pause, .toggle: store.togglePlayPause()
+            case .skipForward: store.forward()
+            case .skipBackward: store.rewind()
+            case .sleepTimer(let option): store.setSleepTimer(option)
+            }
+            return outcome
+        case .standalone:
+            let engine = WatchStore.shared.standalone
+            let outcome = Self.intentOutcome(for: action, hasBook: engine.isLoaded, isPlaying: engine.isPlaying)
+            guard outcome == .performed else { return outcome }
+            switch action {
+            case .resume: await engine.resume(acknowledgingSpeakerRoute: false)
+            case .pause, .toggle: engine.togglePlayPause()
+            case .skipForward: engine.skipForward()
+            case .skipBackward: engine.skipBackward()
+            case .sleepTimer(let option): engine.setSleepTimer(option)
+            }
+            return outcome
+        }
+    }
+
     // MARK: - Now Playing ownership
 
     /// The only place in the Watch app that assigns `nowPlayingInfo`. A write from

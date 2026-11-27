@@ -34,8 +34,17 @@ struct MiniPlayerView: View {
     // mounted continuously across tab switches, and the thing that usually re-renders
     // it (`playerViewModel.progress`) stops ticking while paused — exactly when
     // someone is likely to go change the interval in Settings.
-    @AppStorage(SettingsKeys.skipBackwardInterval) private var skipBackwardInterval: Double = 15
-    @AppStorage(SettingsKeys.skipForwardInterval) private var skipForwardInterval: Double = 30
+    @AppStorage(SettingsKeys.skipBackwardInterval) private var globalSkipBackwardInterval: Double = 15
+    @AppStorage(SettingsKeys.skipForwardInterval) private var globalSkipForwardInterval: Double = 30
+    // Batch 499 (REVIEW 2026-11-11 F22): the stored values are the globals; the per-book override
+    // (JSON string, so a change re-renders this view) is applied in the computed pair below.
+    @AppStorage(SettingsKeys.perBookSkipIntervals) private var perBookSkipJSON: String = ""
+    private var effectiveSkip: SkipIntervals {
+        SkipIntervals.effective(json: perBookSkipJSON, itemId: playerViewModel.currentBook?.id,
+                                globalBack: globalSkipBackwardInterval, globalForward: globalSkipForwardInterval)
+    }
+    private var skipBackwardInterval: Double { effectiveSkip.back }
+    private var skipForwardInterval: Double { effectiveSkip.forward }
     // Design-direction pass (17 Aug 2026): these were a local `@ScaledMetric`
     // spelling of "book title in a row" / "the line under it" — the exact two roles
     // `DesignTokens.swift`'s `Typo.rowTitle`/`Typo.rowSubtitle` already exist to name
@@ -117,6 +126,7 @@ struct MiniPlayerView: View {
                 miniPlayerContent
             }
             .buttonStyle(.plain)
+            .hoverEffect()   // iPad pointer
             // Critique 2026-10-05 (Mini player): composite label. The per-second values
             // (chapter countdown, sleep minutes) are deliberately left out so VoiceOver
             // isn't re-announcing a changing label; the visible line carries them.

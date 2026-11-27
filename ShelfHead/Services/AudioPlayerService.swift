@@ -134,6 +134,7 @@ final class AudioPlayerService {
     /// Batch 495 (REVIEW 2026-11-11 P4): `PlayerViewModel` shows the notice through its
     /// failed-start path (root alert, Driving Mode's status line) when this reports true.
     @ObservationIgnored var onStreamLostChanged: ((Bool) -> Void)?
+    private var transcodeRetriedSessionId: String?       // Batch 499 (F11): the session already given its one transcode retry
     private var isAdvancingTrack = false                  // guards against double-firing the end-of-track advance
     /// Live-updated by `refreshAudioProcessing()` when volume boost/tone-control
     /// settings change mid-playback; nil when no processing is attached to the current
@@ -500,6 +501,7 @@ final class AudioPlayerService {
         let session = sessionResolvingChapterOverride(rawSession, itemId: newItemId)
         currentSession = session
         currentItemId = session.libraryItemId ?? session.libraryItem?.id
+        refreshSkipIntervals()   // Batch 499 (REVIEW 2026-11-11 F22): this book's own skip intervals
         if !mixtapeDriving { resumedFromMixtapeClip = false }   // Review 4 Low (quick play-pause): a fresh load isn't at a clip position
         // Review 3 High 3: a new session loaded by anything but the mixtape ends the post-mixtape
         // suppression (the previous clip session was closed out above, still suppressed).
@@ -673,6 +675,7 @@ final class AudioPlayerService {
         // item was ready — a stream that dies mid-book — is seen here too, not only through
         // `failedToPlayToEndTimeNotification`. It is replaced/invalidated wherever the item
         // is (`loadAndPlayTrack`, `stop`, the media-services rebuild).
+        let isLocalTrack = resolved.url.isFileURL   // Batch 499 (F11): downloads stay direct
         let alreadyReady = playerItem.status == .readyToPlay
         do {
             statusObservation = playerItem.observe(\.status, options: [.new]) { [weak self] item, _ in
@@ -690,6 +693,7 @@ final class AudioPlayerService {
                 // the token never reaches either even in that mode. A bare `print` would have
                 // bypassed that redaction entirely.
                 let errorDescription = item.error?.localizedDescription
+                let itemError = item.error   // Batch 499 (REVIEW 2026-11-11 F11): for the transcode-fallback decision
                 // CRIT-3 follow-up: same fix as the seek-completion handler above —
                 // unwrap the weak capture here, before creating the `Task`, rather
                 // than referencing the captured-var `self` from inside it.
@@ -722,6 +726,15 @@ final class AudioPlayerService {
                         // `.paused`), so the reconciliation has to be asked for here.
                         self.scheduleUnexpectedPauseCheck()
                         if failedAfterReady { self.handleStreamFailure() }
+                        // Batch 499 (REVIEW 2026-11-11 F11): a format failure before the item ever became
+                        // ready, on a streamed direct-play book → one retry as an HLS transcode.
+                        else if Self.shouldRetryWithTranscode(
+                            error: itemError, isLocalFile: isLocalTrack,
+                            playMethod: self.currentSession?.playMethod,
+                            mediaType: self.currentSession?.mediaType,
+                            alreadyRetried: self.transcodeRetriedSessionId == self.currentSession?.id) {
+                            self.retryWithTranscode()
+                        }
                     default:
                         break
                     }
@@ -731,6 +744,62 @@ final class AudioPlayerService {
         if alreadyReady { applyPendingItemStart() }
 
         updateNowPlaying()
+    }
+
+    // MARK: - Transcode fallback (Batch 499, REVIEW 2026-11-11 F11)
+
+    /// Whether an AVPlayerItem failure means "the device can't decode this file" (so an HLS
+    /// transcode is worth one try) rather than a network/auth failure. Checked against Apple's
+    /// `AVError` docs: `fileFormatNotRecognized`, `decoderNotFound`, `formatUnsupported`,
+    /// `undecodableMediaData`, `incompatibleAsset`. The error (or its underlying error) must be in
+    /// `AVFoundationErrorDomain`. Deliberately excluded: `failedToLoadMediaData`,
+    /// `contentIsNotAuthorized`, `serverIncorrectlyConfigured` and URL errors, which a transcode won't fix.
+    nonisolated static func isFormatFailure(_ error: Error?) -> Bool {
+        guard let error else { return false }
+        let codes: Set<Int> = [
+            AVError.Code.fileFormatNotRecognized.rawValue, AVError.Code.decoderNotFound.rawValue,
+            AVError.Code.formatUnsupported.rawValue, AVError.Code.undecodableMediaData.rawValue,
+            AVError.Code.incompatibleAsset.rawValue
+        ]
+        var current: NSError? = error as NSError
+        var depth = 0
+        while let ns = current, depth < 4 {
+            if ns.domain == AVFoundationErrorDomain, codes.contains(ns.code) { return true }
+            current = ns.userInfo[NSUnderlyingErrorKey] as? NSError
+            depth += 1
+        }
+        return false
+    }
+
+    /// One retry, streamed books only: not a local file, still a direct-play session (ABS
+    /// `playMethod` 0 = direct play, 1 = direct stream, 2 = transcode, 3 = local), not a podcast
+    /// episode (the episode id isn't carried on `PlaybackSession`), and not already retried.
+    nonisolated static func shouldRetryWithTranscode(
+        error: Error?, isLocalFile: Bool, playMethod: Int?, mediaType: String?, alreadyRetried: Bool
+    ) -> Bool {
+        guard !isLocalFile, !alreadyRetried, isFormatFailure(error) else { return false }
+        guard mediaType != "podcast" else { return false }
+        return playMethod == nil || playMethod == 0 || playMethod == 1
+    }
+
+    /// Closes the failed direct session and plays the server's HLS stream from the same spot.
+    /// The server also closes any open session for this user + device when a new one starts
+    /// (`PlaybackSessionManager.startSession`), so the explicit close is belt and braces.
+    private func retryWithTranscode() {
+        guard let failed = currentSession, let itemId = currentItemId else { return }
+        transcodeRetriedSessionId = failed.id
+        let resumeAt = currentTime
+        ShelfLog.error(.playback, "Direct play failed on format; retrying once with a server transcode")
+        Task { @MainActor in
+            guard let fresh = try? await AudiobookshelfAPI.shared.startPlaybackSession(itemId: itemId, forceTranscode: true),
+                  self.currentSession?.id == failed.id else {
+                // Transcode unavailable (no ffmpeg, offline): the existing failure state stands.
+                return
+            }
+            // The new session's id is marked so a second failure doesn't loop.
+            self.transcodeRetriedSessionId = fresh.id
+            self.startPlayback(session: fresh, startTime: resumeAt)
+        }
     }
 
     /// Applies whatever start work the current (now `.readyToPlay`) item still owes:
@@ -1172,8 +1241,10 @@ final class AudioPlayerService {
 
     /// Re-read skip intervals from settings and update the lock-screen controls.
     func refreshSkipIntervals() {
-        skipForwardInterval = SettingsStore.skipForwardInterval
-        skipBackwardInterval = SettingsStore.skipBackwardInterval
+        // Batch 499 (REVIEW 2026-11-11 F22): the current book's override, else the globals.
+        let effective = SettingsStore.resolvedSkipIntervals(forItem: currentItemId)
+        skipForwardInterval = effective.forward
+        skipBackwardInterval = effective.back
         // Batch 327: harmless either way (nothing is listening to these commands on a
         // session-backend launch), but gated to keep the either/or clean — on iOS 27
         // the intervals reach the system through `NowPlayingSessionModel.commands`,
@@ -2399,6 +2470,9 @@ final class AudioPlayerService {
                 updatedAt: Date().timeIntervalSince1970)
             trackWrite(Task { [weak self] in
                 await PendingProgressQueue.shared.record(entry)
+                // Batch 499 (REVIEW 2026-11-11 F6): the listening time too, so it reaches the server's stats.
+                await OfflineListeningStore.shared.record(
+                    scope: scope, itemId: itemId, currentTime: ct, duration: dur, listened: listened)
                 self?.refreshPendingProgressCount()
             })
             return
@@ -2822,7 +2896,11 @@ final class AudioPlayerService {
                 conflictThreshold: conflictThreshold,
                 downloadedItemIds: downloaded)
             self?.refreshPendingProgressCount()
-            guard !pending.isEmpty else { return }
+            guard !pending.isEmpty else {
+                // Batch 499 (REVIEW 2026-11-11 F6): connectivity is confirmed; send offline listening sessions.
+                await OfflineListeningUploader.upload(scope: scope)
+                return
+            }
             for entry in pending {
                 // Review 2 Medium 4 (30 October 2026): re-check before every send; the account
                 // can switch between iterations. Nothing is cleared.
@@ -2870,6 +2948,9 @@ final class AudioPlayerService {
             // the loop above has landed (or failed and stayed queued) — the count after
             // `drain` only reflects eviction, not the successful pushes this loop just did.
             self?.refreshPendingProgressCount()
+            // Batch 499 (REVIEW 2026-11-11 F6): after the progress pushes, so each PATCH has bumped the
+            // server's progress `updatedAt` and the sessions only add listening time.
+            await OfflineListeningUploader.upload(scope: scope)
         })
     }
 
@@ -3218,8 +3299,8 @@ final class AudioPlayerService {
             rate: Double(playbackRate),
             // WATCH-3: so the widget's skip buttons can show the real configured
             // interval instead of a hardcoded 15/30.
-            skipBackwardInterval: SettingsStore.skipBackwardInterval,
-            skipForwardInterval: SettingsStore.skipForwardInterval,
+            skipBackwardInterval: skipBackwardInterval,   // Batch 499 (F22): effective for this book
+            skipForwardInterval: skipForwardInterval,
             sleepTimerActive: sleepTimerOption != .off,
             sleepTimerDefaultMinutes: SettingsStore.defaultSleepTimerMinutes,
             // So the large widget's chapter row can show a title next to its skip

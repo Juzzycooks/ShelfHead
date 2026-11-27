@@ -57,6 +57,20 @@ enum WidgetLibraryPublisher {
         commit(payload)
     }
 
+    /// Batch 499 (REVIEW 2026-11-11 F17): publish today's listening, the goal and the streak for
+    /// the goal/streak widget. Only nudges WidgetKit when the figures changed.
+    static func publishListeningGoal(todaySeconds: Double?, streakDays: Int, now: Date = Date()) {
+        let payload = SharedListeningGoal.Payload(todaySeconds: todaySeconds ?? 0,
+                                                  goalMinutes: SettingsStore.dailyListeningGoalMinutes,
+                                                  streakDays: streakDays, savedAt: now)
+        let previous = SharedListeningGoal.read()
+        // Compare everything but the stamp, so a refresh with the same figures costs no reload.
+        var comparable = previous
+        comparable?.savedAt = payload.savedAt
+        SharedListeningGoal.write(payload)
+        if comparable != payload { WidgetCenter.shared.reloadAllTimelines() }
+    }
+
     /// Sign-out / account switch. The published set is per-account by nature — leaving one
     /// account's books pickable while another is signed in would be both wrong and a
     /// small privacy leak onto the Home Screen.

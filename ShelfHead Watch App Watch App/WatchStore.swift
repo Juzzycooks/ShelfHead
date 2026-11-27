@@ -321,6 +321,8 @@ final class WatchStore {
             guard authState != oldValue else { return }
             // Batch 496 (REVIEW 2026-11-11 W13): a new session answers "Signed out on iPhone".
             if authState == .active, signedOutOnPhone { setSignedOutOnPhone(false) }
+            // Batch 499 (F28b): requests from the iPhone that arrived before this Watch had a session.
+            if authState == .active { Task { await WatchDownloadRequestInbox.drain() } }
             // After the current synchronous step, so `sessionKind` set alongside is included.
             Task { @MainActor in self.publishSetupReport() }
         }

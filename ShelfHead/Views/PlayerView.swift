@@ -150,6 +150,8 @@ struct PlayerView: View {
     /// sizing still keys off `usesAccessibilityLayout`, and Driving Mode and the folded
     /// layout are separate views, unaffected.
     @Environment(\.verticalSizeClass) private var verticalSizeClass
+    /// iPad landscape side-by-side layout (`PlayerFold.sideBySide`): the container's width class.
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     var usesScrollingColumnLayout: Bool {
         Self.usesScrollingColumn(isAccessibilitySize: usesAccessibilityLayout,
                                  verticalSizeClass: verticalSizeClass)
@@ -169,6 +171,8 @@ struct PlayerView: View {
     @State var showChapterSkip = false
     /// Batch 424: Search in Book (transcript search).
     @State var showTranscriptSearch = false
+    /// Batch 499 (REVIEW 2026-11-11 F24): the full transcript sheet.
+    @State var showFullTranscript = false
     /// Batch 426: the quote-clip editor.
     @State var showClipEditor = false
     /// Batch 455: the book club, composing a post at the current position.
@@ -215,8 +219,17 @@ struct PlayerView: View {
     // happened to re-render it. `@AppStorage` on the same keys is the pattern already
     // used everywhere else in the app that reads these two settings (see
     // `PlaybackSettingsSection`), so this adopts that instead of inventing a third way.
-    @AppStorage(SettingsKeys.skipBackwardInterval) var skipBackwardInterval: Double = 15
-    @AppStorage(SettingsKeys.skipForwardInterval) var skipForwardInterval: Double = 30
+    @AppStorage(SettingsKeys.skipBackwardInterval) var globalSkipBackwardInterval: Double = 15
+    @AppStorage(SettingsKeys.skipForwardInterval) var globalSkipForwardInterval: Double = 30
+    // Batch 499 (REVIEW 2026-11-11 F22): the stored values are the globals; the per-book override
+    // (JSON string, so a change re-renders this view) is applied in the computed pair below.
+    @AppStorage(SettingsKeys.perBookSkipIntervals) var perBookSkipJSON: String = ""
+    var effectiveSkip: SkipIntervals {
+        SkipIntervals.effective(json: perBookSkipJSON, itemId: playerViewModel.currentBook?.id,
+                                globalBack: globalSkipBackwardInterval, globalForward: globalSkipForwardInterval)
+    }
+    var skipBackwardInterval: Double { effectiveSkip.back }
+    var skipForwardInterval: Double { effectiveSkip.forward }
 
     // Dynamic Type: the Now Playing text scales with the user's preferred size.
     @ScaledMetric var npTitleSize: CGFloat = 19
@@ -518,7 +531,9 @@ struct PlayerView: View {
                 // (Apple, `ReservedRegion`). Nil, and so a no-op, without an active fold.
                 // `backgroundView` above, the header menu overlay and `dismissDrag`'s
                 // offset below are outside it and unaffected.
-                .modifier(PlayerFoldLayout(fold: PlayerFold.current(in: geometry)) { fold in
+                .modifier(PlayerFoldLayout(fold: PlayerFold.current(in: geometry)
+                                    ?? PlayerFold.sideBySide(in: geometry.size,
+                                                             horizontalSizeClass: horizontalSizeClass)) { fold in
                     foldedPlayerLayout(fold, in: geometry)
                 })
             }
@@ -568,6 +583,15 @@ struct PlayerView: View {
             if let book = playerViewModel.currentBook {
                 TranscriptSearchSheet(itemId: book.id, bookTitle: book.title, chapters: playerViewModel.chapters,
                                       onSelect: { time in playerViewModel.seek(to: time, reason: .search) })
+                    .presentationDetents([.medium, .large])
+                    .presentationDragIndicator(.visible)
+            }
+        }
+        // Batch 499 (REVIEW 2026-11-11 F24): stays up on a tap, so it keeps following; the seek offers Jump back.
+        .sheet(isPresented: $showFullTranscript) {
+            if let book = playerViewModel.currentBook {
+                FullTranscriptSheet(itemId: book.id, bookTitle: book.title, chapters: playerViewModel.chapters,
+                                    onSelect: { time in playerViewModel.seek(to: time, reason: .search) })
                     .presentationDetents([.medium, .large])
                     .presentationDragIndicator(.visible)
             }
@@ -713,7 +737,10 @@ struct PlayerView: View {
 // MARK: - iPhone Duo folded layout
 
 extension PlayerView {
-    /// iPhone Duo (§4): the player while the device is partly folded. The same pieces as the
+    /// iPhone Duo (§4): the player while the device is partly folded. Also the iPad landscape side-by-side
+    /// layout, which passes a synthetic zero-width fold (`PlayerFold.sideBySide`).
+    ///
+    /// The player while the device is partly folded. The same pieces as the
     /// flat column, in the same order, cut at the fold so nothing straddles it — Apple:
     /// "move only what's necessary… favor small adjustments over rearrangement". Each pane
     /// is sized to its own side with the fold's width (or height) left clear between them.
@@ -742,8 +769,8 @@ extension PlayerView {
                 // (plus the slot's own 8pt top padding and the cassette's extra height), then
                 // centred, because the flexible slot top-aligns its cover.
                 let cassetteChrome: CGFloat = showsCassetteShell ? CassetteView.extraHeightBeyondWidth : 0
-                let coverSide = max(0, min(306, panes.first - 48, size.height - 48 - cassetteChrome - 8))
-                artworkSlot(in: geometry, alwaysFlexible: true)
+                let coverSide = max(0, min(fold.maxCoverSide, panes.first - 48, size.height - 48 - cassetteChrome - 8))
+                artworkSlot(in: geometry, alwaysFlexible: true, maxSide: fold.maxCoverSide)
                     .frame(height: coverSide + cassetteChrome + 8)
                     .padding(.horizontal, 24)
                     .frame(width: panes.first)
@@ -756,10 +783,13 @@ extension PlayerView {
                     .frame(width: panes.gap)
                     .accessibilityHidden(true)
 
-                foldedControlsPane(columnWidth: panes.second - 48,
+                // Capped like the flat column (552 + 2x24 = 600) so a wide iPad pane doesn't
+                // stretch the transport; a Duo pane is narrower than that, so unchanged there.
+                foldedControlsPane(columnWidth: min(panes.second - 48, 552),
                                    bottomInset: geometry.safeAreaInsets.bottom,
                                    paneHeight: size.height,
                                    includesHeader: true)
+                    .frame(maxWidth: 600)
                     .frame(width: panes.second)
             }
         } else {

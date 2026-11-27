@@ -282,7 +282,35 @@ final class WatchProgressSyncCoordinator {
             if !ok { anyFailed = true }
         }
         lastFlushFailed = anyFailed
+        // Batch 499 (REVIEW 2026-11-11 F6): after the progress pushes (each PATCH bumps the server's
+        // progress `updatedAt`, so the sessions only add listening time), upload offline sessions.
+        // A book the conflict prompt is still asking about is held back.
+        await uploadOfflineListening(heldItemId: pendingConflict?.itemId)
         await refreshPendingCount()
+    }
+
+    /// Batch 499 (REVIEW 2026-11-11 F6): called by `StandaloneAudioEngine` for listening done with no
+    /// server session (a local download), which previously left no trace in the server's stats.
+    func recordOfflineListening(itemId: String, currentTime: Double, duration: Double, listened: Double) {
+        Task {
+            await WatchOfflineListeningStore.shared.record(
+                itemId: itemId, currentTime: currentTime, duration: duration, listened: listened)
+        }
+    }
+
+    private func uploadOfflineListening(heldItemId: String?) async {
+        let todo = WatchOfflineListeningPlan.uploadable(
+            await WatchOfflineListeningStore.shared.all(), heldItemId: heldItemId)
+        var index = 0
+        while index < todo.count {
+            let batch = Array(todo[index..<min(index + WatchOfflineListeningPlan.batchSize, todo.count)])
+            index += batch.count
+            let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+            let request = WatchLocalSessionsRequest.make(from: batch, clientVersion: version)
+            let results = await api.syncLocalSessions(request)
+            await WatchOfflineListeningStore.shared.settle(sent: batch, results: results)
+            if results == nil { return }
+        }
     }
 
     /// Polish pass (WA-4): re-reads the queue so the status line is right when Settings opens.
@@ -436,10 +464,201 @@ final class WatchProgressSyncCoordinator {
     /// than just stop referencing it).
     func wipeAll() async {
         await queue.removeAll()
+        await WatchOfflineListeningStore.shared.removeAll()   // Batch 499 (F6)
         lastSuccessfulPush = [:]
         UserDefaults.standard.removeObject(forKey: Self.lastPushDefaultsKey)
         pendingConflict = nil
         pendingCount = 0
         lastFlushFailed = false
+    }
+}
+
+
+// MARK: - Offline listening sessions (Batch 499, REVIEW 2026-11-11 F6)
+
+/// Watch twin of the phone's `OfflineListeningSession` (`ShelfHead/Services/PendingProgressQueue.swift`,
+/// which explains the server behaviour this relies on: same-id sessions are updated not duplicated, and
+/// sync writes progress only when the server's progress is not newer). No `scope`: the Watch holds one
+/// account, and `wipeAll()` clears this store with the rest on sign-out. Plan and request body are
+/// copied, not shared, because the phone file is not in the Watch target.
+struct WatchOfflineListeningSession: Codable, Sendable, Equatable {
+    let id: String
+    let itemId: String
+    var startTime: Double
+    var currentTime: Double
+    var duration: Double
+    var timeListening: Double
+    /// Epoch milliseconds.
+    let startedAt: Double
+    var updatedAt: Double
+}
+
+enum WatchOfflineListeningPlan {
+    nonisolated static let mergeGap: TimeInterval = 30 * 60
+    nonisolated static let maxStored = 500
+    nonisolated static let batchSize = 50
+    nonisolated static let maxSampleSeconds: Double = 3600
+
+    nonisolated static func recording(
+        into sessions: [WatchOfflineListeningSession],
+        itemId: String, currentTime: Double, duration: Double, listened: Double,
+        nowMs: Double, newId: () -> String
+    ) -> [WatchOfflineListeningSession] {
+        guard listened.isFinite, listened > 0, currentTime.isFinite, currentTime >= 0,
+              !itemId.isEmpty else { return sessions }
+        let add = min(listened, maxSampleSeconds)
+        var result = sessions
+        let gapMs = mergeGap * 1000
+        let candidate = result.indices
+            .filter { result[$0].itemId == itemId && nowMs - result[$0].updatedAt <= gapMs && nowMs >= result[$0].startedAt }
+            .max { result[$0].updatedAt < result[$1].updatedAt }
+        if let i = candidate {
+            result[i].currentTime = currentTime
+            if duration > 0 { result[i].duration = duration }
+            result[i].timeListening += add
+            result[i].updatedAt = nowMs
+        } else {
+            result.append(WatchOfflineListeningSession(
+                id: newId(), itemId: itemId, startTime: max(0, currentTime - add), currentTime: currentTime,
+                duration: max(0, duration), timeListening: add, startedAt: nowMs - add * 1000, updatedAt: nowMs))
+        }
+        if result.count > maxStored {
+            result.sort { $0.updatedAt < $1.updatedAt }
+            result.removeFirst(result.count - maxStored)
+        }
+        return result
+    }
+
+    nonisolated static func uploadable(_ sessions: [WatchOfflineListeningSession], heldItemId: String?) -> [WatchOfflineListeningSession] {
+        sessions.filter { $0.itemId != heldItemId && $0.timeListening > 0 }.sorted { $0.updatedAt < $1.updatedAt }
+    }
+
+    nonisolated static func isPermanentFailure(_ error: String?) -> Bool {
+        guard let error else { return false }
+        return error == "Media item not found" || error == "Library not found"
+    }
+
+    nonisolated static func remaining(
+        after sessions: [WatchOfflineListeningSession], sentIds: Set<String>, results: [WatchLocalSessionResult]?
+    ) -> [WatchOfflineListeningSession] {
+        guard let results else { return sessions }
+        var settled = Set<String>()
+        for r in results where sentIds.contains(r.id) && (r.success || isPermanentFailure(r.error)) { settled.insert(r.id) }
+        return sessions.filter { !settled.contains($0.id) }
+    }
+
+    nonisolated static func dayStrings(updatedAtMs: Double, timeZone: TimeZone = .current) -> (date: String, dayOfWeek: String) {
+        let d = Date(timeIntervalSince1970: updatedAtMs / 1000)
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.calendar = Calendar(identifier: .gregorian)
+        f.timeZone = timeZone
+        f.dateFormat = "yyyy-MM-dd"
+        let date = f.string(from: d)
+        f.dateFormat = "EEEE"
+        return (date, f.string(from: d))
+    }
+}
+
+struct WatchLocalSessionResult: Decodable, Sendable, Equatable {
+    let id: String
+    let success: Bool
+    let error: String?
+}
+
+struct WatchLocalSessionsRequest: Encodable {
+    struct Device: Encodable {
+        let clientName = "ShelfHead Watch"
+        let clientVersion: String
+        let manufacturer = "Apple"
+        let model = "Apple Watch"
+    }
+    struct Item: Encodable {
+        let id: String
+        let libraryItemId: String
+        let mediaType = "book"
+        let duration: Double
+        let playMethod = 3   // PlayMethod.LOCAL on the server
+        let mediaPlayer = "ShelfHead Watch"
+        let date: String
+        let dayOfWeek: String
+        let timeListening: Double
+        let startTime: Double
+        let currentTime: Double
+        let startedAt: Double
+        let updatedAt: Double
+    }
+    let sessions: [Item]
+    let deviceInfo: Device
+
+    nonisolated static func make(from sessions: [WatchOfflineListeningSession], clientVersion: String,
+                                 timeZone: TimeZone = .current) -> WatchLocalSessionsRequest {
+        WatchLocalSessionsRequest(
+            sessions: sessions.map { s in
+                let day = WatchOfflineListeningPlan.dayStrings(updatedAtMs: s.updatedAt, timeZone: timeZone)
+                return Item(id: s.id, libraryItemId: s.itemId, duration: s.duration, date: day.date,
+                            dayOfWeek: day.dayOfWeek, timeListening: s.timeListening, startTime: s.startTime,
+                            currentTime: s.currentTime, startedAt: s.startedAt, updatedAt: s.updatedAt)
+            },
+            deviceInfo: Device(clientVersion: clientVersion))
+    }
+}
+
+actor WatchOfflineListeningStore {
+    static let shared = WatchOfflineListeningStore()
+
+    private var sessions: [WatchOfflineListeningSession] = []
+    private var hasLoaded = false
+    private let fileURL: URL
+
+    private static func defaultFileURL() -> URL {
+        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("WatchPendingProgress", isDirectory: true)
+        return dir.appendingPathComponent("offline-sessions.json")
+    }
+
+    init(fileURL: URL = WatchOfflineListeningStore.defaultFileURL()) { self.fileURL = fileURL }
+
+    private func loadIfNeeded() {
+        guard !hasLoaded else { return }
+        hasLoaded = true
+        guard let data = try? Data(contentsOf: fileURL),
+              let decoded = try? JSONDecoder().decode([WatchOfflineListeningSession].self, from: data) else { return }
+        sessions = decoded
+    }
+
+    private func persist() {
+        try? FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        guard let data = try? JSONEncoder().encode(sessions) else { return }
+        try? data.write(to: fileURL, options: .atomic)
+    }
+
+    func record(itemId: String, currentTime: Double, duration: Double, listened: Double) {
+        loadIfNeeded()
+        sessions = WatchOfflineListeningPlan.recording(
+            into: sessions, itemId: itemId, currentTime: currentTime, duration: duration, listened: listened,
+            nowMs: (Date().timeIntervalSince1970 * 1000).rounded(), newId: { UUID().uuidString.lowercased() })
+        persist()
+    }
+
+    func all() -> [WatchOfflineListeningSession] { loadIfNeeded(); return sessions }
+
+    func settle(sent: [WatchOfflineListeningSession], results: [WatchLocalSessionResult]?) {
+        loadIfNeeded()
+        let sentIds = Set(sent.map(\.id))
+        let sentUpdated = Dictionary(sent.map { ($0.id, $0.updatedAt) }, uniquingKeysWith: { a, _ in a })
+        let current = sessions
+        var kept = WatchOfflineListeningPlan.remaining(after: current, sentIds: sentIds, results: results)
+        let keptIds = Set(kept.map(\.id))
+        // A session that grew while the request was in flight keeps its extra time for the next pass.
+        for s in current where !keptIds.contains(s.id) && s.updatedAt > (sentUpdated[s.id] ?? s.updatedAt) { kept.append(s) }
+        sessions = kept
+        persist()
+    }
+
+    func removeAll() {
+        loadIfNeeded()
+        sessions = []
+        persist()
     }
 }

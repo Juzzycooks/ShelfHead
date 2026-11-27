@@ -138,6 +138,23 @@ final class StatsLayoutTests: XCTestCase {
                                             today: today, calendar: cal, keyFormatter: f))
     }
 
+    /// Batch 502: a barely started book projected "about 60,734 days" on the Stats hero.
+    func testPaceDaysToFinishHidesProjectionsLongerThanAYear() {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "UTC")!
+        let f = DayKey.makeFormatter(timeZone: cal.timeZone)
+        let today = cal.date(from: DateComponents(year: 2026, month: 11, day: 27, hour: 12))!
+        let remaining = 16 * 3600 + 52 * 60.0
+        // One second a day for 16h 52m left → 60,720 days: no sentence.
+        XCTAssertNil(StatsPace.daysToFinish(remainingSeconds: remaining, days: [f.string(from: today): 1],
+                                            today: today, calendar: cal, keyFormatter: f))
+        // Exactly a year still shows; a day more doesn't.
+        XCTAssertEqual(StatsPace.daysToFinish(remainingSeconds: 365 * 60, days: [f.string(from: today): 60],
+                                              today: today, calendar: cal, keyFormatter: f), 365)
+        XCTAssertNil(StatsPace.daysToFinish(remainingSeconds: 366 * 60, days: [f.string(from: today): 60],
+                                            today: today, calendar: cal, keyFormatter: f))
+    }
+
     func testPaceSentence() {
         XCTAssertEqual(StatsPace.sentence(title: "Dune", days: 6),
                        "At this pace you\u{2019}ll finish \u{201C}Dune\u{201D} in about 6 days.")

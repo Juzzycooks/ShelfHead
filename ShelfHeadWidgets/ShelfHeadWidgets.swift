@@ -1554,6 +1554,9 @@ struct ShelfHeadWidget: Widget {
 struct ShelfHeadWidgetBundle: WidgetBundle {
     var body: some Widget {
         ShelfHeadWidget()
+        // Batch 499 (REVIEW 2026-11-11 F17): ShelfHeadMoreWidgets.swift.
+        ContinueListeningWidget()
+        ListeningGoalWidget()
         // Batch 406: Lock Screen / Dynamic Island Live Activities (ShelfHeadLiveActivities.swift),
         // started and ended by the app's `LiveActivityController`. iOS 16.1+, so no gate.
         SleepTimerLiveActivity()

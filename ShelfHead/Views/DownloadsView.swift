@@ -384,6 +384,8 @@ struct DownloadsView: View {
     @State private var editMode: EditMode = .inactive
     @State private var selection: Set<String> = []
     @State private var confirmingRemoval = false
+    /// Batch 500: "Receive From Nearby Device" sheet.
+    @State private var showReceiveNearby = false
 
     private var isSelecting: Bool { editMode.isEditing }
 
@@ -420,6 +422,7 @@ struct DownloadsView: View {
                     }
                     DownloadedBooksSection(sortOrder: sortOrder, downloadedDates: downloadedDates,
                                            isSelecting: isSelecting)
+                    DownloadedEpisodesSection(isSelecting: isSelecting)   // Batch 499 (F4c)
                 }
                 .environment(\.editMode, $editMode)
                 .scrollContentBackground(.hidden)
@@ -491,6 +494,18 @@ struct DownloadsView: View {
                     .accessibilityValue(sortOrder.label)
                 }
             }
+            // Batch 500: receive a finished download from another of your devices, no server needed.
+            if !isSelecting {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        showReceiveNearby = true
+                    } label: {
+                        Label("Receive From Nearby Device", systemImage: "antenna.radiowaves.left.and.right")
+                    }
+                    .monochromeToolbarItem()
+                    .accessibilityHint("Receives a downloaded book from another device on this network")
+                }
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 LibraryRouteLink(.downloadsSettings(showsDownloadedBooksLink: false), bottomInset: bottomInset) {
                     Label("Download settings", systemImage: "gearshape")
@@ -500,6 +515,7 @@ struct DownloadsView: View {
             }
         }
         .reexpandsTabBarOnAppear()
+        .sheet(isPresented: $showReceiveNearby) { NearbyReceiveSheet() }
     }
 
     private func endSelecting() {
@@ -544,8 +560,14 @@ private struct DownloadsStorageSummarySection: View {
                         .frame(width: 24)
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("\(DownloadCountCopy.books(downloadManager.downloadedItems.count)) on this device")
+                        Text("\(DownloadCountCopy.books(downloadManager.downloadedBookCount)) on this device")
                             .foregroundStyle(Color.shelfCream)
+                        // Batch 499 (F4c): episodes are counted on their own line.
+                        if downloadManager.downloadedEpisodeCount > 0 {
+                            let count = downloadManager.downloadedEpisodeCount.formatted()
+                            Text("\(count) podcast episodes")
+                                .foregroundStyle(Color.shelfCream)
+                        }
                         Typo.figure(Text("\(downloadManager.formattedStorageUsed) used"))
                             .foregroundStyle(Color.shelfMuted)
                     }
@@ -580,7 +602,7 @@ private struct DownloadedBooksLinkLabel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            settingRow("books.vertical", "Downloaded books (\(downloadManager.downloadedItems.count))")
+            settingRow("books.vertical", "Downloaded books (\(downloadManager.downloadedBookCount))")
             if let transferSummary {
                 Typo.supporting(Text(transferSummary))
                     .foregroundStyle(Color.shelfMuted)
@@ -782,6 +804,14 @@ private struct DownloadsInFlightSections: View {
 /// plain `Int64?` with no I/O of its own. `bytes` defaults to `nil` so existing
 /// single-argument call sites (`DownloadRowDetailTests`) keep compiling unchanged.
 enum DownloadRowDetail {
+    /// Batch 499 (F21): the row's detail line with a trailing "Kept" when the download is pinned.
+    static func keptText(_ text: String?, isKept: Bool) -> String? {
+        guard isKept else { return text }
+        let kept = String(localized: "Kept", comment: "Downloads row: this download is pinned with Keep Downloaded")
+        guard let text, !text.isEmpty else { return kept }
+        return text + " \u{00B7} " + kept
+    }
+
     /// `nil` duration when the manifest carries no usable duration (a manifest written
     /// before duration was recorded, or a corrupted/zero value) — matches
     /// `LibraryListRow`'s own `detail: String? = nil` convention of omitting the line
@@ -802,6 +832,122 @@ enum DownloadRowDetail {
         case let (nil, size?): return size
         case (nil, nil): return nil
         }
+    }
+}
+
+/// Batch 499 (REVIEW 2026-11-11 F21): the swipe/menu button that pins a download so auto-delete
+/// finished and the storage cap leave it alone.
+struct KeepDownloadedButton: View {
+    let itemId: String
+    @State private var downloadManager = DownloadManager.shared
+
+    var body: some View {
+        let kept = downloadManager.isKept(itemId: itemId)
+        Button {
+            downloadManager.setKept(!kept, itemId: itemId)
+            Haptics.selection()
+        } label: {
+            if kept {
+                Label("Don\u{2019}t Keep", systemImage: "pin.slash")
+            } else {
+                Label("Keep Downloaded", systemImage: "pin")
+            }
+        }
+        .tint(Color.shelfAmberDark)
+    }
+}
+
+/// Batch 499 (REVIEW 2026-11-11 F4c): downloaded podcast episodes, newest first. Tapping one plays
+/// it from the file on the device, with no connection needed.
+private struct DownloadedEpisodesSection: View {
+    let isSelecting: Bool
+    @State private var downloadManager = DownloadManager.shared
+    @Environment(PlayerViewModel.self) private var playerViewModel
+    @State private var pendingRemoval: (key: String, manifest: DownloadedBook)?
+    /// Batch 500: the episode being sent to a nearby device.
+    @State private var sendingEpisode: (key: String, title: String)?
+
+    var body: some View {
+        let episodes = downloadManager.downloadedEpisodes()
+        if !episodes.isEmpty && !isSelecting {
+            Section {
+                ForEach(episodes, id: \.key) { entry in
+                    row(entry)
+                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                            if !isSelecting {
+                                Button(role: .destructive) {
+                                    pendingRemoval = entry
+                                } label: {
+                                    Label("Remove", systemImage: "trash")
+                                }
+                                KeepDownloadedButton(itemId: entry.key)
+                                if downloadManager.canSendNearby(itemId: entry.key) {
+                                    Button {
+                                        sendingEpisode = (entry.key, entry.manifest.title)
+                                    } label: {
+                                        Label("Send to Nearby Device\u{2026}", systemImage: "paperplane")
+                                    }
+                                    .tint(Color.shelfMuted)
+                                }
+                            }
+                        }
+                }
+            } header: {
+                RetroSectionHeader(title: LocalizedStringResource("Podcast Episodes", comment: "Downloads section header"))
+            }
+            .listRowBackground(Color.shelfCard)
+            .sheet(isPresented: Binding(get: { sendingEpisode != nil }, set: { if !$0 { sendingEpisode = nil } })) {
+                if let sendingEpisode { NearbySendSheet(itemId: sendingEpisode.key, title: sendingEpisode.title) }
+            }
+            .confirmationDialog("Remove This Download?",
+                                isPresented: Binding(get: { pendingRemoval != nil },
+                                                     set: { if !$0 { pendingRemoval = nil } }),
+                                titleVisibility: .visible,
+                                presenting: pendingRemoval) { entry in
+                Button("Remove Download", role: .destructive) {
+                    downloadManager.removeDownload(itemId: entry.key)
+                    Haptics.impact(.medium)
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: { _ in
+                Text("The downloaded audio will be deleted from this device. Your progress is kept.")
+            }
+        }
+    }
+
+    private func row(_ entry: (key: String, manifest: DownloadedBook)) -> some View {
+        let m = entry.manifest
+        let detail = DownloadRowDetail.keptText(
+            DownloadRowDetail.text(forDuration: m.duration, bytes: downloadManager.itemStorageBytes[entry.key]),
+            isKept: downloadManager.isKept(itemId: entry.key))
+        return Button {
+            guard !isSelecting, let pair = m.asEpisodeEntry() else { return }
+            Haptics.selection()
+            Task { await playerViewModel.startPlaybackOfferingUndo(for: pair.item, episode: pair.episode) }
+        } label: {
+            HStack(spacing: Space.m) {
+                CachedCover(url: shelfCoverURL(itemId: entry.key, width: 120))
+                    .frame(width: 48, height: 48)
+                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Typo.rowTitle(Text(verbatim: m.title))
+                        .foregroundStyle(Color.shelfCream)
+                        .lineLimit(2)
+                    Typo.supporting(Text(verbatim: m.author))
+                        .foregroundStyle(Color.shelfMuted)
+                        .lineLimit(1)
+                    if let detail {
+                        Typo.fine(Text(verbatim: detail))
+                            .foregroundStyle(Color.shelfMuted)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Plays this episode")
     }
 }
 
@@ -834,6 +980,8 @@ private struct DownloadedBooksSection: View {
     var isSelecting = false
     /// The book whose swipe-Remove is waiting on the "Remove this download?" confirmation.
     @State private var pendingRemoval: LibraryItem?
+    /// Batch 500: the book being sent to a nearby device.
+    @State private var sendingItem: LibraryItem?
     @State private var downloadManager = DownloadManager.shared
     @Environment(PlayerViewModel.self) private var playerViewModel
     /// iPhone Duo (§3): set only in the split view's sidebar column; a tap then opens the
@@ -908,7 +1056,8 @@ private struct DownloadedBooksSection: View {
                 ForEach(items, id: \.id) { item in
                     LibraryListRow(
                         item: item,
-                        detail: DownloadRowDetail.text(forDuration: item.duration, bytes: downloadManager.itemStorageBytes[item.id]),
+                        detail: DownloadRowDetail.keptText(DownloadRowDetail.text(forDuration: item.duration, bytes: downloadManager.itemStorageBytes[item.id]),
+                                                           isKept: downloadManager.isKept(itemId: item.id)),
                         navigates: !isSelecting,
                         onOpen: detailSelection.map { selection in { selection.wrappedValue = $0 } }
                     )
@@ -936,6 +1085,17 @@ private struct DownloadedBooksSection: View {
                                     pendingRemoval = item
                                 } label: {
                                     Label("Remove", systemImage: "trash")
+                                }
+                                // Batch 499 (F21): pin or unpin ("Keep Downloaded").
+                                KeepDownloadedButton(itemId: item.id)
+                                // Batch 500: not offered while the files aren't all there.
+                                if downloadManager.canSendNearby(itemId: item.id) {
+                                    Button {
+                                        sendingItem = item
+                                    } label: {
+                                        Label("Send to Nearby Device\u{2026}", systemImage: "paperplane")
+                                    }
+                                    .tint(Color.shelfMuted)
                                 }
                             }
                         }
@@ -967,6 +1127,7 @@ private struct DownloadedBooksSection: View {
             Text("The downloaded audio will be deleted from this device. Your progress is kept.")
         }
         .systemChromeTint()
+        .sheet(item: $sendingItem) { item in NearbySendSheet(itemId: item.id, title: item.title) }
     }
 }
 
@@ -982,6 +1143,8 @@ private struct DownloadPreferencesSection: View {
     @AppStorage(SettingsKeys.wifiOnlyDownloads) private var wifiOnlyDownloads = true
     @AppStorage(SettingsKeys.downloadWhileCharging) private var downloadWhileCharging = false
     @AppStorage(SettingsKeys.autoDeleteFinished) private var autoDeleteFinished = false
+    /// Batch 499 (REVIEW 2026-11-11 F21): "Keep downloads under N GB"; 0 is off (the default).
+    @AppStorage(SettingsKeys.downloadStorageCapGB) private var storageCapGB = 0
 
     /// Only used on this section, computed here (`.task` below) rather than in the
     /// root `SettingsView`, which doesn't need to know it exists.
@@ -1027,6 +1190,25 @@ private struct DownloadPreferencesSection: View {
                                 detail: "Removes a book\u{2019}s downloaded audio from this device once it\u{2019}s marked finished. To listen again offline, download it again.")
             }
             .settingsRowAnchor(SettingsRow.autoDeleteFinished)
+
+            // Batch 499 (F21): frees space oldest-finished-first when the downloads grow past the cap.
+            // Off by default; unfinished books and ones marked Keep Downloaded are never removed.
+            VStack(alignment: .leading, spacing: 4) {
+                SettingsControlRow(icon: "externaldrive.badge.minus", title: "Keep downloads under") {
+                    Picker("Keep downloads under", selection: $storageCapGB) {
+                        Text("No Limit").tag(0)
+                        ForEach(StorageCapOptions.gigabytes, id: \.self) { gb in
+                            Text(verbatim: ByteCountFormatter.string(fromByteCount: Int64(gb) * 1_000_000_000, countStyle: .file)).tag(gb)
+                        }
+                    }
+                    .labelsHidden()
+                }
+                SettingsCaption(text: "Removes the oldest finished downloads first.",
+                                topic: "Keep downloads under",
+                                detail: "When your downloads grow past this size, the oldest finished books and episodes are removed to make room, and you\u{2019}ll see a note saying which. Books you haven\u{2019}t finished and ones you\u{2019}ve marked Keep Downloaded are never removed.")
+            }
+            .settingsRowAnchor(SettingsRow.storageCap)
+            .onChange(of: storageCapGB) { _, _ in DownloadManager.shared.enforceStorageCap() }
 
             // Batch 495 (REVIEW 2026-11-11 Y1): "Notify when downloads finish" moved to
             // System & Privacy › Notifications (same key), the one list of notification switches.
@@ -1096,6 +1278,11 @@ private struct DownloadPreferencesSection: View {
         }.value
         cacheSizeText = ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
     }
+}
+
+/// Batch 499 (F21): the sizes the storage cap picker offers, in GB.
+enum StorageCapOptions {
+    static let gigabytes = [5, 10, 20, 50, 100]
 }
 
 /// Batch 495 (REVIEW 2026-11-11 D6): which series have auto-download on. Pure so the
@@ -1310,7 +1497,7 @@ private struct DownloadStorageSection: View {
                     .foregroundStyle(Color.shelfCream)
                 Spacer()
                 // Critique 2026-10-06 (clarify): "1 books" → `DownloadCountCopy`.
-                Typo.figure(Text("\(DownloadCountCopy.books(downloadManager.downloadedItems.count)) \u{00B7} \(downloadManager.formattedStorageUsed)"))
+                Typo.figure(Text("\(DownloadCountCopy.books(downloadManager.downloadedBookCount)) \u{00B7} \(downloadManager.formattedStorageUsed)"))
                     .foregroundStyle(Color.shelfMuted)
             }
             .accessibilityElement(children: .combine)

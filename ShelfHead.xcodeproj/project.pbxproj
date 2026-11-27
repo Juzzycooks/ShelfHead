@@ -44,6 +44,7 @@
 		02C9F5362FDEA6A30043E614 /* Extensions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02C9F4FE2FDEA6A30043E614 /* Extensions.swift */; };
 		02C9F5372FDEA6A30043E614 /* AudiobookshelfModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02C9F5012FDEA6A30043E614 /* AudiobookshelfModels.swift */; };
 		02C9F5382FDEA6A30043E614 /* PlayerViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02C9F5132FDEA6A30043E614 /* PlayerViewModel.swift */; };
+		66E89C7F888E8848D8507029 /* NearbyTransferSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83E2370E7AE65CDF040B425C /* NearbyTransferSheet.swift */; };
 		02C9F5392FDEA6A30043E614 /* DownloadsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02C9F5182FDEA6A30043E614 /* DownloadsView.swift */; };
 		02C9F53A2FDEA6A30043E614 /* LibraryViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02C9F5122FDEA6A30043E614 /* LibraryViewModel.swift */; };
 		02C9F53B2FDEA6A30043E614 /* ShelfHeadApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02C9F5102FDEA6A30043E614 /* ShelfHeadApp.swift */; };
@@ -114,6 +115,8 @@
 		57D19E90475047669367E1E9 /* CoverPalette.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB223B80306744F08FA0EC56 /* CoverPalette.swift */; };
 		583FF92663B34E68B703B2B0 /* RecommendBookSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17D5863D1D0442DB99477F7B /* RecommendBookSheet.swift */; };
 		5BE1818171B74B1BA74B8788 /* DeckSkinSettingsSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = B23A7011B8A64BC1A8C497A2 /* DeckSkinSettingsSection.swift */; };
+		883CC475F5AF05311BCDB539 /* NearbyTransferProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18A31DC5D3B3978271991B0E /* NearbyTransferProtocol.swift */; };
+		5563BFD4824B4539BAE5504C /* NearbyTransferService.swift in Sources */ = {isa = PBXBuildFile; fileRef = C51B1038BA85FDC1226257D1 /* NearbyTransferService.swift */; };
 		5BEF8EFD8B75BA9C0EA02BF1 /* DownloadPaths.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3C2B6DAEC694C3CBD58E202 /* DownloadPaths.swift */; };
 		5C6EE60F8FFE4B9F871165E5 /* YearInReviewVideoSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E1E8D6603C6423FA8BB38C9 /* YearInReviewVideoSheet.swift */; };
 		5EA1C0DE0000000000000001 /* SeriesOrdering.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EA1C0DE0000000000000002 /* SeriesOrdering.swift */; };
@@ -388,6 +391,7 @@
 		02C9F5152FDEA6A30043E614 /* AddServerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddServerView.swift; sourceTree = "<group>"; };
 		02C9F5162FDEA6A30043E614 /* AuthorsBrowseView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthorsBrowseView.swift; sourceTree = "<group>"; };
 		02C9F5172FDEA6A30043E614 /* BookDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookDetailView.swift; sourceTree = "<group>"; };
+		83E2370E7AE65CDF040B425C /* NearbyTransferSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NearbyTransferSheet.swift; sourceTree = "<group>"; };
 		02C9F5182FDEA6A30043E614 /* DownloadsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadsView.swift; sourceTree = "<group>"; };
 		02C9F5192FDEA6A30043E614 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
 		02C9F51A2FDEA6A30043E614 /* LibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryView.swift; sourceTree = "<group>"; };
@@ -524,6 +528,8 @@
 		A07F7823790F4743962111FC /* BookIntelligenceSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookIntelligenceSheets.swift; sourceTree = "<group>"; };
 		A1B2C3D40000000000000001 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		A37A88877FCF4BDD827E8F0C /* DeckSkinFaces.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeckSkinFaces.swift; sourceTree = "<group>"; };
+		18A31DC5D3B3978271991B0E /* NearbyTransferProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NearbyTransferProtocol.swift; sourceTree = "<group>"; };
+		C51B1038BA85FDC1226257D1 /* NearbyTransferService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NearbyTransferService.swift; sourceTree = "<group>"; };
 		A3C2B6DAEC694C3CBD58E202 /* DownloadPaths.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadPaths.swift; sourceTree = "<group>"; };
 		A56F55CB35A84DFF9E7B5081 /* CassetteWallView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CassetteWallView.swift; sourceTree = "<group>"; };
 		A5E9B12A0FE64DA4A34C7DD8 /* QuoteClipExporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuoteClipExporter.swift; sourceTree = "<group>"; };
@@ -845,6 +851,8 @@
 				5EA1C0DE0000000000000004 /* PendingBookmarkQueue.swift */,
 				5EA1C0DE0000000000000006 /* BookmarkSyncService.swift */,
 				5EA1C0DE000000000000000A /* WidgetLibraryPublisher.swift */,
+				18A31DC5D3B3978271991B0E /* NearbyTransferProtocol.swift */,
+				C51B1038BA85FDC1226257D1 /* NearbyTransferService.swift */,
 				A3C2B6DAEC694C3CBD58E202 /* DownloadPaths.swift */,
 				85F52AD5486A7FE082623803 /* PendingProgressQueue.swift */,
 				1B63808309BB4B2096F3F015 /* ReviewPromptManager.swift */,
@@ -931,6 +939,7 @@
 				82E93AF796CE415AB7AA1EE0 /* EPUBReaderView.swift */,
 				029592CF300CC1FB0083FC62 /* ShareCard.swift */,
 				CB223B80306744F08FA0EC56 /* CoverPalette.swift */,
+				83E2370E7AE65CDF040B425C /* NearbyTransferSheet.swift */,
 				02C9F5182FDEA6A30043E614 /* DownloadsView.swift */,
 				02C9F5192FDEA6A30043E614 /* HomeView.swift */,
 				02C9F51A2FDEA6A30043E614 /* LibraryView.swift */,
@@ -1535,6 +1544,8 @@
 				5EA1C0DE0000000000000003 /* PendingBookmarkQueue.swift in Sources */,
 				5EA1C0DE0000000000000005 /* BookmarkSyncService.swift in Sources */,
 				5EA1C0DE000000000000000B /* WidgetLibraryPublisher.swift in Sources */,
+				883CC475F5AF05311BCDB539 /* NearbyTransferProtocol.swift in Sources */,
+				5563BFD4824B4539BAE5504C /* NearbyTransferService.swift in Sources */,
 				5BEF8EFD8B75BA9C0EA02BF1 /* DownloadPaths.swift in Sources */,
 				3223DBF3A5B295438FCFC610 /* PendingProgressQueue.swift in Sources */,
 				BF44B7F3D5B54D47B7F64C4C /* ReviewPromptManager.swift in Sources */,
@@ -1661,6 +1672,7 @@
 				117FC0E4AA08404D92CC5A32 /* ReadingSitesViewModel.swift in Sources */,
 				72C705CE3BAD450B972043C7 /* LibraryDoctorViewModel.swift in Sources */,
 				B7462FC1B7B046F7B9D4B86D /* ReleaseRadarViewModel.swift in Sources */,
+				66E89C7F888E8848D8507029 /* NearbyTransferSheet.swift in Sources */,
 				02C9F5392FDEA6A30043E614 /* DownloadsView.swift in Sources */,
 				027926383001FAC9009818CE /* ShelfLog.swift in Sources */,
 				02C9F53A2FDEA6A30043E614 /* LibraryViewModel.swift in Sources */,
@@ -1739,7 +1751,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 7.8;
+				MARKETING_VERSION = 8.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.justin.ShelfHead.ShelfHeadIntents;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -1748,7 +1760,7 @@
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = 1;
+				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Debug;
 		};
@@ -1769,7 +1781,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 7.8;
+				MARKETING_VERSION = 8.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.justin.ShelfHead.ShelfHeadIntents;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -1778,7 +1790,7 @@
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = 1;
+				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Release;
 		};
@@ -1802,7 +1814,7 @@
 					"@executable_path/../../Frameworks",
 					"@executable_path/../../../../Frameworks",
 				);
-				MARKETING_VERSION = 7.8;
+				MARKETING_VERSION = 8.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.justin.ShelfHead.watchkitapp.ShelfHeadWatchWidgets;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
@@ -1838,7 +1850,7 @@
 					"@executable_path/../../Frameworks",
 					"@executable_path/../../../../Frameworks",
 				);
-				MARKETING_VERSION = 7.8;
+				MARKETING_VERSION = 8.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.justin.ShelfHead.watchkitapp.ShelfHeadWatchWidgets;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
@@ -1863,7 +1875,7 @@
 				DEVELOPMENT_TEAM = 6HTZR75UR8;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.6;
-				MARKETING_VERSION = 7.8;
+				MARKETING_VERSION = 8.0;
 				PRODUCT_BUNDLE_IDENTIFIER = JuzzyCooks.ShelfHeadTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = NO;
@@ -1886,7 +1898,7 @@
 				DEVELOPMENT_TEAM = 6HTZR75UR8;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.6;
-				MARKETING_VERSION = 7.8;
+				MARKETING_VERSION = 8.0;
 				PRODUCT_BUNDLE_IDENTIFIER = JuzzyCooks.ShelfHeadTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = NO;
@@ -1917,7 +1929,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 7.8;
+				MARKETING_VERSION = 8.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.justin.ShelfHead.watchkitapp;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
@@ -1952,7 +1964,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 7.8;
+				MARKETING_VERSION = 8.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.justin.ShelfHead.watchkitapp;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
@@ -1978,7 +1990,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 6HTZR75UR8;
 				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = 7.8;
+				MARKETING_VERSION = 8.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "JuzzyCooks.ShelfHead-Watch-Tests";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = watchos;
@@ -2001,7 +2013,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 6HTZR75UR8;
 				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = 7.8;
+				MARKETING_VERSION = 8.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "JuzzyCooks.ShelfHead-Watch-Tests";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = watchos;
@@ -2023,7 +2035,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 6HTZR75UR8;
 				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = 7.8;
+				MARKETING_VERSION = 8.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "JuzzyCooks.ShelfHead-Watch-UITests";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = watchos;
@@ -2045,7 +2057,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 6HTZR75UR8;
 				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = 7.8;
+				MARKETING_VERSION = 8.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "JuzzyCooks.ShelfHead-Watch-UITests";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = watchos;
@@ -2079,7 +2091,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 7.8;
+				MARKETING_VERSION = 8.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.justin.ShelfHead.ShelfHeadWidgets;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
@@ -2094,7 +2106,7 @@
 				SWIFT_STRICT_CONCURRENCY = targeted;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = 1;
+				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Debug;
 		};
@@ -2117,7 +2129,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 7.8;
+				MARKETING_VERSION = 8.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.justin.ShelfHead.ShelfHeadWidgets;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
@@ -2132,7 +2144,7 @@
 				SWIFT_STRICT_CONCURRENCY = targeted;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = 1;
+				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Release;
 		};
@@ -2279,7 +2291,7 @@
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = NO;
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "ShelfHead can use Face ID to lock the app when you enable this in Settings.";
-				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "ShelfHead connects to your Audiobookshelf server, which may be on your local network.";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "ShelfHead connects to your Audiobookshelf server, which may be on your local network, and sends downloaded books between your own nearby devices.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "ShelfHead saves the share card you create to your photo library.";
 				INFOPLIST_KEY_NSSiriUsageDescription = "ShelfHead uses Siri so you can ask it to play your audiobooks, including from CarPlay.";
 				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
@@ -2292,7 +2304,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 7.8;
+				MARKETING_VERSION = 8.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.justin.ShelfHead;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -2308,7 +2320,7 @@
 				SWIFT_STRICT_CONCURRENCY = targeted;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = 1;
+				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Debug;
 		};
@@ -2330,7 +2342,7 @@
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = NO;
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "ShelfHead can use Face ID to lock the app when you enable this in Settings.";
-				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "ShelfHead connects to your Audiobookshelf server, which may be on your local network.";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "ShelfHead connects to your Audiobookshelf server, which may be on your local network, and sends downloaded books between your own nearby devices.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "ShelfHead saves the share card you create to your photo library.";
 				INFOPLIST_KEY_NSSiriUsageDescription = "ShelfHead uses Siri so you can ask it to play your audiobooks, including from CarPlay.";
 				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
@@ -2343,7 +2355,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 7.8;
+				MARKETING_VERSION = 8.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.justin.ShelfHead;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -2359,7 +2371,7 @@
 				SWIFT_STRICT_CONCURRENCY = targeted;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = 1;
+				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Release;
 		};

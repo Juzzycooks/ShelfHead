@@ -461,8 +461,13 @@ enum StatsChartAxis {
 
 /// "At this pace you'll finish …" for the book that's playing.
 enum StatsPace {
+    /// Longest projection worth showing. Batch 502: a few seconds of listening on a long
+    /// book projected "about 60,734 days"; past a year the sentence says nothing useful.
+    static let maxDays = 365
+
     /// Days to finish at the average of the last seven days that had any listening. Nil
-    /// when the book is essentially done (≤ 5 minutes left) or there's no recent listening.
+    /// when the book is essentially done (≤ 5 minutes left), there's no recent listening,
+    /// or the projection is longer than `maxDays`.
     static func daysToFinish(remainingSeconds: Double, days: [String: Double]?, today: Date,
                              calendar: Calendar = .current,
                              keyFormatter: DateFormatter = DayKey.shared) -> Int? {
@@ -475,7 +480,9 @@ enum StatsPace {
         guard !recentActive.isEmpty else { return nil }
         let average = recentActive.reduce(0, +) / Double(recentActive.count)
         guard average > 0 else { return nil }
-        return max(1, Int((remainingSeconds / average).rounded(.up)))
+        let projected = (remainingSeconds / average).rounded(.up)
+        guard projected <= Double(maxDays) else { return nil }
+        return max(1, Int(projected))
     }
 
     static func sentence(title: String, days: Int) -> String {
@@ -719,6 +726,9 @@ struct StatsView: View {
                     .padding(.horizontal, Space.pageH)
                     .padding(.top, Space.m)
                     .padding(.bottom, Space.xl + bottomClearance)
+                    // iPad / wide windows: a readable column, centred.
+                    .frame(maxWidth: 720)
+                    .frame(maxWidth: .infinity)
                 }
                 .refreshable { await load() }
                 .transition(.opacity)
@@ -750,6 +760,9 @@ struct StatsView: View {
                     .padding(.horizontal, Space.pageH)
                     .padding(.top, Space.m)
                     .padding(.bottom, Space.xl + bottomClearance)
+                    // iPad / wide windows: a readable column, centred.
+                    .frame(maxWidth: 720)
+                    .frame(maxWidth: .infinity)
                 }
                 .refreshable { await load() }
                 .transition(.opacity)
@@ -802,6 +815,9 @@ struct StatsView: View {
                     .padding(.horizontal, Space.pageH)
                     .padding(.top, Space.m)
                     .padding(.bottom, Space.xl + bottomClearance)
+                    // iPad / wide windows: a readable column, centred.
+                    .frame(maxWidth: 720)
+                    .frame(maxWidth: .infinity)
                 }
                 .refreshable { await load() }
                 .transition(.opacity)

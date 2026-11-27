@@ -1022,6 +1022,10 @@ enum PlaybackIntentError: Error, CustomLocalizedStringResourceConvertible {
     case noSleepTimerTarget
     case pressPlayFirstToSkip
     case pressPlayFirstForSleepTimer
+    // Batch 499 (REVIEW 2026-11-11 F12): errors for the new Shortcuts actions.
+    case noBookLoaded
+    case sleepTimerNeedsChapters
+    case chapterNavigationUnavailable
 
     /// Review 2 Low (Siri): pure choice of sleep-timer failure; a loaded book that can't arm needs play first.
     nonisolated static func sleepTimerError(hasBook: Bool) -> PlaybackIntentError {
@@ -1038,6 +1042,12 @@ enum PlaybackIntentError: Error, CustomLocalizedStringResourceConvertible {
             return "Press play first, then skip."
         case .pressPlayFirstForSleepTimer:
             return "Press play first, then set the sleep timer."
+        case .noBookLoaded:
+            return "There's no audiobook loaded. Start one in ShelfHead first."
+        case .sleepTimerNeedsChapters:
+            return "This book has no chapters, so the timer can't stop at the end of one."
+        case .chapterNavigationUnavailable:
+            return "There's no other chapter to go to."
         }
     }
 }
@@ -1077,11 +1087,42 @@ struct StartSleepTimerIntent: LiveActivityIntent {
     static var title: LocalizedStringResource = "Set Sleep Timer"
     static var description = IntentDescription("Start a sleep timer for the current audiobook.")
 
+    // Batch 499 (REVIEW 2026-11-11 F12): the timer kind. Defaults to `.minutes`, so a saved
+    // shortcut or Siri phrase that only ever set minutes behaves exactly as before.
+    @Parameter(title: "Timer", default: .minutes)
+    var mode: SleepTimerMode
+
     @Parameter(title: "Minutes", default: 30)
     var minutes: Int
 
     static var parameterSummary: some ParameterSummary {
-        Summary("Set a \(\.$minutes) minute sleep timer")
+        Switch(\.$mode) {
+            Case(SleepTimerMode.minutes) {
+                Summary("Set a \(\.$minutes) minute sleep timer")
+            }
+            DefaultCase {
+                Summary("Set sleep timer to \(\.$mode)")
+            }
+        }
+    }
+
+    /// Batch 499 (REVIEW 2026-11-11 F12): what a (mode, minutes) pair resolves to. Pure, for tests.
+    enum ModeOutcome: Equatable {
+        case set(SleepTimerOption)
+        case tooLow
+        case needsChapters
+    }
+
+    nonisolated static func outcome(mode: SleepTimerMode, minutes: Int, hasChapters: Bool) -> ModeOutcome {
+        switch mode {
+        case .off:
+            return .set(.off)
+        case .endOfChapter:
+            return hasChapters ? .set(.endOfChapter) : .needsChapters
+        case .minutes:
+            guard let value = confirmationMinutes(for: validatedSleepTimerMinutes(minutes)) else { return .tooLow }
+            return .set(.minutes(value))
+        }
     }
 
     /// Item 33: the largest fixed-minutes duration the in-app sleep timer exposes
@@ -1130,15 +1171,329 @@ struct StartSleepTimerIntent: LiveActivityIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        let validation = StartSleepTimerIntent.validatedSleepTimerMinutes(minutes)
-        guard let value = StartSleepTimerIntent.confirmationMinutes(for: validation) else {
+        // The chapter check needs the book loaded, so the coordinator makes it (after loading).
+        if StartSleepTimerIntent.outcome(mode: mode, minutes: minutes, hasChapters: true) == .tooLow {
             throw $minutes.needsValueError("Choose at least 1 minute")
         }
-        try await PlaybackCoordinator.shared.setSleepTimerFromIntent(minutes: value)
-        let dialog = value == 1
-            ? IntentDialog(LocalizedStringResource("Sleep timer set for 1 minute."))
-            : IntentDialog(LocalizedStringResource("Sleep timer set for \(value) minutes."))
-        return .result(dialog: dialog)
+        let option = try await PlaybackCoordinator.shared.setSleepTimerFromIntent(mode: mode, minutes: minutes)
+        switch option {
+        case .off:
+            return .result(dialog: IntentDialog(LocalizedStringResource("Sleep timer off.")))
+        case .endOfChapter:
+            return .result(dialog: IntentDialog(LocalizedStringResource("Sleep timer set for the end of the chapter.")))
+        case .minutes(let value):
+            let dialog = value == 1
+                ? IntentDialog(LocalizedStringResource("Sleep timer set for 1 minute."))
+                : IntentDialog(LocalizedStringResource("Sleep timer set for \(value) minutes."))
+            return .result(dialog: dialog)
+        default:
+            return .result(dialog: IntentDialog(LocalizedStringResource("Sleep timer set.")))
+        }
+    }
+}
+
+/// Batch 499 (REVIEW 2026-11-11 F12): the kinds of sleep timer Shortcuts can ask for.
+enum SleepTimerMode: String, AppEnum {
+    case minutes
+    case endOfChapter
+    case off
+
+    static var typeDisplayRepresentation: TypeDisplayRepresentation = "Sleep Timer"
+    static var caseDisplayRepresentations: [SleepTimerMode: DisplayRepresentation] = [
+        .minutes: "Minutes",
+        .endOfChapter: "End of Chapter",
+        .off: "Off"
+    ]
+}
+
+// MARK: - More Shortcuts actions (Batch 499, REVIEW 2026-11-11 F12)
+//
+// These live in the app target only (this file is not compiled into the widget extension), so
+// they reach the player through `PlaybackCoordinator` directly rather than the Darwin channels
+// the widget-target intents use. Their type names differ from the widget file's hidden
+// `TogglePlaybackIntent` / `NextChapterIntent` / `PreviousChapterIntent`, which the app target
+// also compiles. Only Pause/Resume, Pause and the chapter actions are `AudioPlaybackIntent`s;
+// speed, profile, bookmark and "get current book" change a setting or read state and never
+// start sound.
+
+extension PlaybackCoordinator {
+    /// Batch 499: the sleep timer from Shortcuts with a mode. Loads the last book first like
+    /// `setSleepTimerFromIntent(minutes:)`. "Off" needs no live session (nothing to turn off is
+    /// already off); the other modes arm only on a live one. Returns the option that was set.
+    func setSleepTimerFromIntent(mode: SleepTimerMode, minutes: Int) async throws -> SleepTimerOption {
+        guard let vm = await ensureSomethingLoaded() else { throw PlaybackIntentError.noSleepTimerTarget }
+        let hasBook = vm.currentBook != nil
+        let hasLive = AudioPlayerService.shared.currentSession != nil
+        if mode == .off {
+            if case .disarm = PlaybackCoordinator.sleepTimerControlAction(
+                requestedOn: false, hasBook: hasBook, isAwaitingResume: vm.isAwaitingResume,
+                defaultMinutes: 1, hasLiveSession: hasLive) {
+                applySleepTimer(.off, via: vm)
+            }
+            return .off
+        }
+        guard case .arm = PlaybackCoordinator.sleepTimerControlAction(
+            requestedOn: true, hasBook: hasBook, isAwaitingResume: vm.isAwaitingResume,
+            defaultMinutes: 1, hasLiveSession: hasLive) else {
+            throw PlaybackIntentError.sleepTimerError(hasBook: hasBook)
+        }
+        let hasChapters = !(AudioPlayerService.shared.currentSession?.chapters ?? []).isEmpty || vm.hasChapterList
+        switch StartSleepTimerIntent.outcome(mode: mode, minutes: minutes, hasChapters: hasChapters) {
+        case .set(let option):
+            LiveActivityController.shared.allowingIntentStart { applySleepTimer(option, via: vm) }
+            return option
+        case .needsChapters: throw PlaybackIntentError.sleepTimerNeedsChapters
+        case .tooLow: throw PlaybackIntentError.pressPlayFirstForSleepTimer   // pre-checked by the intent
+        }
+    }
+
+    /// Pure decision for the chapter actions: never starts sound, and says why it can't act.
+    enum ChapterIntentAction: Equatable {
+        case go
+        case noBook
+        case needsPlayFirst
+        case noChapters
+        case atLastChapter
+    }
+
+    nonisolated static func chapterIntentAction(hasBook: Bool, isAwaitingResume: Bool, hasChapters: Bool,
+                                                forward: Bool, hasNextChapter: Bool) -> ChapterIntentAction {
+        guard hasBook else { return .noBook }
+        guard !isAwaitingResume else { return .needsPlayFirst }
+        guard hasChapters else { return .noChapters }
+        if forward && !hasNextChapter { return .atLastChapter }
+        return .go
+    }
+
+    /// Siri/Shortcuts Next/Previous Chapter. Unlike the widget's, a restored-but-not-started
+    /// book is not started: it throws "press play first".
+    func chapterFromIntent(forward: Bool) async throws {
+        guard let vm = await ensureSomethingLoaded() else { throw PlaybackIntentError.noBookLoaded }
+        switch PlaybackCoordinator.chapterIntentAction(
+            hasBook: vm.currentBook != nil, isAwaitingResume: vm.isAwaitingResume,
+            hasChapters: vm.hasChapterList, forward: forward, hasNextChapter: vm.canSkipToNextChapter) {
+        case .go:
+            if forward { vm.nextChapter() } else { vm.previousChapter() }
+        case .noBook: throw PlaybackIntentError.noBookLoaded
+        case .needsPlayFirst: throw PlaybackIntentError.pressPlayFirstToSkip
+        case .noChapters, .atLastChapter: throw PlaybackIntentError.chapterNavigationUnavailable
+        }
+    }
+
+    /// Pure: a bookmark needs a loaded book with a position, and must not be taken over the
+    /// recap montage (same guard as the Control Centre bookmark).
+    nonisolated static func canBookmark(hasBook: Bool, time: Double, isTransientOverride: Bool) -> Bool {
+        hasBook && time > 0 && !isTransientOverride
+    }
+
+    /// Siri/Shortcuts Add Bookmark. Never starts playback.
+    func addBookmarkFromIntent(note: String?) async throws -> PlayerViewModel.BookmarkSaveResult {
+        guard let vm = await ensureSomethingLoaded(),
+              PlaybackCoordinator.canBookmark(hasBook: vm.currentBook != nil, time: vm.currentTime,
+                                              isTransientOverride: AudioPlayerService.shared.transientOverride != nil),
+              let result = await vm.addBookmarkAtCurrentTime(note: note) else {
+            throw PlaybackIntentError.noBookLoaded
+        }
+        return result
+    }
+
+    /// Siri/Shortcuts Set Playback Speed. Stores the rate (and the book's remembered speed);
+    /// `AudioPlayerService.setPlaybackRate` only touches the live player while it is playing,
+    /// so this never starts sound.
+    func setSpeedFromIntent(_ speed: Double) async throws {
+        guard let vm = await ensureSomethingLoaded(), vm.currentBook != nil else { throw PlaybackIntentError.noBookLoaded }
+        vm.setPlaybackRate(speed)
+    }
+
+    /// Siri/Shortcuts Get Current Audiobook: the loaded book (restoring the last one if needed)
+    /// with where the listener is in it.
+    func currentBookFromIntent() async throws -> (entity: AudiobookEntity, position: Double, duration: Double, chapter: String?) {
+        guard let vm = await ensureSomethingLoaded(), let book = vm.currentBook else { throw PlaybackIntentError.noBookLoaded }
+        return (AudiobookEntity(from: book), vm.currentTime, vm.duration, vm.currentChapter?.title)
+    }
+}
+
+/// Pause or resume. A toggle: if nothing is loaded it resumes the most recent book, like the
+/// widget's button. Use "Pause" to be sure never to start sound.
+struct PlayPauseActionIntent: AudioPlaybackIntent {
+    static var title: LocalizedStringResource = "Play or Pause"
+    static var description = IntentDescription("Pause the audiobook if it is playing, or resume it if it is paused.")
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        await PlaybackCoordinator.shared.toggleFromWidget()
+        return .result()
+    }
+}
+
+/// Pause only. Does nothing, and starts nothing, when nothing is playing, so an automation
+/// ("when I leave home, pause") can never turn sound on.
+struct PauseActionIntent: AudioPlaybackIntent {
+    static var title: LocalizedStringResource = "Pause"
+    static var description = IntentDescription("Pause the current audiobook. Does nothing if nothing is playing.")
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        await PlaybackCoordinator.shared.pauseFromWidget()
+        return .result()
+    }
+}
+
+struct NextChapterActionIntent: AudioPlaybackIntent {
+    static var title: LocalizedStringResource = "Next Chapter"
+    static var description = IntentDescription("Skip to the next chapter of the current audiobook.")
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        try await PlaybackCoordinator.shared.chapterFromIntent(forward: true)
+        return .result()
+    }
+}
+
+struct PreviousChapterActionIntent: AudioPlaybackIntent {
+    static var title: LocalizedStringResource = "Previous Chapter"
+    static var description = IntentDescription("Go to the start of this chapter, or to the previous one if you are near the start.")
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        try await PlaybackCoordinator.shared.chapterFromIntent(forward: false)
+        return .result()
+    }
+}
+
+/// Add a bookmark at the current position, with an optional note. Never starts playback.
+struct AddBookmarkActionIntent: AppIntent {
+    static var title: LocalizedStringResource = "Add Bookmark"
+    static var description = IntentDescription("Bookmark the current position in your audiobook, with an optional note.")
+
+    @Parameter(title: "Note", description: "Leave empty to use the chapter and time.")
+    var note: String?
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Add a bookmark \(\.$note)")
+    }
+
+    /// Pure: which one-line confirmation a save result gets.
+    nonisolated static func confirmsOffline(_ result: PlayerViewModel.BookmarkSaveResult) -> Bool {
+        result == .queued
+    }
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let result = try await PlaybackCoordinator.shared.addBookmarkFromIntent(note: note)
+        return .result(dialog: Self.confirmsOffline(result)
+            ? IntentDialog(LocalizedStringResource("Bookmark saved. It will sync when you're back online."))
+            : IntentDialog(LocalizedStringResource("Bookmark added.")))
+    }
+}
+
+/// Set the playback speed (0.5 to 3.0). Remembered for the current book; never starts playback.
+struct SetPlaybackSpeedIntent: AppIntent {
+    static var title: LocalizedStringResource = "Set Playback Speed"
+    static var description = IntentDescription("Set how fast the current audiobook plays, from 0.5 to 3.0.")
+
+    @Parameter(title: "Speed", description: "From 0.5 to 3.0.", default: 1.0)
+    var speed: Double
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Set playback speed to \(\.$speed)")
+    }
+
+    static let speedRange: ClosedRange<Double> = 0.5...3.0
+
+    /// Pure: the speed to apply (rounded to the nearest 0.05, as the player does), or nil when
+    /// outside 0.5...3.0 or not a number. Rejected rather than clamped: "10x" is a mistake to
+    /// report, not a request for 3x.
+    nonisolated static func validatedSpeed(_ requested: Double) -> Double? {
+        guard requested.isFinite, speedRange.contains(requested) else { return nil }
+        return (requested * 20).rounded() / 20
+    }
+
+    /// Pure: "1.25x", "2x" for the confirmation. Not through `String(localized:)` with a number.
+    nonisolated static func speedLabel(_ speed: Double) -> String {
+        let text = speed == speed.rounded() ? String(Int(speed)) : String(format: "%g", speed)
+        return text + "\u{00d7}"
+    }
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        guard let value = Self.validatedSpeed(speed) else {
+            throw $speed.needsValueError("Choose a speed from 0.5 to 3.0")
+        }
+        try await PlaybackCoordinator.shared.setSpeedFromIntent(value)
+        let label = Self.speedLabel(value)
+        return .result(dialog: IntentDialog(LocalizedStringResource("Playback speed set to \(label).")))
+    }
+}
+
+/// The profiles Shortcuts can switch to. Bedtime Story (a child's profile) is left out.
+enum ListeningProfileChoice: String, AppEnum {
+    case off
+    case commute
+    case sleep
+    case work
+
+    static var typeDisplayRepresentation: TypeDisplayRepresentation = "Listening Profile"
+    static var caseDisplayRepresentations: [ListeningProfileChoice: DisplayRepresentation] = [
+        .off: "Off",
+        .commute: "Commute",
+        .sleep: "Sleep",
+        .work: "Work"
+    ]
+
+    var profile: ListeningProfile {
+        switch self {
+        case .off: return .off
+        case .commute: return .driving
+        case .sleep: return .sleep
+        case .work: return .work
+        }
+    }
+}
+
+/// Switch listening profile: a manual action for automations the listener builds (a Focus
+/// automation, a time of day). Changes settings only; it never starts playback.
+struct SetListeningProfileIntent: AppIntent {
+    static var title: LocalizedStringResource = "Set Listening Profile"
+    static var description = IntentDescription("Switch ShelfHead to a listening profile: Commute, Sleep, Work or Off. Changes settings only and does not start playback.")
+
+    @Parameter(title: "Profile", default: .commute)
+    var profile: ListeningProfileChoice
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Set listening profile to \(\.$profile)")
+    }
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        ListeningProfileManager.shared.activate(profile.profile)
+        let name = profile.profile.label
+        return .result(dialog: profile == .off
+            ? IntentDialog(LocalizedStringResource("Listening profile turned off."))
+            : IntentDialog(LocalizedStringResource("Listening profile set to \(name).")))
+    }
+}
+
+/// Returns the book that is loaded (playing, paused or restored from last time) so a shortcut
+/// can use it; position and chapter are in the dialog line.
+struct GetCurrentAudiobookIntent: AppIntent {
+    static var title: LocalizedStringResource = "Get Current Audiobook"
+    static var description = IntentDescription("Get the audiobook you are listening to, with your position and chapter.")
+
+    /// Pure: "‹chapter› · 1:02:03 of 9:30:00", or just the position when the book has no chapters.
+    nonisolated static func summaryLine(chapter: String?, position: Double, duration: Double) -> String {
+        let at = position.formattedTime
+        let of = duration > 0 ? " / \(duration.formattedTime)" : ""
+        guard let chapter, !chapter.isEmpty else { return at + of }
+        return "\(chapter), \(at)\(of)"
+    }
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ReturnsValue<AudiobookEntity> & ProvidesDialog {
+        let current = try await PlaybackCoordinator.shared.currentBookFromIntent()
+        let line = Self.summaryLine(chapter: current.chapter, position: current.position, duration: current.duration)
+        let title = current.entity.title
+        return .result(value: current.entity, dialog: IntentDialog(LocalizedStringResource("\(title): \(line)")))
     }
 }
 
@@ -1226,6 +1581,28 @@ struct ShelfHeadShortcuts: AppShortcutsProvider {
             ],
             shortTitle: "Sleep Timer",
             systemImageName: "moon.zzz.fill"
+        )
+        // Batch 499 (REVIEW 2026-11-11 F12): Pause, Add Bookmark and Next Chapter are the three
+        // worth saying aloud. That makes nine of the ten AppShortcuts an app may declare; Set
+        // Playback Speed, Set Listening Profile, Get Current Audiobook, Play or Pause and
+        // Previous Chapter are still actions in the Shortcuts app, without phrases.
+        AppShortcut(
+            intent: PauseActionIntent(),
+            phrases: ["Pause \(.applicationName)", "Pause my audiobook in \(.applicationName)"],
+            shortTitle: "Pause",
+            systemImageName: "pause.fill"
+        )
+        AppShortcut(
+            intent: AddBookmarkActionIntent(),
+            phrases: ["Add a bookmark in \(.applicationName)", "Bookmark this in \(.applicationName)"],
+            shortTitle: "Add Bookmark",
+            systemImageName: "bookmark.fill"
+        )
+        AppShortcut(
+            intent: NextChapterActionIntent(),
+            phrases: ["Next chapter in \(.applicationName)", "Skip to the next chapter in \(.applicationName)"],
+            shortTitle: "Next Chapter",
+            systemImageName: "forward.end.fill"
         )
     }
 }

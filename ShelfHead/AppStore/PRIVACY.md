@@ -1,6 +1,6 @@
 # ShelfHead Privacy Policy
 
-_Last updated: 13 November 2026_
+_Last updated: 27 November 2026_
 
 ShelfHead is an iPhone and Apple Watch app for [Audiobookshelf](https://www.audiobookshelf.org),
 the self-hosted audiobook and podcast server. This policy explains what the app stores, what it
@@ -45,8 +45,9 @@ ShelfHead talks directly to the server you sign in to, in order to:
 - browse your libraries and search them
 - stream or download audio, ebooks and covers
 - sync your progress (including how far through an ebook you have read), bookmarks and finished
-  status, and report listening sessions (how long you listened), which is how your server builds
-  its listening statistics
+  status, and report listening sessions (how long you listened, including time listened offline,
+  which is kept on your device and sent when it can next reach your server), which is how your server
+  builds its listening statistics
 - keep a live connection open so progress made on another device shows up promptly
 - carry out changes you choose to make, such as uploading files, fixing a book's cover, chapters or
   series details, removing a book from Continue Listening, starting a server backup, or (for
@@ -117,6 +118,17 @@ the book's title, author and identifier, the playback position, and a scrambled 
 your server address (used to check that everyone is on the same server). Audio is not shared: each
 person plays the book from the server they are signed in to.
 
+### Sending a download to your own device
+
+You can send a book you have downloaded from one of your devices to another nearby device (for
+example, from iPhone to iPad) instead of downloading it again. The two devices find each other on
+your local network or over a direct Wi-Fi link, and the transfer is encrypted with the six-digit code
+shown on the receiving device. Only the book's files (audio, cover and its saved details, including
+your listening position) are sent, straight from one device to the other. Nothing goes through the
+developer or any other service. To find each other, the devices advertise a scrambled label made
+from your account (not your server address or user name), and only devices signed in to the same
+account are shown.
+
 ### Release Radar
 
 If you turn on Release Radar, ShelfHead checks Audible's public catalogue for new books in series
@@ -175,7 +187,8 @@ is not uploaded anywhere.
 - **Face ID, Touch ID or passcode:** for App Lock and to protect settings from children's profiles.
   The check is done by iOS; ShelfHead never sees your biometric data.
 - **Notifications:** reminders and download notices are created on your device.
-- **Local network:** to reach a server on your home network.
+- **Local network:** to reach a server on your home network, and to send downloaded books between
+  your own nearby devices.
 - **Siri:** to play books by voice.
 - **Photos (add only):** to save a share card you create. ShelfHead cannot read your photo library.
 - **Files:** only the files you pick, for uploads and imports.

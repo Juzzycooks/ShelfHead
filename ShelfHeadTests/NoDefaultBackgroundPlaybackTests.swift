@@ -34,6 +34,28 @@ final class NoDefaultBackgroundPlaybackTests: XCTestCase {
         }
     }
 
+    /// Batch 499 (REVIEW 2026-11-11 F18): resuming on CarPlay connect is opt-in.
+    func testAutoResumeOnCarPlayIsOffByDefault() {
+        let saved = UserDefaults.standard.object(forKey: SettingsKeys.autoResumeOnCarPlay)
+        UserDefaults.standard.removeObject(forKey: SettingsKeys.autoResumeOnCarPlay)
+        defer { UserDefaults.standard.set(saved, forKey: SettingsKeys.autoResumeOnCarPlay) }
+        XCTAssertEqual(registeredDefault(SettingsKeys.autoResumeOnCarPlay) as? Bool, false)
+        XCTAssertFalse(SettingsStore.autoResumeOnCarPlay)
+    }
+
+    func testAutoResumeDecision() {
+        func d(_ e: Bool = true, playing: Bool = false, override: Bool = false, together: Bool = false, finished: Bool = false) -> Bool {
+            CarPlayCoordinator.shouldAutoResumeOnConnect(enabled: e, isPlaying: playing, hasTransientOverride: override,
+                                                         isListeningTogether: together, loadedBookFinished: finished)
+        }
+        XCTAssertTrue(d())
+        XCTAssertFalse(d(false))
+        XCTAssertFalse(d(playing: true))
+        XCTAssertFalse(d(override: true))
+        XCTAssertFalse(d(together: true))
+        XCTAssertFalse(d(finished: true))
+    }
+
     func testNoProfileStartsAnAmbientBed() {
         for profile in ListeningProfile.allCases {
             XCTAssertNil(profile.overrides.ambientBed, "\(profile)")

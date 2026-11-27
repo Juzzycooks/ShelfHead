@@ -949,6 +949,7 @@ struct LibraryView: View {
             .onChange(of: libraryViewModel.sortOption) { _, _ in queryChanged() }
             .onChange(of: libraryViewModel.sortDescending) { _, _ in queryChanged() }
             .onChange(of: libraryViewModel.progressFilter) { _, _ in queryChanged() }
+            .onChange(of: libraryViewModel.attributeFilter) { _, _ in queryChanged() }   // Batch 499 (F3)
             .onChange(of: libraryViewModel.downloadedOnly) { _, _ in queryChanged() }
             .onChange(of: libraryViewModel.smartFilter) { _, _ in queryChanged() }
             .onChange(of: libraryViewModel.selectedLibrary?.id) { _, _ in queryChanged() }
@@ -1433,7 +1434,8 @@ struct LibraryView: View {
         // progress + Downloaded; Recently Played ignores the progress filter).
         let effective = LibraryLocalQuery.effectiveFilters(
             smartFilter: libraryViewModel.smartFilter, progressFilter: libraryViewModel.progressFilter,
-            downloadedOnly: libraryViewModel.downloadedOnly, sort: libraryViewModel.sortOption
+            downloadedOnly: libraryViewModel.downloadedOnly, sort: libraryViewModel.sortOption,
+            attribute: libraryViewModel.attributeFilter
         )
         let hasDownloadedOnly = effective.downloadedOnly
         if !effective.isEmpty {
@@ -1450,6 +1452,12 @@ struct LibraryView: View {
                         if let smart = effective.smartFilter {
                             removableChip(label: smart.label, inactive: searchActive) {
                                 Task { await libraryViewModel.selectSmartFilter(nil) }
+                            }
+                        }
+                        // Batch 499 (REVIEW 2026-11-11 F3): Genre / Tag / Language chip.
+                        if let attribute = effective.attribute {
+                            removableChip(label: attribute.chipLabel, inactive: searchActive) {
+                                Task { await libraryViewModel.setAttributeFilter(nil) }
                             }
                         }
                         if let progressChip = effective.progress {
@@ -1988,6 +1996,7 @@ struct LibraryView: View {
         libraryViewModel.smartFilter != nil
             || libraryViewModel.progressFilter != .all
             || libraryViewModel.downloadedOnly
+            || libraryViewModel.attributeFilter != nil   // Batch 499 (F3)
     }
 
     /// User feedback (26 August 2026): "the filtering is not the best, when you select
@@ -2186,7 +2195,8 @@ struct LibraryView: View {
                 // Recently Played ignores.
                 let effective = LibraryLocalQuery.effectiveFilters(
                     smartFilter: nil, progressFilter: libraryViewModel.progressFilter,
-                    downloadedOnly: libraryViewModel.downloadedOnly, sort: libraryViewModel.sortOption
+                    downloadedOnly: libraryViewModel.downloadedOnly, sort: libraryViewModel.sortOption,
+                    attribute: libraryViewModel.attributeFilter
                 )
                 let filtering = !effective.isEmpty
                 // Critique 2026-10-05 (Library): "No downloads yet" only when there are no
@@ -2207,6 +2217,7 @@ struct LibraryView: View {
                     action: filtering ? {
                         libraryViewModel.downloadedOnly = false
                         libraryViewModel.progressFilter = .all
+                        libraryViewModel.attributeFilter = nil   // Batch 499 (F3)
                         Task { await libraryViewModel.applySortFilter() }
                     } : nil
                 )
@@ -2576,6 +2587,13 @@ struct LibraryFilterSheet: View {
         libraryViewModel.smartFilter != nil
             || libraryViewModel.progressFilter != .all
             || libraryViewModel.downloadedOnly
+            || libraryViewModel.attributeFilter != nil   // Batch 499 (F3)
+    }
+
+    /// Batch 499 (REVIEW 2026-11-11 F3): a Genre, Tag or Language filter holds the server's one
+    /// `filter` slot, so the progress filter can't also apply while it is on.
+    private var attributeFilterActive: Bool {
+        libraryViewModel.attributeFilter != nil && !libraryViewModel.downloadedOnly
     }
 
     /// F1 (REVIEW_2026-09-04_UI.md): a Smart Filter takes over `displayedItems`
@@ -2699,6 +2717,7 @@ struct LibraryFilterSheet: View {
                                 await libraryViewModel.selectSmartFilter(nil)
                                 libraryViewModel.progressFilter = .all
                                 libraryViewModel.downloadedOnly = false
+                                libraryViewModel.attributeFilter = nil   // Batch 499 (F3)
                                 await libraryViewModel.applySortFilter()
                             }
                         } label: {
@@ -2812,16 +2831,20 @@ struct LibraryFilterSheet: View {
                     }
                     .pickerStyle(.segmented)
                     // F1 (REVIEW_2026-09-04_UI.md)
-                    .disabled(smartFilterActive || recentSortActive)
-                    .opacity(smartFilterActive || recentSortActive ? 0.45 : 1)
+                    .disabled(smartFilterActive || recentSortActive || attributeFilterActive)
+                    .opacity(smartFilterActive || recentSortActive || attributeFilterActive ? 0.45 : 1)
                     if recentSortActive {
                         Typo.supporting(Text("Not used while sorting by Recently Played"))
+                            .foregroundStyle(Color.shelfMuted)
+                    } else if attributeFilterActive && !smartFilterActive {
+                        // Batch 499 (F3): the server takes one filter at a time.
+                        Typo.supporting(Text("Not used while filtering by genre, tag or language. The server applies one filter at a time."))
                             .foregroundStyle(Color.shelfMuted)
                     }
 
                     Toggle(isOn: Binding(
                         get: { libraryViewModel.downloadedOnly },
-                        set: { libraryViewModel.downloadedOnly = $0 }   // client-side; no reload
+                        set: { libraryViewModel.downloadedOnly = $0 }   // client-side; no reload (turning it on drops a genre/tag/language filter, F3)
                     )) {
                         Label("Downloaded only", systemImage: "arrow.down.circle")
                             .foregroundStyle(Color.shelfCream)
@@ -2841,12 +2864,97 @@ struct LibraryFilterSheet: View {
                     }
                 }
 
+                // Batch 499 (REVIEW 2026-11-11 F3): Genre, Tag and Language, from the library's
+                // `filterdata`. One at a time, because the server accepts one `filter`.
+                attributeFilterSection
+
                 // F5 (REVIEW_2026-09-04_UI.md): "Reset All Filters" moved to a
                 // toolbar item on `body` so it's reachable from every tab, not just
                 // Filters — removed here to keep a single Reset control.
         }
         .padding(.horizontal, Space.pageH)
         .padding(.vertical, 12)
+    }
+
+    /// Batch 499 (F3): the Genre / Tag / Language rows. Each pushes a searchable list (a library
+    /// can hold hundreds of genres or tags); picking one replaces any other, since the server
+    /// takes a single `filter`.
+    @ViewBuilder
+    private var attributeFilterSection: some View {
+        let fd = libraryViewModel.filterData
+        let kinds = Self.attributeKinds(genres: fd?.genres, tags: fd?.tags, languages: fd?.languages)
+        VStack(alignment: .leading, spacing: 8) {
+            RetroSectionHeader(title: "Genre, Tag & Language")
+            if fd == nil {
+                if libraryViewModel.filterDataLoadFailed {
+                    Typo.supporting(Text("Couldn\u{2019}t load the library\u{2019}s genres, tags and languages."))
+                        .foregroundStyle(Color.shelfMuted)
+                } else {
+                    Typo.supporting(Text("Loading genres, tags and languages\u{2026}"))
+                        .foregroundStyle(Color.shelfMuted)
+                }
+            } else if kinds.isEmpty {
+                Typo.supporting(Text("This library has no genres, tags or languages set."))
+                    .foregroundStyle(Color.shelfMuted)
+            } else {
+                VStack(spacing: 0) {
+                    ForEach(kinds, id: \.title) { kind in
+                        NavigationLink {
+                            LibraryAttributePickerList(kind: kind.kind, title: kind.title, values: kind.values)
+                        } label: {
+                            HStack {
+                                Text(kind.title).foregroundStyle(Color.shelfCream)
+                                Spacer(minLength: 8)
+                                if let current = libraryViewModel.attributeFilter, current.group == kind.group {
+                                    Text(current.value)
+                                        .foregroundStyle(Color.shelfAmberText)
+                                        .lineLimit(1)
+                                }
+                                Image(systemName: "chevron.right")
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundStyle(Color.shelfMuted)
+                                    .accessibilityHidden(true)
+                            }
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, Space.m)
+                .background(Color.shelfCard, in: RoundedRectangle(cornerRadius: Radius.card))
+                if recentSortActive {
+                    Typo.supporting(Text("Not used while sorting by Recently Played"))
+                        .foregroundStyle(Color.shelfMuted)
+                } else {
+                    Typo.supporting(Text("Choosing one replaces the Progress filter, Downloaded only and any Smart Filter."))
+                        .foregroundStyle(Color.shelfMuted)
+                }
+            }
+        }
+        .task { if libraryViewModel.filterData == nil { await libraryViewModel.loadFilterData() } }
+    }
+
+    struct AttributeKind {
+        var title: String
+        var group: String
+        var kind: LibraryAttributePickerList.Kind
+        var values: [String]
+    }
+
+    /// Batch 499 (F3): the rows to offer, with empty kinds left out. Pure; pinned by `Batch499LibraryHomeTests`.
+    static func attributeKinds(genres: [String]?, tags: [String]?, languages: [String]?) -> [AttributeKind] {
+        var kinds: [AttributeKind] = []
+        if let g = genres, !g.isEmpty {
+            kinds.append(AttributeKind(title: String(localized: "Genre", comment: "Library filter row"), group: "genres", kind: .genre, values: g))
+        }
+        if let t = tags, !t.isEmpty {
+            kinds.append(AttributeKind(title: String(localized: "Tag", comment: "Library filter row"), group: "tags", kind: .tag, values: t))
+        }
+        if let l = languages, !l.isEmpty {
+            kinds.append(AttributeKind(title: String(localized: "Language", comment: "Library filter row"), group: "languages", kind: .language, values: l))
+        }
+        return kinds
     }
 
     /// What number (if any) belongs on a chip. The active filter prefers its own live
@@ -3067,6 +3175,74 @@ struct LibraryFilterSheet: View {
             }
         }
         .padding(Space.pageH)
+    }
+}
+
+// MARK: - Genre / Tag / Language picker (Batch 499, REVIEW 2026-11-11 F3)
+
+/// A searchable list of one kind of value from the library's `filterdata`. Tapping a value
+/// applies it (replacing any other attribute filter) and goes back; tapping the chosen value
+/// again clears it.
+struct LibraryAttributePickerList: View {
+    enum Kind { case genre, tag, language }
+    @Environment(LibraryViewModel.self) private var libraryViewModel
+    @Environment(\.dismiss) private var dismiss
+    let kind: Kind
+    let title: String
+    let values: [String]
+    @State private var query = ""
+
+    private var shown: [String] { Self.filtered(values, query: query) }
+
+    /// Case- and accent-insensitive contains; blank query shows everything, sorted.
+    static func filtered(_ values: [String], query: String) -> [String] {
+        let sorted = values.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+        let q = query.trimmingCharacters(in: .whitespaces)
+        guard !q.isEmpty else { return sorted }
+        return sorted.filter { $0.range(of: q, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
+    }
+
+    private func make(_ value: String) -> LibraryAttributeFilter {
+        switch kind {
+        case .genre: return .genre(value)
+        case .tag: return .tag(value)
+        case .language: return .language(value)
+        }
+    }
+
+    var body: some View {
+        List {
+            ForEach(shown, id: \.self) { value in
+                let selected = libraryViewModel.attributeFilter == make(value)
+                Button {
+                    Haptics.selection()
+                    Task { await libraryViewModel.setAttributeFilter(selected ? nil : make(value)) }
+                    dismiss()
+                } label: {
+                    HStack {
+                        Text(value).foregroundStyle(Color.shelfCream)
+                        Spacer(minLength: 8)
+                        if selected {
+                            Image(systemName: "checkmark").foregroundStyle(Color.shelfAmberText)
+                                .accessibilityHidden(true)
+                        }
+                    }
+                    .frame(minHeight: 44)
+                }
+                .accessibilityAddTraits(selected ? [.isSelected] : [])
+                .listRowBackground(Color.shelfCard)
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .background(Color.shelfBackground.ignoresSafeArea())
+        .searchable(text: $query, prompt: Text("Search"))
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
+        .overlay {
+            if shown.isEmpty {
+                ContentUnavailableView.search(text: query)
+            }
+        }
     }
 }
 

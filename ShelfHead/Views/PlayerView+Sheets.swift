@@ -829,6 +829,11 @@ struct ChapterSkipSheet: View {
     @State private var useDefault: Bool
     @State private var start: Int
     @State private var end: Int
+    // Batch 499 (REVIEW 2026-11-11 F22): the same sheet also holds this book's skip button intervals.
+    @State private var skipUseDefault: Bool
+    @State private var skipBack: Double
+    @State private var skipForward: Double
+    private static let skipChoices: [Double] = [5, 10, 15, 30, 45, 60, 90]
 
     private var defaults: ChapterSkip { SettingsStore.defaultChapterSkip }
 
@@ -840,6 +845,32 @@ struct ChapterSkipSheet: View {
         _useDefault = State(initialValue: override == nil)
         _start = State(initialValue: seed.start)
         _end = State(initialValue: seed.end)
+        let skipOverride = SettingsStore.skipIntervalsOverride(forItem: itemId)
+        let skipSeed = skipOverride ?? SettingsStore.resolvedSkipIntervals(forItem: nil)
+        _skipUseDefault = State(initialValue: skipOverride == nil)
+        _skipBack = State(initialValue: skipSeed.back)
+        _skipForward = State(initialValue: skipSeed.forward)
+    }
+
+    /// Batch 499 (F22): same rule as `write()`; the player's buttons, lock screen, widget and Watch pick it up.
+    private func writeSkip() {
+        SettingsStore.setSkipIntervalsOverride(skipUseDefault ? nil : SkipIntervals(back: skipBack, forward: skipForward), forItem: itemId)
+        AudioPlayerService.shared.refreshSkipIntervals()
+    }
+
+    private func skipBinding<V: Equatable>(_ value: Binding<V>, then: @escaping () -> Void = {}) -> Binding<V> {
+        Binding(get: { value.wrappedValue }, set: { newValue in
+            guard newValue != value.wrappedValue else { return }
+            Haptics.selection()
+            value.wrappedValue = newValue
+            then()
+            writeSkip()
+        })
+    }
+
+    /// Picker choices: the fixed set plus whatever the global setting or override already is.
+    private func skipOptions(including current: Double) -> [Double] {
+        Array(Set(Self.skipChoices + [current])).sorted()
     }
 
     /// Writes happen in the bindings' setters (user changes only), so opening the sheet
@@ -892,6 +923,29 @@ struct ChapterSkipSheet: View {
                     } footer: {
                         Text("Applies to this book only \u{00B7} deliberate seeks never skip")
                     }
+
+                    // Batch 499 (REVIEW 2026-11-11 F22): per-book skip button lengths.
+                    Section {
+                        Toggle("Use default skip", isOn: skipBinding($skipUseDefault) {
+                            if !skipUseDefault {
+                                let g = SettingsStore.resolvedSkipIntervals(forItem: nil)
+                                skipBack = g.back; skipForward = g.forward
+                            }
+                        })
+                        if !skipUseDefault {
+                            Picker("Skip back", selection: skipBinding($skipBack)) {
+                                ForEach(skipOptions(including: skipBack), id: \.self) { Text("\(Int($0)) seconds").tag($0) }
+                            }
+                            Picker("Skip forward", selection: skipBinding($skipForward)) {
+                                ForEach(skipOptions(including: skipForward), id: \.self) { Text("\(Int($0)) seconds").tag($0) }
+                            }
+                        }
+                    } header: {
+                        Text("Skip buttons")
+                    } footer: {
+                        Text("Skip back and forward for this book only, on the player, lock screen and widgets.")
+                    }
+                    .listRowBackground(Color.shelfCard)
                 }
                 .scrollContentBackground(.hidden)
             }

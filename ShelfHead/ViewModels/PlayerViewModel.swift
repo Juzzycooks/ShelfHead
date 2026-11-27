@@ -1440,20 +1440,34 @@ final class PlayerViewModel {
         return try outcome.get()
     }
 
-    /// Starts playback of one podcast episode. Deliberately narrower than
-    /// `startPlayback(for:)` — episodes aren't downloadable in this initial pass (see
-    /// `CHANGES_IMPLEMENTED.md`'s podcast-support entry for the honest scope note), so
-    /// there's no offline-session fallback or download-aware cellular check to make.
+    /// Starts playback of one podcast episode. Narrower than `startPlayback(for:)`.
+    ///
+    /// Batch 499 (REVIEW 2026-11-11 F4c): an episode the listener downloaded plays from its local
+    /// file (`DownloadManager.localSession`), online or off, with no server session; its position
+    /// is kept in the download manifest and reaches the server through the pending-progress queue
+    /// (`AudiobookshelfAPI.updateProgress` maps the download key to the episode's progress URL).
+    /// Left out of this pass: a downloaded episode is not picked up when the player is restored
+    /// after a relaunch, from the Watch or from CarPlay (they stream it), and an episode that
+    /// is not downloaded keeps the earlier behaviour: streaming only, with no download-aware
+    /// cellular check.
     func startEpisodePlayback(for item: LibraryItem, episode: PodcastEpisode, openPlayer: Bool = true) async {
         errorMessage = nil
 
-        if !SettingsStore.allowCellularStreaming, NetworkMonitor.shared.isConnected, !NetworkMonitor.shared.isOnWiFi {
-            errorMessage = String(localized: "Streaming on cellular is off. Connect to Wi-Fi to listen.", comment: "Error when streaming a podcast episode over cellular is disabled in settings")
-            return
-        }
-        if !NetworkMonitor.shared.isConnected {
-            errorMessage = String(localized: "You're offline. Podcast episodes can't be downloaded yet, so this needs a connection.", comment: "Error when starting a podcast episode while offline")
-            return
+        // Batch 499 (F4c): the downloaded copy, if any, needs neither a connection nor the cellular check.
+        let downloadKey = EpisodeDownloadKey.key(itemId: item.id, episodeId: episode.id)
+        let localEpisode = DownloadManager.shared.isDownloaded(itemId: downloadKey)
+            ? DownloadManager.shared.localSession(for: downloadKey) : nil
+        let localIsPlayable = localEpisode?.audioTracks?.allSatisfy { $0.contentUrl != nil } == true
+
+        if !localIsPlayable {
+            if !SettingsStore.allowCellularStreaming, NetworkMonitor.shared.isConnected, !NetworkMonitor.shared.isOnWiFi {
+                errorMessage = String(localized: "Streaming on cellular is off. Connect to Wi-Fi to listen.", comment: "Error when streaming a podcast episode over cellular is disabled in settings")
+                return
+            }
+            if !NetworkMonitor.shared.isConnected {
+                errorMessage = String(localized: "You're offline. Download an episode to listen without a connection.", comment: "Error when starting a podcast episode that isn't downloaded while offline")
+                return
+            }
         }
 
         // LS-2: single-flight guard, and publish `pendingBook` before any network await —
@@ -1466,6 +1480,21 @@ final class PlayerViewModel {
 
         // Starting an episode abandons whatever book was warmed for Up Next.
         resolvePrefetchedSession(for: .discarded)
+
+        // Batch 499 (F4c): play the downloaded file.
+        if localIsPlayable, let local = localEpisode,
+           playerService.startPlayback(session: local, startTime: local.currentTime ?? 0) {
+            currentBook = item
+            currentEpisode = episode
+            playerService.setPlaybackRate(Float(SettingsStore.resolvedSpeed(forItem: item.id)))
+            if openPlayer { showFullPlayer = true }
+            return
+        }
+        // The local copy couldn't start; stream it instead when there is a connection.
+        if !NetworkMonitor.shared.isConnected {
+            errorMessage = String(localized: "You're offline. Download an episode to listen without a connection.", comment: "Error when starting a podcast episode that isn't downloaded while offline")
+            return
+        }
         await AudiobookshelfAPI.shared.ensureFreshAccessToken()
 
         do {

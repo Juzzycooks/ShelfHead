@@ -1,5 +1,7 @@
 import Foundation
 import os
+import Network
+import WatchKit
 
 // MARK: - Standalone on-Watch downloads (Stage 5)
 
@@ -488,7 +490,11 @@ final class WatchLocalDownloadManager: NSObject {
         }
     }
 
-    func startDownload(itemId: String, title: String, author: String, expectedBytes: Int64? = nil) async {
+    /// Batch 499 (REVIEW 2026-11-11 F28a): `allowsEviction` is false for downloads nobody
+    /// tapped (Keep Current Book): when the book only fits after removing another, it is
+    /// not downloaded at all, so an automatic download never deletes anything.
+    func startDownload(itemId: String, title: String, author: String, expectedBytes: Int64? = nil,
+                       allowsEviction: Bool = true) async {
         guard Self.shouldStartDownload(currentState: states[itemId]) else { return }
         // A fresh attempt un-abandons the item: any in-flight sibling from the
         // previous, failed attempt has already been cancelled, and leaving the id in
@@ -513,6 +519,11 @@ final class WatchLocalDownloadManager: NSObject {
             states[itemId] = .failed(WatchDownloadRoomCopy.biggerThanLimit(bookBytes: bookBytes ?? 0,
                                                                           limitBytes: storageLimit.bytes))
             WatchHaptics.failure()
+            return
+        case .fitsAfterRemoving where !allowsEviction:
+            // Batch 499 (F28a): an automatic download never makes room by removing a book.
+            states[itemId] = .notDownloaded
+            pendingMetadata[itemId] = nil
             return
         case .fits, .fitsAfterRemoving:
             break
@@ -1302,6 +1313,180 @@ extension WatchLocalDownloadManager: URLSessionDownloadDelegate {
         guard let identifier = session.configuration.identifier else { return }
         Task { @MainActor in
             self.completeBackgroundEvents(identifier: identifier)
+        }
+    }
+}
+
+// MARK: - Download requests from the iPhone (Batch 499, REVIEW 2026-11-11 F28b)
+
+/// "Download to Apple Watch" requests (`WatchDownloadRequest`) waiting for this Watch to act.
+/// Kept in `UserDefaults` so a request that arrives while the Watch isn't signed in, or the
+/// app is relaunched before it starts, isn't lost; it expires after a week. Each starts the
+/// normal download (this Watch's own session, Wi-Fi Only, Storage Limit and room check), so
+/// the book appears in Downloads. No credential travels with a request.
+@MainActor
+enum WatchDownloadRequestInbox {
+    static let defaultsKey = "watchPendingDownloadRequests"
+
+    /// Requests still worth acting on: de-duplicated by book (latest wins), expired and
+    /// empty-id ones dropped. Pure, pinned by tests.
+    nonisolated static func pruned(_ requests: [WatchDownloadRequest], now: Int64) -> [WatchDownloadRequest] {
+        var latest: [String: WatchDownloadRequest] = [:]
+        for request in requests where WatchDownloadRequest.isStillWanted(request, now: now) {
+            if let existing = latest[request.itemId], existing.requestedAt >= request.requestedAt { continue }
+            latest[request.itemId] = request
+        }
+        return latest.values.sorted { $0.requestedAt < $1.requestedAt }
+    }
+
+    private static func load() -> [WatchDownloadRequest] {
+        guard let data = UserDefaults.standard.data(forKey: defaultsKey),
+              let decoded = try? JSONDecoder().decode([WatchDownloadRequest].self, from: data) else { return [] }
+        return decoded
+    }
+
+    private static func save(_ requests: [WatchDownloadRequest]) {
+        if requests.isEmpty {
+            UserDefaults.standard.removeObject(forKey: defaultsKey)
+        } else if let data = try? JSONEncoder().encode(requests) {
+            UserDefaults.standard.set(data, forKey: defaultsKey)
+        }
+    }
+
+    /// Queues a request from the iPhone and acts on it if this Watch has a session.
+    static func receive(_ request: WatchDownloadRequest) {
+        let now = Int64(Date().timeIntervalSince1970)
+        save(pruned(load() + [request], now: now))
+        Task { await drain() }
+    }
+
+    /// Starts every pending request when this Watch has a session of its own; otherwise
+    /// leaves them for the next call (a sign-in, a launch).
+    static func drain() async {
+        guard WatchAudiobookshelfAPI.shared.isConfigured else { return }
+        let now = Int64(Date().timeIntervalSince1970)
+        let pending = pruned(load(), now: now)
+        guard !pending.isEmpty else { save([]); return }
+        // Cleared before starting: `startDownload` is idempotent per book, and a request
+        // that fails shows its own Retry in Downloads instead of looping here.
+        save([])
+        for request in pending {
+            await WatchLocalDownloadManager.shared.startDownload(
+                itemId: request.itemId, title: request.title, author: request.author)
+        }
+    }
+}
+
+// MARK: - Keep my current book on this Watch (Batch 499, REVIEW 2026-11-11 F28a)
+
+/// Opt-in (off by default): when this Watch is on Wi-Fi and charging, downloads the book most
+/// recently in progress on the server. Runs from the Watch's background refresh
+/// (`WKApplicationRefreshBackgroundTask`, scheduled by `scheduleNextRefresh()`) and when the
+/// setting is turned on. It uses the ordinary download path, so Wi-Fi Only and the Storage
+/// Limit apply, and `allowsEviction: false` means it never removes another book to make room.
+@MainActor
+enum WatchKeepCurrentBook {
+    static let defaultsKey = "watchKeepCurrentBook"
+    private static let lastAttemptKey = "watchKeepCurrentBookLastAttempt"
+    /// How often to ask the system for a background refresh. A preference, not a promise.
+    nonisolated static let refreshInterval: TimeInterval = 60 * 60
+
+    static var isEnabled: Bool { UserDefaults.standard.bool(forKey: defaultsKey) }
+
+    /// What the decision needs to know about one in-progress book.
+    nonisolated struct Candidate: Equatable, Sendable {
+        var id: String
+        var title: String
+        var author: String
+        var isPodcast: Bool
+        var isFinished: Bool
+        var sizeBytes: Int64?
+    }
+
+    /// The conditions for running at all. Pure.
+    nonisolated static func conditionsMet(enabled: Bool, hasSession: Bool, isCharging: Bool, onWiFi: Bool) -> Bool {
+        enabled && hasSession && isCharging && onWiFi
+    }
+
+    /// The one book to download: the first in-progress book that isn't a podcast or finished
+    /// (the server lists most recent first), unless it is already here, already on its way,
+    /// or it was already tried automatically (so a book that doesn't fit, or one you removed, isn't
+    /// retried every hour; Retry in Downloads is the manual path). Pure, pinned by tests.
+    nonisolated static func chooseBook(candidates: [Candidate], state: (String) -> WatchLocalDownloadState?,
+                                       lastAttemptedId: String?) -> Candidate? {
+        guard let top = candidates.first(where: { !$0.isPodcast && !$0.isFinished }) else { return nil }
+        if top.id == lastAttemptedId { return nil }
+        switch state(top.id) {
+        case .downloaded, .queued, .downloading: return nil
+        case .failed, .notDownloaded, .none: return top
+        }
+    }
+
+    /// Whether the battery is charging (or full on the charger).
+    private static var isCharging: Bool {
+        let device = WKInterfaceDevice.current()
+        device.isBatteryMonitoringEnabled = true
+        return device.batteryState == .charging || device.batteryState == .full
+    }
+
+    /// Asks the system for the next background refresh. Safe to call repeatedly.
+    static func scheduleNextRefresh() {
+        guard isEnabled else { return }
+        WKApplication.shared().scheduleBackgroundRefresh(
+            withPreferredDate: Date(timeIntervalSinceNow: refreshInterval), userInfo: nil) { error in
+            if let error {
+                Logger(subsystem: "com.justin.ShelfHead.watchkitapp", category: "downloads")
+                    .error("Keep Current Book: couldn't schedule a refresh: \(error.localizedDescription, privacy: .public)")
+            }
+        }
+    }
+
+    /// Checks the conditions and, when they hold, starts the download. Never throws.
+    static func run() async {
+        guard isEnabled else { return }
+        guard conditionsMet(enabled: true, hasSession: WatchAudiobookshelfAPI.shared.isConfigured,
+                            isCharging: isCharging, onWiFi: await WatchWiFiProbe.isOnWiFi()) else { return }
+        guard let items = try? await WatchStandaloneCall.perform({ try await WatchAudiobookshelfAPI.shared.getItemsInProgress(limit: 20) })
+        else { return }
+        let manager = WatchLocalDownloadManager.shared
+        let candidates = items.map {
+            Candidate(id: $0.id, title: $0.media?.metadata?.title ?? String(localized: "Untitled"),
+                      author: $0.media?.metadata?.authorName ?? String(localized: "Unknown Author"), isPodcast: $0.isPodcast,
+                      isFinished: $0.mediaProgress?.isFinished ?? false, sizeBytes: $0.sizeBytes)
+        }
+        let last = UserDefaults.standard.string(forKey: lastAttemptKey)
+        guard let book = chooseBook(candidates: candidates, state: { manager.states[$0] }, lastAttemptedId: last) else { return }
+        UserDefaults.standard.set(book.id, forKey: lastAttemptKey)
+        await manager.startDownload(itemId: book.id, title: book.title, author: book.author,
+                                    expectedBytes: book.sizeBytes, allowsEviction: false)
+    }
+}
+
+/// One-shot "is this Watch on Wi-Fi right now" (`NWPathMonitor` restricted to Wi-Fi). A Watch
+/// using its iPhone's connection over Bluetooth, or cellular, reports false.
+enum WatchWiFiProbe {
+    private nonisolated final class Once: @unchecked Sendable {
+        private let lock = NSLock()
+        private var done = false
+        func take() -> Bool { lock.lock(); defer { lock.unlock() }; if done { return false }; done = true; return true }
+    }
+
+    static func isOnWiFi(timeout: TimeInterval = 3) async -> Bool {
+        await withCheckedContinuation { continuation in
+            let monitor = NWPathMonitor(requiredInterfaceType: .wifi)
+            let once = Once()
+            monitor.pathUpdateHandler = { path in
+                guard once.take() else { return }
+                monitor.cancel()
+                continuation.resume(returning: path.status == .satisfied)
+            }
+            let queue = DispatchQueue(label: "com.shelfhead.watch.wifiprobe")
+            monitor.start(queue: queue)
+            queue.asyncAfter(deadline: .now() + timeout) {
+                guard once.take() else { return }
+                monitor.cancel()
+                continuation.resume(returning: false)
+            }
         }
     }
 }

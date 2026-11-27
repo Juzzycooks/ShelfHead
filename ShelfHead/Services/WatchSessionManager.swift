@@ -40,6 +40,42 @@ enum WatchHandoffSessionKind: String, Equatable, Sendable {
     case shared
 }
 
+// Batch 499 (REVIEW 2026-11-11 F30): a session minted for the Watch by a second SSO sign-in.
+
+/// The result of the second OIDC sign-in the user runs from Settings › Apple Watch so an SSO
+/// account's Watch gets a session of its own. Audiobookshelf creates a new server session
+/// (with its own rotating refresh token) on every OIDC callback (`TokenManager.
+/// createTokensAndSession`), and has no endpoint that mints a refresh token for a second
+/// device without a login, so this is the only way to get one.
+///
+/// **In memory only, on purpose.** It lives for a few minutes between the browser sheet closing
+/// and the Watch asking for it, is consumed by the first matching handoff request, and is never
+/// written to disk, logged or put in a WatchConnectivity queue: the Watch collects it through
+/// the usual request/reply hand-over (`requestCredentialHandoff`), the same path every other
+/// credential takes. If the app is killed in that window the user simply runs the sign-in again.
+struct WatchOwnSignInStash: Sendable {
+    let accountId: String?
+    let accessToken: String
+    let refreshToken: String
+    let createdAt: Date
+
+    /// The one stashed session, if any. Main actor only.
+    @MainActor static var current: WatchOwnSignInStash?
+
+    /// How long a stashed session waits for the Watch to collect it.
+    static let timeToLive: TimeInterval = 10 * 60
+
+    /// Whether a stashed session may still be handed over: it carries a refresh token (the
+    /// point of it), belongs to the account that is current now, and is fresh enough.
+    nonisolated static func isUsable(refreshToken: String, stashAccountId: String?, currentAccountId: String?,
+                                     createdAt: Date, now: Date) -> Bool {
+        guard !refreshToken.isEmpty else { return false }
+        guard stashAccountId == currentAccountId else { return false }
+        let age = now.timeIntervalSince(createdAt)
+        return age >= 0 && age <= timeToLive
+    }
+}
+
 /// Which credential `WatchSessionManager.buildCredentialHandoffReply()` should hand
 /// the Watch. See `WatchSessionManager.handoffCredentialPlan(...)` for the decision
 /// and the reasoning behind the preference order.
@@ -270,6 +306,10 @@ final class WatchSessionManager: NSObject {
     /// playback snapshot, and make a `WCSession` IPC call indefinitely for the entire
     /// life of the app process (including the full duration of any background audio
     /// session), for a Watch that will never receive or use any of it.
+    /// iPad: `WCSession.isSupported()` is false there (Apple, `WCSession.isSupported()`), so
+    /// views use this to hide Watch-only UI without importing WatchConnectivity themselves.
+    nonisolated static var isWatchSupported: Bool { WCSession.isSupported() }
+
     private var hasReachableWatchApp: Bool {
         WCSession.isSupported() && WCSession.default.isPaired && WCSession.default.isWatchAppInstalled
     }
@@ -428,8 +468,8 @@ final class WatchSessionManager: NSObject {
             // WATCH-5: real configured values instead of the Watch guessing/hardcoding
             // 15s for both directions (see `WatchConnectivityStore.rewind()`/`forward()`
             // and `WatchSettingsView`, which previously showed a literal "15 Seconds").
-            skipBackwardInterval: SettingsStore.skipBackwardInterval,
-            skipForwardInterval: SettingsStore.skipForwardInterval,
+            skipBackwardInterval: SettingsStore.resolvedSkipIntervals(forItem: AudioPlayerService.shared.currentItemId).back,   // Batch 499 (F22)
+            skipForwardInterval: SettingsStore.resolvedSkipIntervals(forItem: AudioPlayerService.shared.currentItemId).forward,
             sleepTimerOption: watchSleepOption(from: player.sleepTimerOption),
             sleepTimerRemaining: player.sleepTimerRemaining,
             // U7: the phone's user-selected accent, so `WatchTheme.accent` can follow
@@ -630,6 +670,36 @@ final class WatchSessionManager: NSObject {
         // through this method, so retrying never re-clears its own key.
         for key in userInfo.keys { retriedTransferKeys.remove(key) }
         WCSession.default.transferUserInfo(userInfo)
+    }
+
+    // MARK: - Download to Apple Watch (Batch 499, REVIEW 2026-11-11 F28)
+
+    /// Whether Book Detail should offer "Download to Apple Watch": a paired Watch with the
+    /// app installed (`WCSession.isWatchAppInstalled`, valid once the session is activated).
+    nonisolated static func canSendDownloadToWatch(isSupported: Bool, isActivated: Bool,
+                                                   isWatchAppInstalled: Bool) -> Bool {
+        isSupported && isActivated && isWatchAppInstalled
+    }
+
+    var canSendDownloadToWatch: Bool {
+        guard WCSession.isSupported() else { return false }
+        let session = WCSession.default
+        return Self.canSendDownloadToWatch(isSupported: true,
+                                           isActivated: session.activationState == .activated,
+                                           isWatchAppInstalled: session.isWatchAppInstalled)
+    }
+
+    /// Queues a request telling the Watch to download this book with its own session.
+    /// `transferUserInfo` delivers it later even if the Watch app isn't running; it carries no
+    /// credential. Returns whether it was queued (not whether the Watch has acted on it).
+    @discardableResult
+    func sendDownloadRequestToWatch(itemId: String, title: String, author: String) -> Bool {
+        guard canSendDownloadToWatch, !itemId.isEmpty else { return false }
+        let request = WatchDownloadRequest(itemId: itemId, title: title, author: author,
+                                           requestedAt: Int64(Date().timeIntervalSince1970))
+        guard let data = try? JSONEncoder().encode(request) else { return false }
+        transferWatchUserInfo([WatchDownloadRequest.userInfoKey: data], label: "downloadRequest")
+        return true
     }
 
     // MARK: - Sign-out
@@ -1357,6 +1427,22 @@ extension WatchSessionManager: WCSessionDelegate {
         }
         let api = AudiobookshelfAPI.shared
 
+        // Batch 499 (REVIEW 2026-11-11 F30): preference 0 — the session the user minted for
+        // the Watch with a second SSO sign-in (`WatchSetupModel.giveWatchOwnSignIn()`). It is
+        // consumed here, so it is handed over once; the phone's own pair is untouched.
+        if let stash = WatchOwnSignInStash.current {
+            WatchOwnSignInStash.current = nil
+            if WatchOwnSignInStash.isUsable(refreshToken: stash.refreshToken, stashAccountId: stash.accountId,
+                                            currentAccountId: AccountStore.currentAccountId,
+                                            createdAt: stash.createdAt, now: Date()) {
+                var reply = Self.baseHandoffReply()
+                reply["accessToken"] = stash.accessToken
+                reply["refreshToken"] = stash.refreshToken
+                reply["sessionKind"] = WatchHandoffSessionKind.dedicated.rawValue
+                return reply
+            }
+        }
+
         // Preference 1 — mint a session that belongs to the Watch alone.
         let preferred = Self.handoffCredentialPlan(
             hasStoredPassword: await api.hasStoredLoginPassword(),
@@ -1631,6 +1717,19 @@ enum WatchSetupStatus: Equatable, Sendable {
 final class WatchSetupModel {
     static let shared = WatchSetupModel()
 
+    /// Batch 499 (REVIEW 2026-11-11 F30): whether "Give Apple Watch Its Own Sign-In" is worth
+    /// offering: an SSO account whose Watch has no session of its own yet (none, expired, or
+    /// the borrowed one-hour token). Not when the Watch already has its own, and not for an
+    /// account that signs in with a password (that path already mints a dedicated session).
+    nonisolated static func offersOwnSignIn(usesSingleSignOn: Bool, status: WatchSetupStatus) -> Bool {
+        guard usesSingleSignOn else { return false }
+        switch status {
+        case .unknown, .notSetUp, .signedOutOnPhone, .expired: return true
+        case .thisAccount(let isBorrowed): return isBorrowed
+        case .ownSignInSameServer, .otherAccount: return false
+        }
+    }
+
     enum OfferState: Equatable {
         case idle, sent, failed
     }
@@ -1641,11 +1740,57 @@ final class WatchSetupModel {
     private(set) var report: WatchSetupReport?
     private(set) var offerState: OfferState = .idle
 
+    /// Batch 499 (F30): the second SSO sign-in that gives the Watch its own session.
+    enum OwnSignInState: Equatable {
+        case idle, working, sent, cancelled, failed
+    }
+    private(set) var ownSignInState: OwnSignInState = .idle
+    /// Whether the current account signs in with SSO (`ServerAccount.usesSingleSignOn`).
+    private(set) var usesSingleSignOn = false
+
     private init() {}
+
+    /// Batch 499 (F30): runs a second OIDC sign-in (the system browser sheet, as at login),
+    /// keeps the resulting session in memory only (`WatchOwnSignInStash`), and nudges the Watch
+    /// to collect it through the usual hand-over. The tokens are never logged or stored; the
+    /// iPhone's own session is untouched, so neither device can rotate the other out.
+    func giveWatchOwnSignIn() async {
+        guard ownSignInState != .working, AuthStore.shared.isConfigured else { return }
+        ownSignInState = .working
+        do {
+            let result = try await OIDCAuthService.signIn(serverURL: AuthStore.shared.serverURL,
+                                                          customHeaders: AuthStore.shared.customHeaders)
+            guard let refresh = result.refreshToken, !refresh.isEmpty else {
+                // A server that issues no refresh token can't give the Watch a session of its own.
+                ownSignInState = .failed
+                return
+            }
+            WatchOwnSignInStash.current = WatchOwnSignInStash(
+                accountId: AccountStore.currentAccountId, accessToken: result.accessToken,
+                refreshToken: refresh, createdAt: Date())
+            sendSignInToWatch()
+            ownSignInState = offerState == .failed ? .failed : .sent
+            if ownSignInState == .failed { WatchOwnSignInStash.current = nil }
+        } catch OIDCAuthService.OIDCError.cancelled {
+            ownSignInState = .cancelled
+        } catch {
+            ownSignInState = .failed
+            ShelfLog.error(.auth, "Watch SSO sign-in failed: \(error.localizedDescription)")
+        }
+    }
+
+    /// Loads `usesSingleSignOn` for the current account.
+    func refreshAccountKind() async {
+        let id = AccountStore.currentAccountId
+        let accounts = await AccountStore.accounts()
+        usesSingleSignOn = accounts.first { $0.id == id }?.isMarkedSingleSignOn ?? false
+    }
 
     /// The page shows only with a Watch paired or the Watch app installed. `isPaired` is
     /// only valid once the session is activated (Apple's `WCSession.isPaired` page).
-    var showsSettingsPage: Bool { Self.showsSettingsPage(isPaired: isPaired, isWatchAppInstalled: isWatchAppInstalled) }
+    var showsSettingsPage: Bool {
+        WatchSessionManager.isWatchSupported && Self.showsSettingsPage(isPaired: isPaired, isWatchAppInstalled: isWatchAppInstalled)
+    }
 
     nonisolated static func showsSettingsPage(isPaired: Bool, isWatchAppInstalled: Bool) -> Bool {
         isPaired || isWatchAppInstalled

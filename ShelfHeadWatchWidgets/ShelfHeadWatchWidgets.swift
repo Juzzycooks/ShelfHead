@@ -1,5 +1,6 @@
 import WidgetKit
 import SwiftUI
+import AppIntents
 
 /// L14 (docs/design-review.md): a watch face complication / Smart Stack widget for ShelfHead.
 ///
@@ -31,9 +32,32 @@ struct NowPlayingSnapshot: Codable, Equatable {
     }
 }
 
+// Batch 499 (REVIEW 2026-11-11 F15): the complication's play/pause button. A same-named copy lives in the
+// Watch app (`WatchPlaybackIntents.swift`), which compiles the real one; `AudioPlaybackIntent` is performed
+// by the app, as with the iPhone widget's `TogglePlaybackIntent`, so this copy only has to exist for the
+// button. It does nothing if it ever runs here, and is hidden from Shortcuts.
+struct WatchTogglePlaybackIntent: AudioPlaybackIntent {
+    static var title: LocalizedStringResource { "Play / Pause" }
+    static var description: IntentDescription { IntentDescription("Toggle audiobook playback.") }
+    static var isDiscoverable: Bool { false }
+
+    func perform() async throws -> some IntentResult { .result() }
+}
+
 struct LauncherEntry: TimelineEntry {
     let date: Date
     let nowPlaying: NowPlayingSnapshot?
+
+    // Batch 499 (REVIEW 2026-11-11 F17): Smart Stack relevance while a book is loaded.
+    // `TimelineEntryRelevance` is watchOS 9.0+ (Apple docs). The score mirrors
+    // `WatchComplicationSnapshot.relevanceScore` in the Watch app; keep the two in sync by hand.
+    var relevance: TimelineEntryRelevance? {
+        guard let now = nowPlaying else { return nil }
+        let age = date.timeIntervalSince(now.updatedAt)
+        if now.isPlaying { return TimelineEntryRelevance(score: 10, duration: 30 * 60) }
+        if age < 6 * 3600 { return TimelineEntryRelevance(score: 4, duration: 60 * 60) }
+        return nil
+    }
 }
 
 struct LauncherProvider: TimelineProvider {
@@ -76,9 +100,21 @@ struct ShelfHeadWatchWidgetsEntryView: View {
             .accessibilityLabel(entry.nowPlaying.map { String(localized: "\($0.title), \(Int($0.progress * 100)) percent", comment: "VoiceOver label for a watch complication. %1$@ is the book title, %2$lld is the progress percentage.") } ?? String(localized: "Open ShelfHead"))
         case .accessoryRectangular:
             HStack(spacing: 8) {
-                Image(systemName: entry.nowPlaying?.isPlaying == true ? "waveform" : "headphones")
-                    .font(.title3.weight(.semibold))
+                if let now = entry.nowPlaying {
+                    // Batch 499 (F15): play/pause in place. watchOS 10 widgets can carry `Button(intent:)`;
+                    // which families accept it on a face (vs. the Smart Stack) is unconfirmed without a Watch.
+                    Button(intent: WatchTogglePlaybackIntent()) {
+                        Image(systemName: now.isPlaying ? "pause.fill" : "play.fill")
+                            .font(.title3.weight(.semibold))
+                    }
+                    .buttonStyle(.plain)
                     .widgetAccentable()
+                    .accessibilityLabel(now.isPlaying ? String(localized: "Pause") : String(localized: "Play"))
+                } else {
+                    Image(systemName: "headphones")
+                        .font(.title3.weight(.semibold))
+                        .widgetAccentable()
+                }
                 VStack(alignment: .leading, spacing: 1) {
                     Text(entry.nowPlaying?.title ?? "ShelfHead")
                         .font(.headline).lineLimit(2).widgetAccentable()

@@ -172,7 +172,8 @@ struct FeaturesTipsView: View {
         SettingsAnchoredList(focusRow: focusRow) {
             ForEach(groups) { group in
             Section {
-                ForEach(group.features) { feature in
+                // iPad has no Watch connectivity (WCSession.isSupported() is false): no Watch row.
+                ForEach(group.features.filter { $0.id != SettingsRow.featureWatch || WatchSessionManager.isWatchSupported }) { feature in
                     Group {
                         if let page = feature.settingsPage {
                             NavigationLink {
@@ -301,27 +302,27 @@ struct WhatsNewSheet: View {
     }
 
     /// The version these notes describe. Update at each release cut, with `items`.
-    private let version = "7.8"
+    private let version = "8.0"
 
     // Update this list at each release cut, from that release's `WhatsNew-<version>.txt`
     // (plain user-facing language; no file names). Currently WhatsNew-7.8.txt.
     private let items: [Item] = [
-        Item(id: 1, title: "Download queue",
-             detail: "Books download two at a time, in the order you started them. Move one up with Download Next, or pause, resume or cancel them all."),
-        Item(id: 2, title: "Storage",
-             detail: "Settings › Downloads shows where your space goes, including free space. Remove several downloads at once from Downloads or Library."),
-        Item(id: 3, title: "Search tab",
-             detail: "On iOS 26 and later, Search has its own tab. Series can be sorted, and Authors and Narrators have a letter index."),
-        Item(id: 4, title: "Home",
-             detail: "Shelves have See all, and Switch Profile opens the profile picker without quitting the app."),
+        Item(id: 1, title: "iPad",
+             detail: "ShelfHead runs on iPad, with the Library beside your book, a sidebar, and the player side by side in landscape."),
+        Item(id: 2, title: "Send to Nearby Device",
+             detail: "Send a finished download straight to your other iPhone or iPad, signed in to the same account, instead of downloading it again."),
+        Item(id: 3, title: "Podcast downloads",
+             detail: "Download episodes and play them offline. Home has a Latest Episodes shelf."),
+        Item(id: 4, title: "Library",
+             detail: "Filter by genre, tag or language, sort more ways, and see changes on your server without refreshing."),
         Item(id: 5, title: "Player",
-             detail: "If a stream loses its connection, the app tells you and offers Retry. Sound… in the player’s menu keeps volume, tone and ambient sound next to the book."),
-        Item(id: 6, title: "Siri, widgets and notifications",
-             detail: "Ask Siri to play a book by name without unlocking. A widget pinned to a book plays it, and tapping a notification opens what it’s about."),
-        Item(id: 7, title: "Reading",
-             detail: "PDFs and comics open offline, reading progress shows on ebooks, and the reader is full screen with next-chapter links."),
+             detail: "Skip times for a single book, a hold-and-drag bar for the whole book, and the full transcript as it plays."),
+        Item(id: 6, title: "Shortcuts and widgets",
+             detail: "New Shortcuts for chapters, bookmarks, speed and profiles, plus Continue Listening and Daily Goal widgets."),
+        Item(id: 7, title: "CarPlay",
+             detail: "Collections, Playlists and Up Next, and an optional Resume when CarPlay connects."),
         Item(id: 8, title: "Apple Watch",
-             detail: "Now Playing fits smaller watches and scrubs within the chapter. The Shelf marks downloaded books, and Settings › Apple Watch shows whether the Watch is set up.")
+             detail: "Download a book to the Watch from your iPhone, and keep the current book there automatically while it charges.")
     ]
 
     var body: some View {

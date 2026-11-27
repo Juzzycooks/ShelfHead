@@ -32,6 +32,15 @@ struct WatchComplicationSnapshot: Codable, Equatable, Sendable {
                                          isPlaying: false, updatedAt: date)
     }
 
+    /// Batch 499 (REVIEW 2026-11-11 F17): Smart Stack relevance score for the complication. The widget's
+    /// `LauncherEntry.relevance` spells the same numbers; keep the two in sync by hand. Playing is high,
+    /// paused within six hours is modest, anything older (or no title) is none.
+    nonisolated static func relevanceScore(isPlaying: Bool, age: TimeInterval, hasBook: Bool) -> Float? {
+        guard hasBook else { return nil }
+        if isPlaying { return 10 }
+        return age < 6 * 3600 ? 4 : nil
+    }
+
     /// Clamped 0...1, and 0 for a book with no known length.
     static func progress(currentTime: Double, duration: Double) -> Double {
         guard duration > 0, currentTime.isFinite else { return 0 }

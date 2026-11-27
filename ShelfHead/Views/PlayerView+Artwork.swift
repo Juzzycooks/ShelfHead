@@ -116,7 +116,7 @@ extension PlayerView {
     /// of its own that never scrolls, so the flexible branch is right at every text size.
     /// The flat layout passes nothing and gets exactly the branch it always did.
     @ViewBuilder
-    func artworkSlot(in geometry: GeometryProxy, alwaysFlexible: Bool = false) -> some View {
+    func artworkSlot(in geometry: GeometryProxy, alwaysFlexible: Bool = false, maxSide: CGFloat = 306) -> some View {
         // Batch 490 (REVIEW 2026-11-11 G1): the scrolling column (accessibility sizes or
         // compact height) takes the explicitly sized branch.
         if usesScrollingColumnLayout && !alwaysFlexible {
@@ -158,7 +158,7 @@ extension PlayerView {
                 // H1's failure — on an iPhone SE in the bedtime state it drew the cover over
                 // the title. The single status line removes the usual cause; this is the
                 // backstop so it can't happen at all.
-                let fitted = min(306, min(artGeo.size.width, widthBudget))
+                let fitted = min(maxSide, min(artGeo.size.width, widthBudget))
                 let artworkSize = max(min(110, max(0, widthBudget)), fitted)
                 Group {
                     if let captionsItemId {

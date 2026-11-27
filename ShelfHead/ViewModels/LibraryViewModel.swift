@@ -194,6 +194,33 @@ final class LibraryViewModel {
         isPodcast ? nil : progress.filterValue
     }
 
+    /// Batch 499 (REVIEW 2026-11-11 F3): the items call takes ONE `filter`. A Genre, Tag or
+    /// Language filter takes that slot and the progress filter then has nowhere to go (the sheet
+    /// says so and the chip row drops it), rather than quietly sending only one of the two.
+    nonisolated static func serverFilter(_ progress: LibraryProgressFilter, attribute: LibraryAttributeFilter?, isPodcast: Bool) -> String? {
+        guard !isPodcast else { return nil }
+        return attribute?.filterValue ?? progress.filterValue
+    }
+
+    /// Batch 499 (F3): the Genre, Tag or Language filter in force, or nil. View state like
+    /// `downloadedOnly` (a narrowing filter is not a preference, so not persisted). The server
+    /// holds only one `filter`, so it overrides the progress filter, and it cannot be applied to
+    /// the downloaded books held on the device (tags are not in their manifests): turning on
+    /// Downloaded only clears it, and choosing one turns Downloaded only off.
+    var attributeFilter: LibraryAttributeFilter?
+
+    /// Batch 499 (F3): choose (or clear, with nil) the Genre, Tag or Language filter. Takes the
+    /// slot from a Smart Filter and from Downloaded only, which would otherwise outrank it.
+    func setAttributeFilter(_ filter: LibraryAttributeFilter?) async {
+        if filter != nil {
+            if smartFilter != nil { await selectSmartFilter(nil) }
+            downloadedOnly = false
+        }
+        guard attributeFilter != filter else { return }
+        attributeFilter = filter
+        await applySortFilter()
+    }
+
     var sortDescending = SettingsStore.librarySortDescending {
         didSet { SettingsStore.librarySortDescending = sortDescending }
     }
@@ -212,7 +239,17 @@ final class LibraryViewModel {
     /// state, so it now starts off on each launch. Setting it within a session is
     /// unchanged — the filter sheet, the chip, the deep link and the banner all still
     /// write here.
-    var downloadedOnly = false
+    var downloadedOnly = false {
+        // Batch 499 (REVIEW 2026-11-11 F3): the local download list can't apply a Genre, Tag or
+        // Language filter, so Downloaded only replaces it, and the server list behind is reloaded
+        // without it.
+        didSet {
+            if downloadedOnly, attributeFilter != nil {
+                attributeFilter = nil
+                Task { await applySortFilter() }
+            }
+        }
+    }
     // MARK: - Smart filters
 
     /// The active smart collection, or nil for none. Setting this via `selectSmartFilter`
@@ -479,6 +516,9 @@ final class LibraryViewModel {
     var isLoadingSeries = false
     var seriesLoaded = false            // distinguishes "no series" from "not loaded yet"
     var filterData: LibraryFilterData?
+    /// Batch 499 (REVIEW 2026-11-11 F4a): the podcast library's newest unfinished episodes for
+    /// Home's "Latest Episodes" shelf. Empty for a book library.
+    var latestEpisodes: [AudiobookshelfAPI.SearchGroups.EpisodeMatch] = []
     /// Current listening streak, loaded with the personalized view (cached here so
     /// Home doesn't refetch it every time the header re-appears).
     var listeningStreak = 0
@@ -586,6 +626,7 @@ final class LibraryViewModel {
         collections = []
         playlists = []
         filterData = nil
+        latestEpisodes = []   // Batch 499 (F4a)
         seriesLoaded = false
         collectionsLoaded = false
         playlistsLoaded = false
@@ -606,6 +647,8 @@ final class LibraryViewModel {
         duplicateRefetchCounts = [:]
         windowQueryKey = nil
         searchQuery = ""
+        attributeFilter = nil   // Batch 499 (F3)
+        liveEvents = []; liveFirstEventAt = nil; liveRefreshTask?.cancel()   // Batch 499 (F7)
         smartFilter = nil
         smartFilterItems = []
         smartFilterSource = []
@@ -796,6 +839,7 @@ final class LibraryViewModel {
         // Batch 492 (REVIEW 2026-11-11 L2): a podcast library has no smart filters or
         // Downloaded-only (shows aren't downloadable), so neither carries over from a book library.
         if library.isPodcastLibrary { smartFilter = nil; downloadedOnly = false }
+        attributeFilter = nil   // Batch 499 (F3): a genre/tag/language belongs to one library
         items = []
         personalizedShelves = []
         // Review Low (search after library switch, 30 October 2026): results and any in-flight
@@ -811,6 +855,7 @@ final class LibraryViewModel {
         collections = []; collectionsLoaded = false
         playlists = []; playlistsLoaded = false
         filterData = nil
+        latestEpisodes = []   // Batch 499 (F4a)
         invalidateSmartFilterCache()
         // Review 2 Low (Browsing, 30 October 2026): show the loading state, not "Nothing here", while items load.
         if smartFilter != nil { isLoadingSmartFilter = true }
@@ -1017,7 +1062,7 @@ final class LibraryViewModel {
         WindowQueryKey(libraryId: libraryId,
                        sort: Self.serverSortKey(sortOption, isPodcast: isPodcastLibrary),
                        descending: sortDescending,
-                       filter: Self.serverFilter(progressFilter, isPodcast: isPodcastLibrary))
+                       filter: Self.serverFilter(progressFilter, attribute: attributeFilter, isPodcast: isPodcastLibrary))
     }
 
     @ObservationIgnored private var windowQueryKey: WindowQueryKey?
@@ -1269,6 +1314,47 @@ final class LibraryViewModel {
         await loadItems(preservingWindow: true)
         await loadPersonalizedView()
         if let smartFilter { await selectSmartFilter(smartFilter) }
+    }
+
+    // MARK: - Live library updates (Batch 499, REVIEW 2026-11-11 F7)
+
+    @ObservationIgnored private var liveEvents: [LibraryLiveEvent] = []
+    @ObservationIgnored private var liveFirstEventAt: Date?
+    @ObservationIgnored private var liveRefreshTask: Task<Void, Never>?
+
+    /// A library-content socket event (`ServerEventSocket`). Bursts (a scan emits many) are
+    /// gathered and answered with one refetch after a short quiet spell: page 0 of the Books
+    /// list merged into the window (`loadItems(preservingWindow:)`, so the scroll position and
+    /// loaded pages stay), Home's shelves, and the collection / playlist lists when loaded.
+    /// Events for another library are dropped when the burst is planned.
+    func noteLiveLibraryEvent(_ event: LibraryLiveEvent) {
+        liveEvents.append(event)
+        let first = liveFirstEventAt ?? Date()
+        liveFirstEventAt = first
+        let wait = LibraryLiveRefresh.delay(sinceFirstEvent: Date().timeIntervalSince(first))
+        liveRefreshTask?.cancel()
+        liveRefreshTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(wait))
+            guard !Task.isCancelled else { return }
+            await self?.runLiveRefresh()
+        }
+    }
+
+    private func runLiveRefresh() async {
+        let events = liveEvents
+        liveEvents = []
+        liveFirstEventAt = nil
+        let plan = LibraryLiveRefresh.plan(
+            events: events, selectedLibraryId: selectedLibrary?.id,
+            collectionsLoaded: collectionsLoaded, playlistsLoaded: playlistsLoaded)
+        guard !plan.isEmpty else { return }
+        ShelfLog.debug(.sync, "Server events: live refresh (items \(plan.items), collections \(plan.collections), playlists \(plan.playlists)) from \(events.count) events")
+        if plan.items {
+            await loadItems(preservingWindow: true)
+            await loadPersonalizedView()
+        }
+        if plan.collections { await loadCollections() }
+        if plan.playlists { await loadPlaylists() }
     }
 
     /// Re-run the items query after a sort/filter change.
@@ -1686,6 +1772,8 @@ final class LibraryViewModel {
             // than on every Home header appearance.
             if let stats = await statsLoad.value {
                 listeningStreak = stats.currentStreak
+                // Batch 499 (REVIEW 2026-11-11 F17): feed the goal/streak widget.
+                WidgetLibraryPublisher.publishListeningGoal(todaySeconds: stats.today, streakDays: stats.currentStreak)
                 // ASO pass (AppStoreListing.md, 14 Sep 2026): a 7-day streak is the other
                 // review-prompt trigger, alongside finishing a book (see
                 // `PlayerViewModel`'s `onPlaybackFinished` hook). `LibraryViewModel` is
@@ -1704,6 +1792,8 @@ final class LibraryViewModel {
                 return
             }
 
+            // Batch 499 (F4a): a podcast library's Latest Episodes shelf rides along with the shelves.
+            if isPodcastLibrary { Task { await self.loadLatestEpisodes() } }
             // Auto-download Continue Listening items if enabled.
             if let continueShelf = personalizedShelves.first(where: { $0.labelStringKey == "LabelContinueListening" }),
                let entities = continueShelf.entities {
@@ -1741,6 +1831,16 @@ final class LibraryViewModel {
         }
 
         isLoadingPersonalized = false
+    }
+
+    /// Batch 499 (F4a): `GET /api/libraries/:id/recent-episodes`. A failure keeps what was shown;
+    /// a stale answer (library or account moved on) is dropped.
+    func loadLatestEpisodes() async {
+        guard let libraryId = selectedLibrary?.id, isPodcastLibrary else { latestEpisodes = []; return }
+        let generation = accountGeneration
+        guard let fetched = try? await AudiobookshelfAPI.shared.getRecentEpisodes(libraryId: libraryId, limit: 15) else { return }
+        guard generation == accountGeneration, selectedLibrary?.id == libraryId else { return }
+        latestEpisodes = fetched
     }
 
     // MARK: - User Progress
@@ -2643,15 +2743,24 @@ enum LibraryLocalQuery {
         var smartFilter: SmartFilter?
         var progress: LibraryProgressFilter?   // nil when .all or overridden
         var downloadedOnly: Bool
-        var isEmpty: Bool { smartFilter == nil && progress == nil && !downloadedOnly }
+        /// Batch 499 (F3): the Genre, Tag or Language filter, when it is the one in force.
+        var attribute: LibraryAttributeFilter? = nil
+        var isEmpty: Bool { smartFilter == nil && progress == nil && !downloadedOnly && attribute == nil }
     }
 
+    /// Batch 499 (F3): `attribute` is dropped under a Smart Filter, under Downloaded only (the
+    /// local list can't apply it) and under Recently Played (the in-progress list ignores it);
+    /// when it is in force it takes the server's single `filter` slot, so `progress` is nil.
     static func effectiveFilters(
         smartFilter: SmartFilter?, progressFilter: LibraryProgressFilter,
-        downloadedOnly: Bool, sort: LibrarySort
+        downloadedOnly: Bool, sort: LibrarySort,
+        attribute: LibraryAttributeFilter? = nil
     ) -> EffectiveFilters {
         if let smartFilter {
             return EffectiveFilters(smartFilter: smartFilter, progress: nil, downloadedOnly: false)
+        }
+        if let attribute, !downloadedOnly, sort != .recent {
+            return EffectiveFilters(smartFilter: nil, progress: nil, downloadedOnly: false, attribute: attribute)
         }
         let progress: LibraryProgressFilter? = (progressFilter == .all || sort == .recent) ? nil : progressFilter
         return EffectiveFilters(smartFilter: nil, progress: progress, downloadedOnly: downloadedOnly)
@@ -2725,7 +2834,31 @@ enum LibraryLocalQuery {
                 if a.duration == b.duration { return byTitle(a, b) }
                 return descending ? a.duration > b.duration : a.duration < b.duration
             }
+        case .publishedYear:
+            // Batch 499 (F3): books with no year go last either way, like the server's sort.
+            return result.sorted { a, b in
+                let x = publishedYear(of: a), y = publishedYear(of: b)
+                switch (x, y) {
+                case (nil, nil): return byTitle(a, b)
+                case (nil, _): return false
+                case (_, nil): return true
+                case let (x?, y?):
+                    if x == y { return byTitle(a, b) }
+                    return descending ? x > y : x < y
+                }
+            }
+        case .size:
+            return result.sorted { a, b in
+                let x = a.size ?? 0, y = b.size ?? 0
+                if x == y { return byTitle(a, b) }
+                return descending ? x > y : x < y
+            }
         }
+    }
+
+    /// Batch 499 (F3): a book's published year as a number (ABS stores it as a string).
+    static func publishedYear(of item: LibraryItem) -> Int? {
+        item.media?.metadata?.publishedYear.flatMap { Int($0.trimmingCharacters(in: .whitespaces)) }
     }
 
     /// Local search over title, author, narrator and series. Every whitespace-separated
@@ -2759,6 +2892,12 @@ enum LibraryLocalQuery {
         case .duration: return descending
             ? String(localized: "Duration, longest first", comment: "Sort description in the Library count line")
             : String(localized: "Duration, shortest first", comment: "Sort description in the Library count line")
+        case .publishedYear: return descending
+            ? String(localized: "Published Year, newest first", comment: "Sort description in the Library count line")
+            : String(localized: "Published Year, oldest first", comment: "Sort description in the Library count line")
+        case .size: return descending
+            ? String(localized: "File Size, largest first", comment: "Sort description in the Library count line")
+            : String(localized: "File Size, smallest first", comment: "Sort description in the Library count line")
         }
     }
 

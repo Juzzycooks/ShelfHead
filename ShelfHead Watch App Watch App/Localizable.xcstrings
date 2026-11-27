@@ -4252,6 +4252,216 @@
           }
         }
       }
+    },
+    "Already done." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已经完成。"
+          }
+        }
+      }
+    },
+    "Keep Current Book" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保留当前的书"
+          }
+        }
+      }
+    },
+    "Keep Current Book downloads your book in progress while this Watch is on Wi‑Fi and charging. It never removes another download to make room." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“保留当前的书”会在手表连接 Wi‑Fi 并充电时下载你正在收听的书。它不会为了腾出空间而移除其他下载。"
+          }
+        }
+      }
+    },
+    "Minutes" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分钟"
+          }
+        }
+      }
+    },
+    "Nothing is loaded. Open ShelfHead to choose a book." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有载入内容。打开 ShelfHead 选择一本书。"
+          }
+        }
+      }
+    },
+    "Pause the book that is playing in ShelfHead." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂停 ShelfHead 中正在播放的书。"
+          }
+        }
+      }
+    },
+    "Paused." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已暂停。"
+          }
+        }
+      }
+    },
+    "Play / Pause" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "播放 / 暂停"
+          }
+        }
+      }
+    },
+    "Resume Listening" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "继续收听"
+          }
+        }
+      }
+    },
+    "Resume the book that is loaded in ShelfHead." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "继续播放 ShelfHead 中已载入的书。"
+          }
+        }
+      }
+    },
+    "Resuming." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在继续播放。"
+          }
+        }
+      }
+    },
+    "Set Sleep Timer" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "设置睡眠定时器"
+          }
+        }
+      }
+    },
+    "Skip Back" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "后退"
+          }
+        }
+      }
+    },
+    "Skip Forward" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "前进"
+          }
+        }
+      }
+    },
+    "Skip back in the current book." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在当前的书中后退。"
+          }
+        }
+      }
+    },
+    "Skip forward in the current book." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在当前的书中前进。"
+          }
+        }
+      }
+    },
+    "Skipped back." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已后退。"
+          }
+        }
+      }
+    },
+    "Skipped forward." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已前进。"
+          }
+        }
+      }
+    },
+    "Sleep timer set for %lld minutes." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "睡眠定时器已设为 %lld 分钟。"
+          }
+        }
+      }
+    },
+    "Stop playback after a number of minutes." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在指定分钟数后停止播放。"
+          }
+        }
+      }
+    },
+    "Toggle audiobook playback." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "切换有声书的播放和暂停。"
+          }
+        }
+      }
     }
   },
   "version" : "1.3"

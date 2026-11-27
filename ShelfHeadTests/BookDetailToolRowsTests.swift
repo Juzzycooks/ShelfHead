@@ -13,7 +13,7 @@ final class BookDetailToolRowsTests: XCTestCase {
 
     func testEverythingInOrder() {
         XCTAssertEqual(rows(chapters: 24, bookmarks: 3, transcript: true, searchable: true, ebook: true),
-                       [.chapters, .bookmarks, .transcript, .xray, .ask, .ebook])
+                       [.chapters, .bookmarks, .transcript, .readTranscript, .xray, .ask, .ebook])
     }
 
     func testNothingShowsNoRows() {

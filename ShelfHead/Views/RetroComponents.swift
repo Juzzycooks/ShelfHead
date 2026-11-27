@@ -643,10 +643,18 @@ struct TapeScrubber: View {
 
 // MARK: - Book position rail (D3, design brief 2026-08-12)
 
-/// A slim, non-interactive whole-book orientation strip shown beneath the (chapter-scoped)
-/// `TapeScrubber` when a book has chapters — the scrubber already gives chapter-level
-/// precision; what's missing without this is book-level orientation (where am I overall,
-/// where are the chapter edges). Purely a display: the scrubber above it is the control.
+/// A slim whole-book orientation strip shown beneath the (chapter-scoped) `TapeScrubber` when a
+/// book has chapters — the scrubber already gives chapter-level precision; what's missing
+/// without this is book-level orientation (where am I overall, where are the chapter edges).
+///
+/// Batch 499 (REVIEW 2026-11-11 F23): when `onCommit` is given, a **long press, then drag** on
+/// the rail scrubs the whole book. Why long-press-then-drag and not a plain drag (HIG, Gestures:
+/// don't fight system gestures, don't make a gesture the only way, keep it discoverable): the rail
+/// sits directly under the chapter scrubber and inside a view that scrolls at accessibility text
+/// sizes, so a plain drag would be taken for a scroll or for a slip off the scrubber and throw the
+/// listener across the book. The hold makes the whole-book jump deliberate; a cancelled gesture
+/// (a scroll takes over) commits nothing. The other ways in are VoiceOver's adjustable action
+/// and the chapter list. The commit goes through the caller's seek, which offers "Jump back".
 struct BookPositionRail: View {
     let chapters: [Chapter]
     let duration: Double
@@ -654,6 +662,37 @@ struct BookPositionRail: View {
     /// the scrubber rather than a duplicate of it).
     let progress: Double
     let currentChapter: Chapter?
+    /// Called once with the 0...1 whole-book fraction when a scrub ends (or VoiceOver adjusts).
+    /// nil keeps the rail display-only.
+    var onCommit: ((Double) -> Void)? = nil
+    /// Spoken position for VoiceOver, e.g. "3 hours 20 minutes left"; used only with `onCommit`.
+    var accessibilityValueText: String? = nil
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The fraction under the finger while scrubbing; resets itself if the gesture is cancelled.
+    @GestureState private var scrub: Double?
+
+    /// Pure: the 0...1 fraction for a touch at `x` on a rail `width` wide.
+    nonisolated static func fraction(x: Double, width: Double) -> Double {
+        guard width > 0 else { return 0 }
+        return min(max(x / width, 0), 1)
+    }
+
+    /// Pure: VoiceOver step as a fraction of the book, about five minutes, never more than 5%.
+    nonisolated static func accessibilityStep(duration: Double) -> Double {
+        guard duration > 0 else { return 0.05 }
+        return min(0.05, 300 / duration)
+    }
+
+    /// Pure: whether moving from `old` to `new` (fractions) crosses a chapter start, for the haptic tick.
+    nonisolated static func crossesChapterBoundary(from old: Double, to new: Double, chapters: [Chapter], duration: Double) -> Bool {
+        guard duration > 0 else { return false }
+        func index(_ f: Double) -> Int? { chapters.lastIndex(where: { $0.start <= f * duration }) }
+        return index(old) != index(new)
+    }
+
+    private var shownProgress: Double { scrub ?? progress }
+    private var interactive: Bool { onCommit != nil && duration > 0 }
 
     var body: some View {
         GeometryReader { geo in
@@ -671,8 +710,8 @@ struct BookPositionRail: View {
                         .offset(x: startX)
                 }
 
-                Capsule().fill(Color.shelfAmber.opacity(0.6))
-                    .frame(width: max(0, width * CGFloat(min(max(progress, 0), 1))))
+                Capsule().fill(Color.shelfAmber.opacity(scrub == nil ? 0.6 : 0.9))
+                    .frame(width: max(0, width * CGFloat(min(max(shownProgress, 0), 1))))
 
                 // Chapter tick marks. Skipped above 80 chapters — at that density they'd
                 // merge into a solid line rather than reading as discrete marks.
@@ -688,11 +727,100 @@ struct BookPositionRail: View {
         }
         .frame(height: 3.5)
         .clipShape(Capsule())
-        // Non-interactive and not a duplicate announcement: the counters/labels around
-        // it already convey this information to VoiceOver in words (current chapter,
-        // time elapsed/remaining), so a non-interactive visual rail with no further
-        // detail to add would just be noise if it were exposed too.
-        .accessibilityHidden(true)
+        // Batch 499 (F23): a 44 pt touch target (the HIG minimum) that grows downward over the
+        // time-left line, so the rail's own 3.5 pt layout height and the scrubber above are
+        // untouched. Added after `clipShape` so the clip doesn't cut the hit area.
+        .overlay(alignment: .top) {
+            if interactive {
+                GeometryReader { geo in
+                    let width = Double(geo.size.width)
+                    Color.clear
+                        .frame(height: 44)
+                        .contentShape(Rectangle())
+                        .offset(y: -4)
+                        .gesture(
+                            LongPressGesture(minimumDuration: 0.35)
+                                .sequenced(before: DragGesture(minimumDistance: 0))
+                                .updating($scrub) { value, state, _ in
+                                    if case .second(true, let drag?) = value {
+                                        state = Self.fraction(x: Double(drag.location.x), width: width)
+                                    } else if case .second(true, nil) = value {
+                                        state = progress
+                                    }
+                                }
+                                .onEnded { value in
+                                    if case .second(true, let drag?) = value {
+                                        onCommit?(Self.fraction(x: Double(drag.location.x), width: width))
+                                        Haptics.impact(.medium)
+                                    }
+                                }
+                        )
+                }
+                .onChange(of: scrub) { old, new in
+                    // Same vocabulary as the tape scrubber: a firmer tap when the hold engages,
+                    // a selection tick per chapter boundary crossed (the whole-book equivalent
+                    // of the tape scrubber's chapter-edge tick).
+                    if old == nil, new != nil { Haptics.impact(.medium) }
+                    else if let old, let new,
+                            Self.crossesChapterBoundary(from: old, to: new, chapters: chapters, duration: duration) {
+                        Haptics.selection()
+                    }
+                }
+            }
+        }
+        // While scrubbing: where the finger is, in the book's own time (no layout change).
+        .overlay(alignment: .top) {
+            if let scrub, duration > 0 {
+                let target = scrub * duration
+                let chapterTitle = chapters.last(where: { $0.start <= target })?.title
+                VStack(spacing: 1) {
+                    Text(target.formattedDuration).font(.caption.monospacedDigit().weight(.semibold))
+                    if let chapterTitle, !chapterTitle.isEmpty {
+                        Text(chapterTitle).font(.caption2).lineLimit(1)
+                    }
+                }
+                .foregroundStyle(Color.shelfCream)
+                .padding(.horizontal, 10).padding(.vertical, 4)
+                .background(Capsule().fill(Color.black.opacity(0.75)))
+                .offset(y: -40)
+                .transition(reduceMotion ? .identity : .opacity)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
+        }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: scrub != nil)
+        .modifier(BookRailAccessibility(
+            interactive: interactive, valueText: accessibilityValueText, progress: progress,
+            step: Self.accessibilityStep(duration: duration), onCommit: onCommit))
+    }
+}
+
+/// Batch 499 (F23): hidden from VoiceOver when display-only (the counters around it already say
+/// the same in words); an adjustable "Whole book position" element when it can scrub.
+private struct BookRailAccessibility: ViewModifier {
+    let interactive: Bool
+    let valueText: String?
+    let progress: Double
+    let step: Double
+    let onCommit: ((Double) -> Void)?
+
+    func body(content: Content) -> some View {
+        if interactive {
+            content
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(String(localized: "Whole book position", comment: "VoiceOver label for the slim whole-book position rail under the chapter scrubber"))
+                .accessibilityValue(valueText ?? String(localized: "\(Int((progress * 100).rounded())) percent", comment: "VoiceOver value for the whole-book rail; %lld is the percentage through the book"))
+                .accessibilityHint(String(localized: "Swipe up or down to move through the whole book. Or touch and hold, then drag.", comment: "VoiceOver hint for the whole-book position rail"))
+                .accessibilityAdjustableAction { direction in
+                    switch direction {
+                    case .increment: onCommit?(min(1, progress + step))
+                    case .decrement: onCommit?(max(0, progress - step))
+                    @unknown default: break
+                    }
+                }
+        } else {
+            content.accessibilityHidden(true)
+        }
     }
 }
 

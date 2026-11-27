@@ -122,6 +122,9 @@ struct HomeView: View {
     static let releaseRadarKey = "releaseRadar"
     /// Batch 454: household members' listening and recommendations. Offered only while in a household.
     static let householdKey = "household"
+    /// Batch 499 (REVIEW 2026-11-11 F4a): a podcast library's newest unfinished episodes. Not
+    /// server-driven (the server's own episode shelf is skipped as non-book), so it has its own key.
+    static let latestEpisodesKey = "latestEpisodes"
 
     /// Design review (14 Aug 2026), item 3: a real, labelled home for "B-side" — also
     /// not server-driven. Previously only reachable via an unlabelled `shuffle` glyph
@@ -189,7 +192,7 @@ struct HomeView: View {
     /// it, `SettingsStore.reconcileNewHomeBrowseSections` would treat it as just another
     /// newly-appeared BROWSE key on every existing install (this key has never existed
     /// before) and silently default it to hidden the first time it has anything to show.
-    static let defaultVisibleBrowseKeys: Set<String> = ["LabelContinueSeries", "LabelRecentlyAdded", downloadedShelfKey, bSideKey, otherServersKey, releaseRadarKey, householdKey]
+    static let defaultVisibleBrowseKeys: Set<String> = ["LabelContinueSeries", "LabelRecentlyAdded", downloadedShelfKey, bSideKey, otherServersKey, releaseRadarKey, householdKey, latestEpisodesKey]
 
     /// Critique 2026-10-05 (Home): the key of the pinned NOW-zone shelf. It is no longer
     /// hideable (it was pinned first anyway, and hiding it produced a false "Nothing in
@@ -256,7 +259,7 @@ struct HomeView: View {
             let key = shelfKey(shelf)
             if !out.contains(key) { out.append(key) }
         }
-        if !downloadManager.downloadedItems.isEmpty {
+        if downloadManager.downloadedBookCount > 0 {   // Batch 499 review: episodes have no tile here
             out.append(Self.downloadedShelfKey)
         }
         if !libraryViewModel.favoriteNarratorItems.isEmpty {
@@ -277,6 +280,10 @@ struct HomeView: View {
         }
         if HouseholdStore.shared.isSocialAvailable {   // Batch 482: not on a kid profile
             out.append(Self.householdKey)
+        }
+        if !libraryViewModel.latestEpisodes.isEmpty {   // Batch 499 (F4a)
+            // Right after Continue Listening: on a podcast library this is the shelf most people open Home for.
+            out = SettingsStore.seededHomeOrder(saved: out, inserting: Self.latestEpisodesKey, after: ["LabelContinueListening"])
         }
         // N-6 (REVIEW_2026-09-14_DESIGN.md): available whenever there's a library to
         // filter — the eight smart filters are client-side and don't depend on any
@@ -333,6 +340,7 @@ struct HomeView: View {
         case Self.bSideKey: return String(localized: "B-Side", comment: "Home shelf title: random unstarted book shuffle")
         case Self.otherServersKey: return String(localized: "On Other Servers", comment: "Home shelf title: books on the user's other saved servers")
         case Self.releaseRadarKey: return String(localized: "Release Radar", comment: "Home shelf title: upcoming books in the user's series")
+        case Self.latestEpisodesKey: return String(localized: "Latest Episodes", comment: "Home shelf title: the newest unplayed episodes across a podcast library")
         case Self.householdKey: return String(localized: "Household", comment: "Home shelf title: what household members are listening to and recommend")
         case Self.smartFiltersKey: return String(localized: "Smart Filters", comment: "Home shelf title")
         default:
@@ -356,7 +364,7 @@ struct HomeView: View {
     @ViewBuilder
     private func sectionView(for key: String) -> some View {
         if key == Self.downloadedShelfKey {
-            if !downloadManager.downloadedItems.isEmpty {
+            if downloadManager.downloadedBookCount > 0 {
                 // Batch 496 (REVIEW 2026-11-11 N4): capped at a dozen tiles; See all opens Downloads.
                 CompactShelfRow(title: String(localized: "Downloaded", comment: "Home shelf title: books saved on this device"),
                                 items: HomeState.capped(downloadManager.downloadedLibraryItems(), to: HomeState.downloadedTileCap),
@@ -378,6 +386,10 @@ struct HomeView: View {
             if hasUnstartedBooks {
                 HomeBSideCard()
                     .padding(.horizontal, Space.pageH)
+            }
+        } else if key == Self.latestEpisodesKey {
+            if !libraryViewModel.latestEpisodes.isEmpty {
+                LatestEpisodesShelf(matches: libraryViewModel.latestEpisodes)
             }
         } else if key == Self.householdKey {
             HouseholdShelf()
@@ -973,6 +985,7 @@ struct HomeView: View {
                 }
             }
         }
+        .frame(maxWidth: 560)
         .frame(maxWidth: .infinity)
         .padding(.top, 60)
     }
@@ -1030,6 +1043,9 @@ struct HomeView: View {
             .clipShape(RoundedRectangle(cornerRadius: Radius.card))
             .padding(.horizontal, Space.pageH)
             .accessibilityElement(children: .contain)
+            // Same regular-width cap as the hero above.
+            .frame(maxWidth: 720, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
@@ -1056,6 +1072,9 @@ struct HomeView: View {
             tabRouter.requestedTab = 1
         }
         .padding(.horizontal, Space.pageH)
+        // Regular width: keep the message at a readable width, centred.
+        .frame(maxWidth: 560)
+        .frame(maxWidth: .infinity)
     }
 
     // MARK: - Header
@@ -1153,6 +1172,11 @@ struct ContinueListeningSection: View {
                 ContinueListeningQueue(items: Array(items.dropFirst()), bottomInset: bottomInset)
             }
         }
+        // Regular width (iPad): the hero and its queue stop at a readable 720pt instead of
+        // stretching across a 13" display; a no-op on any width below that. Shelves below
+        // scroll horizontally and keep the full width.
+        .frame(maxWidth: 720, alignment: .leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -1586,6 +1610,37 @@ struct ContinueListeningQueueRow: View {
 }
 
 // MARK: - Compact Shelf Row (for other sections)
+
+/// Batch 499 (REVIEW 2026-11-11 F4a): the newest unplayed episodes across a podcast library, as
+/// rows. A tap does what a tap on a Library search episode does (`startPlaybackOfferingUndo`:
+/// plays it, offering Undo if it replaces what is loaded); nothing plays on its own.
+struct LatestEpisodesShelf: View {
+    let matches: [AudiobookshelfAPI.SearchGroups.EpisodeMatch]
+    /// How many rows Home shows; the shelf is a glance, the show pages hold the rest.
+    static let rowCap = 6
+    @Environment(PlayerViewModel.self) private var playerViewModel
+
+    /// Pure cap; pinned by `Batch499LibraryHomeTests`.
+    static func shown<T>(_ matches: [T]) -> [T] { Array(matches.prefix(rowCap)) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            RetroSectionHeader(title: LocalizedStringResource("Latest Episodes", comment: "Home shelf title: the newest unplayed episodes across a podcast library"))
+                .padding(.bottom, 8)
+            ForEach(Self.shown(matches)) { match in
+                Button {
+                    Haptics.selection()
+                    Task { await playerViewModel.startPlaybackOfferingUndo(for: match.item, episode: match.episode) }
+                } label: {
+                    SearchEpisodeRow(match: match)
+                }
+                .buttonStyle(.plain)
+                Divider().overlay(Color.shelfMuted.opacity(0.2))
+            }
+        }
+        .padding(.horizontal, Space.pageH)
+    }
+}
 
 struct CompactShelfRow: View {
     let title: String

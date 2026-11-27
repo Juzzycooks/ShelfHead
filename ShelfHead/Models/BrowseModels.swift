@@ -436,6 +436,11 @@ enum LibrarySort: String, CaseIterable, Identifiable {
     case author = "media.metadata.authorName"
     case addedAt = "addedAt"
     case duration = "media.duration"
+    // Batch 499 (REVIEW 2026-11-11 F3): keys from ABS `libraryItemsBookFilters.getOrder`
+    // (`media.metadata.publishedYear`, `size`). The server's `random` key is not offered: it
+    // reshuffles on every page request, so the paged window would repeat and miss books.
+    case publishedYear = "media.metadata.publishedYear"
+    case size = "size"
 
     var id: String { rawValue }
 
@@ -449,6 +454,45 @@ enum LibrarySort: String, CaseIterable, Identifiable {
         case .author: return String(localized: "Author", comment: "Library sort option: by author name")
         case .addedAt: return String(localized: "Date Added", comment: "Library sort option")
         case .duration: return String(localized: "Duration", comment: "Library sort option: by book length")
+        case .publishedYear: return String(localized: "Published Year", comment: "Library sort option: by the year the book was published")
+        case .size: return String(localized: "File Size", comment: "Library sort option: by the size of the book's files on the server")
+        }
+    }
+}
+
+/// Batch 499 (REVIEW 2026-11-11 F3): one Genre, Tag or Language narrowing the Books list. The
+/// server's items call takes a single `filter`, so this shares that one slot with the progress
+/// filter and wins it (see `LibraryViewModel.serverFilter(_:attribute:isPodcast:)`).
+enum LibraryAttributeFilter: Equatable, Hashable {
+    case genre(String)
+    case tag(String)
+    case language(String)
+
+    /// The ABS filter group name.
+    var group: String {
+        switch self {
+        case .genre: return "genres"
+        case .tag: return "tags"
+        case .language: return "languages"
+        }
+    }
+
+    var value: String {
+        switch self {
+        case .genre(let v), .tag(let v), .language(let v): return v
+        }
+    }
+
+    /// `genres.<base64>` and so on, as the items call expects.
+    var filterValue: String { APIFilter.encode(group: group, value: value) }
+
+    /// Chip text: the value alone ("Fantasy") would not say which kind it is for a tag or a
+    /// language, so the kind leads.
+    var chipLabel: String {
+        switch self {
+        case .genre(let v): return String(localized: "Genre: \(v)", comment: "Removable Library filter chip; %@ is a genre name")
+        case .tag(let v): return String(localized: "Tag: \(v)", comment: "Removable Library filter chip; %@ is a tag name")
+        case .language(let v): return String(localized: "Language: \(v)", comment: "Removable Library filter chip; %@ is a language name")
         }
     }
 }

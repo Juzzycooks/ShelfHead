@@ -44,6 +44,9 @@ struct ProfilePickerView: View {
                     }
                     .padding(.horizontal, 24)
                 }
+                // iPad / wide windows: keep the tiles together rather than spread over the whole width.
+                .frame(maxWidth: 720)
+                .frame(maxWidth: .infinity)
                 .padding(.bottom, 40)
             }
             if let onCancel {

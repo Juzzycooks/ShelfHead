@@ -43,10 +43,25 @@ final class WatchAppDelegate: NSObject, WKApplicationDelegate {
         Task.detached(priority: .utility) {
             DiskCoverCache.evictIfNeeded(limitBytes: WatchCoverLoader.diskCacheLimitBytes)
         }
+
+        // Batch 499 (REVIEW 2026-11-11 F28): keep asking for the background refresh that
+        // Keep Current Book uses, and act on any "Download to Apple Watch" request waiting.
+        WatchKeepCurrentBook.scheduleNextRefresh()
+        Task { await WatchDownloadRequestInbox.drain() }
     }
 
     func handle(_ backgroundTasks: Set<WKRefreshBackgroundTask>) {
         for task in backgroundTasks {
+            // Batch 499 (F28a): the refresh Keep Current Book schedules. Always rescheduled
+            // (a no-op while the setting is off) and completed once the check has run.
+            if let refreshTask = task as? WKApplicationRefreshBackgroundTask {
+                Task { @MainActor in
+                    await WatchKeepCurrentBook.run()
+                    WatchKeepCurrentBook.scheduleNextRefresh()
+                    refreshTask.setTaskCompletedWithSnapshot(false)
+                }
+                continue
+            }
             guard let urlTask = task as? WKURLSessionRefreshBackgroundTask else {
                 // Every other kind (app refresh, snapshot, WatchConnectivity, …) is
                 // completed immediately rather than held: this app schedules none of

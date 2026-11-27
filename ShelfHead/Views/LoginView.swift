@@ -33,6 +33,7 @@ import SwiftUI
 /// `ContentView` refers to it by name.
 struct LoginView: View {
     @Environment(AuthViewModel.self) private var authViewModel
+    @State private var addServerRequest = AddServerRequestInbox.shared
 
     var body: some View {
         // Polish pass (J1-2): a saved session the server refused at launch opens this screen
@@ -46,6 +47,14 @@ struct LoginView: View {
                                  prefillHeaders: prefill.customHeaders,
                                  passwordNeededPrompt: prefill.message)
                 .id(prefill)
+        } else if let shared = addServerRequest.pending {
+            // Batch 499 (REVIEW 2026-11-11 F26): a `shelfhead://addserver` link prefills the address
+            // (and username, when the link has one). Never a password; the form's own Test Connection
+            // and plain-HTTP acknowledgement still run.
+            ServerConnectionView(purpose: .firstRun,
+                                 prefillServerURL: shared.serverURL,
+                                 prefillUsername: shared.username)
+                .id(shared.id)
         } else {
             ServerConnectionView(purpose: .firstRun)
         }

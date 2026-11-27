@@ -93,6 +93,7 @@ enum SharedLibrary {
     /// switch, so one account's books can never be offered while another is signed in.
     static func clear() {
         defaults?.removeObject(forKey: key)
+        defaults?.removeObject(forKey: SharedListeningGoal.key)   // Batch 499 (REVIEW 2026-11-11 F17)
         if let coversDirectory {
             try? FileManager.default.removeItem(at: coversDirectory)
         }
@@ -147,5 +148,116 @@ enum SharedLibrary {
         for file in existing where !keep.contains(file.lastPathComponent) {
             try? FileManager.default.removeItem(at: file)
         }
+    }
+}
+
+// MARK: - Continue Listening widget (Batch 499, REVIEW 2026-11-11 F17)
+
+/// Pure snapshot-to-display mapping for the Continue Listening widget, in this shared file
+/// (compiled into the app, the widget extension and, through `@testable import`, the tests)
+/// so it can be pinned without a widget target in the test bundle.
+enum ContinueListeningLayout {
+    /// How many covers each family shows.
+    static func capacity(columns family: Family) -> Int {
+        switch family {
+        case .small: return 1
+        case .medium: return 4
+        case .large: return 8
+        }
+    }
+
+    enum Family { case small, medium, large }
+
+    /// The books to show, most recently played first, unfinished only, at most `limit`. Up
+    /// Next books that have never been started (position 0) are left out: this is "continue",
+    /// not "queue". Stable for equal stamps, so the order doesn't flicker between reloads.
+    static func books(from payload: SharedLibrary.Payload, limit: Int) -> [SharedLibrary.PinnableBook] {
+        guard limit > 0 else { return [] }
+        let started = payload.books.enumerated().filter { _, book in
+            book.currentTime > 0 && !(book.duration > 0 && book.currentTime >= book.duration - 1)
+        }
+        let sorted = started.sorted { a, b in
+            a.element.updatedAt != b.element.updatedAt ? a.element.updatedAt > b.element.updatedAt : a.offset < b.offset
+        }
+        return sorted.prefix(limit).map(\.element)
+    }
+
+    /// `shelfhead://book/<id>`: opens Book Detail (App Lock applies), never starts sound.
+    static func link(for book: SharedLibrary.PinnableBook) -> URL? {
+        var components = URLComponents()
+        components.scheme = "shelfhead"
+        components.host = "book"
+        components.path = "/" + book.id
+        return components.url
+    }
+}
+
+/// Today's listening, the daily goal and the streak, published by the app for the goal widget.
+/// Own key (not part of `SharedLibrary.Payload`) so the picker payload's equality guard in
+/// `WidgetLibraryPublisher.commit` is untouched.
+enum SharedListeningGoal {
+    static let key = "sharedListeningGoal"
+
+    struct Payload: Codable, Sendable, Equatable {
+        var todaySeconds: Double = 0
+        /// 0 = the daily goal is off.
+        var goalMinutes: Int = 0
+        var streakDays: Int = 0
+        /// When `todaySeconds` was measured; a figure from an earlier day counts as 0 today.
+        var savedAt: Date = .distantPast
+
+        init(todaySeconds: Double = 0, goalMinutes: Int = 0, streakDays: Int = 0, savedAt: Date = .distantPast) {
+            self.todaySeconds = todaySeconds
+            self.goalMinutes = goalMinutes
+            self.streakDays = streakDays
+            self.savedAt = savedAt
+        }
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            todaySeconds = (try? c.decode(Double.self, forKey: .todaySeconds)) ?? 0
+            goalMinutes = (try? c.decode(Int.self, forKey: .goalMinutes)) ?? 0
+            streakDays = (try? c.decode(Int.self, forKey: .streakDays)) ?? 0
+            savedAt = (try? c.decode(Date.self, forKey: .savedAt)) ?? .distantPast
+        }
+    }
+
+    /// What the widget draws.
+    struct Display: Equatable {
+        var minutesToday: Int
+        var goalMinutes: Int
+        /// 0...1 of the goal; 0 when the goal is off.
+        var fraction: Double
+        var goalMet: Bool
+        var streakDays: Int
+    }
+
+    /// Pure: a stale (earlier-day) figure reads as no listening yet today, and a streak that
+    /// would already have lapsed (nothing yesterday or today) is not shown as alive.
+    static func display(_ payload: Payload, now: Date = Date(), calendar: Calendar = .current) -> Display {
+        let isToday = calendar.isDate(payload.savedAt, inSameDayAs: now)
+        let seconds = isToday ? max(payload.todaySeconds, 0) : 0
+        let minutes = Int(seconds / 60)
+        let goal = max(payload.goalMinutes, 0)
+        let fraction = goal > 0 ? min(seconds / 60 / Double(goal), 1) : 0
+        // The app's streak counts from yesterday while today is empty, so a record saved
+        // before yesterday cannot still be a live streak.
+        let daysOld = calendar.dateComponents([.day], from: calendar.startOfDay(for: payload.savedAt),
+                                              to: calendar.startOfDay(for: now)).day ?? 0
+        let streak = daysOld <= 1 ? max(payload.streakDays, 0) : 0
+        return Display(minutesToday: minutes, goalMinutes: goal, fraction: fraction,
+                       goalMet: goal > 0 && seconds / 60 >= Double(goal), streakDays: streak)
+    }
+
+    private static var defaults: UserDefaults? { UserDefaults(suiteName: SharedPlayback.appGroup) }
+
+    static func write(_ payload: Payload) {
+        guard let defaults, let data = try? JSONEncoder().encode(payload) else { return }
+        defaults.set(data, forKey: key)
+    }
+
+    static func read() -> Payload? {
+        guard let data = defaults?.data(forKey: key) else { return nil }
+        return try? JSONDecoder().decode(Payload.self, from: data)
     }
 }

@@ -141,7 +141,12 @@ struct PlayerProgressSection: View {
                         chapters: playerViewModel.chapters,
                         duration: playerViewModel.duration,
                         progress: playerViewModel.progress,
-                        currentChapter: playerViewModel.currentChapter
+                        currentChapter: playerViewModel.currentChapter,
+                        // Batch 499 (REVIEW 2026-11-11 F23): long-press-then-drag scrubs the whole
+                        // book; `seek(to:)` is the one path that offers "Jump back" for big jumps.
+                        onCommit: { fraction in playerViewModel.seek(to: fraction * playerViewModel.duration) },
+                        accessibilityValueText: String(localized: "\(PlayerView.spokenTime(playerViewModel.remainingListeningTime)) left in the book",
+                                                       comment: "VoiceOver value for the whole-book position rail. %@ is a spoken duration")
                     )
                     timeLeftLine
                 }

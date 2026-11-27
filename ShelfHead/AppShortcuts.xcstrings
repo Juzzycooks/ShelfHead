@@ -1,6 +1,29 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Add a bookmark in ${applicationName}" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringSet" : {
+            "state" : "new",
+            "values" : [
+              "Add a bookmark in ${applicationName}",
+              "Bookmark this in ${applicationName}"
+            ]
+          }
+        },
+        "zh-Hans" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "在 ${applicationName} 中添加书签",
+              "在 ${applicationName} 中为这里添加书签"
+            ]
+          }
+        }
+      }
+    },
     "Find a passage in ${applicationName}" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -21,6 +44,52 @@
               "在 ${applicationName} 中查找片段",
               "在 ${applicationName} 中搜索我的有声书",
               "在 ${applicationName} 中回到书里的某一段"
+            ]
+          }
+        }
+      }
+    },
+    "Next chapter in ${applicationName}" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringSet" : {
+            "state" : "new",
+            "values" : [
+              "Next chapter in ${applicationName}",
+              "Skip to the next chapter in ${applicationName}"
+            ]
+          }
+        },
+        "zh-Hans" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "在 ${applicationName} 中播放下一章",
+              "在 ${applicationName} 中跳到下一章"
+            ]
+          }
+        }
+      }
+    },
+    "Pause ${applicationName}" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringSet" : {
+            "state" : "new",
+            "values" : [
+              "Pause ${applicationName}",
+              "Pause my audiobook in ${applicationName}"
+            ]
+          }
+        },
+        "zh-Hans" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "暂停 ${applicationName}",
+              "在 ${applicationName} 中暂停我的有声书"
             ]
           }
         }

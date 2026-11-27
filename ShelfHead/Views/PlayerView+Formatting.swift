@@ -293,6 +293,14 @@ nonisolated struct PlayerFold: Equatable, Sendable {
     }
 
     /// The first active division across `geometry`'s view (iPhone Duo has one fold), or nil.
+    /// Batch 500: the iPad landscape layout's fold is synthetic and has no width; a real hinge
+    /// region (margins included) always has some. Lets the cover grow past the phone's 306pt
+    /// in an iPad pane without changing the iPhone Duo's folded cover.
+    var isSideBySide: Bool { frame.width == 0 }
+
+    /// Largest cover side this layout draws: 306pt like the flat column, 520pt side by side.
+    var maxCoverSide: CGFloat { isSideBySide ? 520 : 306 }
+
     static func current(in geometry: GeometryProxy) -> PlayerFold? {
         #if canImport(SwiftUI, _version: 8.0.85)
         if #available(iOS 27.1, *) {
@@ -304,6 +312,17 @@ nonisolated struct PlayerFold: Equatable, Sendable {
         }
         #endif
         return nil
+    }
+
+    /// iPad landscape: the cover and controls side by side through the folded layout's book-posture
+    /// panes. Decided from the container's own size and horizontal size class, never the device
+    /// idiom, so a Stage Manager window or Split View pane behaves the same way. Needs regular
+    /// width, at least 800pt of it, and a clearly landscape shape (width at least 1.25x height);
+    /// anything narrower or taller keeps the centred column. Returns an equal two-pane split with
+    /// no gap (a zero-width division at the middle), or nil.
+    static func sideBySide(in size: CGSize, horizontalSizeClass: UserInterfaceSizeClass?) -> PlayerFold? {
+        guard horizontalSizeClass == .regular, size.width >= 800, size.width >= size.height * 1.25 else { return nil }
+        return PlayerFold(divisionFrame: CGRect(x: size.width / 2, y: 0, width: 0, height: size.height))
     }
 
     /// The leading/top pane, the clear gap, and the trailing/bottom pane along the axis

@@ -388,6 +388,7 @@ final class AuthViewModel {
                 // dropped on sign-out because nobody is signed in to own them.
                 SettingsStore.clearPerBookSpeeds()
                 SettingsStore.clearPerBookChapterSkips()   // Batch 399: same reasoning
+                SettingsStore.clearPerBookSkipIntervals()   // Batch 499 (F22): same reasoning
                 // Covers are keyed by their full URL (server host included), so a switch
                 // has no cross-account confusion to fix and clearing would just force a
                 // re-download of the visible grid. Sign-out is different: the artwork of
@@ -405,6 +406,8 @@ final class AuthViewModel {
             // one signed in.
             DownloadManager.shared.deleteAllPersistedPausedResumeBlobs(scopeKey: scopeKey)
             SpotlightIndexer.remove(scopeKey: scopeKey)
+            // Batch 499 review (F6): queued offline listening sessions for a forgotten account can never upload.
+            Task { await OfflineListeningStore.shared.discard(scope: scopeKey) }
             // The finding this fix is named for: nothing deleted
             // `Downloads/accounts/<scope>`, and neither storage accounting nor Remove All
             // walks a non-current scope, so a removed account's downloads became

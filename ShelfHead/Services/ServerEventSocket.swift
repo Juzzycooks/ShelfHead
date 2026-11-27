@@ -211,6 +211,75 @@ struct RemoteProgressEvent: Decodable {
     let data: MediaProgress
 }
 
+/// Batch 499 (REVIEW 2026-11-11 F7): a library-content event, reduced to what the Library needs
+/// to decide whether to refetch. Names and payloads checked against the Audiobookshelf source
+/// (`server/SocketAuthority.js` `libraryItemEmitter` / `libraryItemsEmitter`,
+/// `server/scanner/LibraryScanner.js`, `server/controllers/LibraryItemController.js`,
+/// `server/routers/ApiRouter.js`, `CollectionController.js`, `PlaylistController.js`):
+///   - `item_added` / `item_updated`: one expanded library item (`id`, `libraryId`, …).
+///   - `items_added` / `items_updated`: an array of those (a scan sends these in batches).
+///   - `item_removed`: `{ id, libraryId }`.
+///   - `collection_added|updated|removed`, `playlist_added|updated|removed`: the expanded
+///     collection/playlist, each with its `libraryId`; sent only to the owner's sockets.
+/// Only ids are read; the (large) item bodies are never decoded or kept.
+struct LibraryLiveEvent: Equatable, Sendable {
+    enum Kind: Equatable, Sendable { case itemsChanged, collectionsChanged, playlistsChanged }
+    var kind: Kind
+    var libraryIds: Set<String>
+
+    static func parse(name: String, payload: Data?) -> LibraryLiveEvent? {
+        let kind: Kind
+        switch name {
+        case "item_added", "item_updated", "item_removed", "items_added", "items_updated":
+            kind = .itemsChanged
+        case "collection_added", "collection_updated", "collection_removed":
+            kind = .collectionsChanged
+        case "playlist_added", "playlist_updated", "playlist_removed":
+            kind = .playlistsChanged
+        default:
+            return nil
+        }
+        guard let payload, let json = try? JSONSerialization.jsonObject(with: payload) else { return nil }
+        var ids = Set<String>()
+        if let object = json as? [String: Any] {
+            if let id = object["libraryId"] as? String { ids.insert(id) }
+        } else if let array = json as? [[String: Any]] {
+            for object in array { if let id = object["libraryId"] as? String { ids.insert(id) } }
+        }
+        return LibraryLiveEvent(kind: kind, libraryIds: ids)
+    }
+}
+
+/// Batch 499 (F7): what a burst of `LibraryLiveEvent`s asks the Library and Home to refetch.
+struct LibraryLiveRefresh: Equatable, Sendable {
+    var items = false
+    var collections = false
+    var playlists = false
+    var isEmpty: Bool { !items && !collections && !playlists }
+
+    /// Events for any library but the open one are ignored, as are events that name none.
+    /// A collection or playlist event only matters once that list has been loaded.
+    static func plan(events: [LibraryLiveEvent], selectedLibraryId: String?,
+                     collectionsLoaded: Bool, playlistsLoaded: Bool) -> LibraryLiveRefresh {
+        var result = LibraryLiveRefresh()
+        guard let selectedLibraryId else { return result }
+        for event in events where event.libraryIds.contains(selectedLibraryId) {
+            switch event.kind {
+            case .itemsChanged: result.items = true
+            case .collectionsChanged: result.collections = collectionsLoaded
+            case .playlistsChanged: result.playlists = playlistsLoaded
+            }
+        }
+        return result
+    }
+
+    /// Debounce: wait for a quiet `quiet` seconds after the latest event, but never longer than
+    /// `maxWait` after the first, so a long scan still updates the screen part-way.
+    static func delay(sinceFirstEvent: TimeInterval, quiet: TimeInterval = 2, maxWait: TimeInterval = 10) -> TimeInterval {
+        max(0, min(quiet, maxWait - sinceFirstEvent))
+    }
+}
+
 /// Batch 409: `user_updated`'s payload. The server (MeController/UserController) emits it
 /// to the user's own sockets after "mark finished", manual progress edits, "reset
 /// progress" (which DELETES the record), bookmark and hide-from-continue-listening
@@ -659,7 +728,10 @@ final class ServerEventSocket {
                         case "user_updated":
                             if let payload { handleUserUpdated(payload) }
                         default:
-                            break
+                            // Batch 499 (F7): library content events.
+                            if let event = LibraryLiveEvent.parse(name: name, payload: payload) {
+                                library?.noteLiveLibraryEvent(event)
+                            }
                         }
                     case .ignored:
                         break

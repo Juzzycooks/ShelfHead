@@ -14,6 +14,8 @@ enum SettingsKeys {
     static let smartRewind = "settings_smartRewind"
     static let sleepFadeOut = "settings_sleepFadeOut"
     static let autoDeleteFinished = "settings_autoDeleteFinished"
+    /// Batch 499 (REVIEW 2026-11-11 F21): "Keep downloads under N GB"; 0 (the default) is off.
+    static let downloadStorageCapGB = "settings_downloadStorageCapGB"
     static let keepScreenAwake = "settings_keepScreenAwake"
     static let allowCellularStreaming = "settings_allowCellularStreaming"
     static let hapticsEnabled = "settings_hapticsEnabled"
@@ -31,6 +33,8 @@ enum SettingsKeys {
     static let recapAutoPlay = "settings_recapAutoPlay"
     static let autoplayNext = "settings_autoplayNext"
     static let autoContinueSeries = "settings_autoContinueSeries"
+    /// Batch 499 (REVIEW 2026-11-11 F18): resume the current book when CarPlay connects. Off by default.
+    static let autoResumeOnCarPlay = "settings_autoResumeOnCarPlay"
     static let downloadWhileCharging = "settings_downloadWhileCharging"
     static let seriesAutoDownload = "settings_seriesAutoDownload"   // [seriesName: Bool]
     static let spotlightIndexing = "settings_spotlightIndexing"
@@ -91,6 +95,10 @@ enum SettingsKeys {
     static let chapterSkipStart = "settings_chapterSkipStart"
     static let chapterSkipEnd = "settings_chapterSkipEnd"
     static let perBookChapterSkip = "settings_perBookChapterSkip"
+    // Batch 499 (REVIEW 2026-11-11 F22): per-book skip back/forward override. A JSON *string*
+    // ({itemId: [back, forward]}) rather than a dictionary so `@AppStorage` in the player views
+    // re-renders when it changes. See `SkipIntervals`.
+    static let perBookSkipIntervals = "settings_perBookSkipIntervals"
     // Scheduled ("bedtime window") sleep timer — distinct from the manually-invoked
     // countdown/chapter timers in the player. See SettingsStore.scheduledSleepTimer*.
     static let scheduledSleepTimerEnabled = "settings_scheduledSleepTimerEnabled"
@@ -166,6 +174,8 @@ enum SettingsStore {
     static var smartRewind: Bool { UserDefaults.standard.bool(forKey: SettingsKeys.smartRewind) }
     static var sleepFadeOut: Bool { UserDefaults.standard.bool(forKey: SettingsKeys.sleepFadeOut) }
     static var autoDeleteFinished: Bool { UserDefaults.standard.bool(forKey: SettingsKeys.autoDeleteFinished) }
+    /// Batch 499 (F21): the download storage cap in GB, or 0 when off.
+    static var downloadStorageCapGB: Int { max(0, UserDefaults.standard.integer(forKey: SettingsKeys.downloadStorageCapGB)) }
     static var keepScreenAwake: Bool { UserDefaults.standard.bool(forKey: SettingsKeys.keepScreenAwake) }
     static var allowCellularStreaming: Bool { UserDefaults.standard.bool(forKey: SettingsKeys.allowCellularStreaming) }
     static var hapticsEnabled: Bool { UserDefaults.standard.bool(forKey: SettingsKeys.hapticsEnabled) }
@@ -213,6 +223,8 @@ enum SettingsStore {
     /// Default on — this only ever adds one book, never auto-*plays* past a series
     /// boundary into an unrelated book, so it stays a convenience rather than a surprise.
     static var autoContinueSeries: Bool { UserDefaults.standard.bool(forKey: SettingsKeys.autoContinueSeries) }
+    /// Batch 499 (REVIEW 2026-11-11 F18): resume the current book when CarPlay connects. Off by default (user rule: nothing plays that the listener didn't choose).
+    static var autoResumeOnCarPlay: Bool { UserDefaults.standard.bool(forKey: SettingsKeys.autoResumeOnCarPlay) }
     /// Only run auto-downloads while the device is charging.
     static var downloadWhileChargingOnly: Bool { UserDefaults.standard.bool(forKey: SettingsKeys.downloadWhileCharging) }
     /// Whether the library is indexed into Spotlight (default on).
@@ -341,6 +353,37 @@ enum SettingsStore {
     /// What playback of this book actually uses: its override, else the global default.
     static func resolvedChapterSkip(forItem itemId: String) -> ChapterSkip {
         chapterSkipOverride(forItem: itemId) ?? defaultChapterSkip
+    }
+
+    // MARK: - Per-book skip intervals (Batch 499, REVIEW 2026-11-11 F22)
+
+    /// This book's own skip back/forward, or nil when it follows the global intervals.
+    static func skipIntervalsOverride(forItem itemId: String) -> SkipIntervals? {
+        SkipIntervals.decodeMap(UserDefaults.standard.string(forKey: SettingsKeys.perBookSkipIntervals))[itemId]
+    }
+
+    /// Sets (or, with nil, removes) a book's override. Bounded like `setSpeed`.
+    static func setSkipIntervalsOverride(_ value: SkipIntervals?, forItem itemId: String) {
+        var map = SkipIntervals.decodeMap(UserDefaults.standard.string(forKey: SettingsKeys.perBookSkipIntervals))
+        map[itemId] = value
+        if map.count > perBookSpeedCap {
+            for key in map.keys where key != itemId {
+                map.removeValue(forKey: key)
+                if map.count <= perBookSpeedCap { break }
+            }
+        }
+        UserDefaults.standard.set(SkipIntervals.encodeMap(map), forKey: SettingsKeys.perBookSkipIntervals)
+    }
+
+    /// What skip back/forward use for this book: its override, else the global intervals.
+    /// Pass nil (nothing loaded) for the globals.
+    static func resolvedSkipIntervals(forItem itemId: String?) -> SkipIntervals {
+        SkipIntervals.resolve(override: itemId.flatMap { skipIntervalsOverride(forItem: $0) },
+                              globalBack: skipBackwardInterval, globalForward: skipForwardInterval)
+    }
+
+    static func clearPerBookSkipIntervals() {
+        UserDefaults.standard.removeObject(forKey: SettingsKeys.perBookSkipIntervals)
     }
 
     /// Drop all per-book chapter-skip overrides (on sign-out, alongside per-book speeds).
@@ -798,6 +841,8 @@ enum SettingsStore {
             // Off by default (28 Oct 2026, user rule): nothing starts playing that the
             // listener didn't choose. Turning it on in Settings › Playback opts in.
             SettingsKeys.autoContinueSeries: false,
+            // Batch 499 (F18): off by default; turning it on in Settings › Playback opts in.
+            SettingsKeys.autoResumeOnCarPlay: false,
             SettingsKeys.downloadWhileCharging: false,
             SettingsKeys.spotlightIndexing: true,
             SettingsKeys.liveActivities: true,
@@ -845,6 +890,36 @@ enum SettingsStore {
 /// that title-matched intro/outro skip (`Chapter.looksLikeIntroOrOutro`) can't see.
 /// While a book's resolved value is active it replaces title matching for that book.
 /// The decision itself is `AudioPlayerService.chapterSkipTarget`.
+/// Batch 499 (REVIEW 2026-11-11 F22): skip back/forward seconds, global or per book.
+struct SkipIntervals: Equatable {
+    var back: Double
+    var forward: Double
+
+    /// A usable interval is positive and at most 10 minutes; anything else falls back to the global.
+    nonisolated static func resolve(override: SkipIntervals?, globalBack: Double, globalForward: Double) -> SkipIntervals {
+        func usable(_ v: Double?) -> Double? { v.flatMap { $0 > 0 && $0 <= 600 ? $0 : nil } }
+        return SkipIntervals(back: usable(override?.back) ?? globalBack,
+                             forward: usable(override?.forward) ?? globalForward)
+    }
+
+    /// For views that hold the override map as an `@AppStorage` string (so they re-render on change).
+    nonisolated static func effective(json: String, itemId: String?, globalBack: Double, globalForward: Double) -> SkipIntervals {
+        resolve(override: itemId.flatMap { decodeMap(json)[$0] }, globalBack: globalBack, globalForward: globalForward)
+    }
+
+    nonisolated static func decodeMap(_ json: String?) -> [String: SkipIntervals] {
+        guard let json, let data = json.data(using: .utf8),
+              let raw = try? JSONDecoder().decode([String: [Double]].self, from: data) else { return [:] }
+        return raw.compactMapValues { $0.count == 2 ? SkipIntervals(back: $0[0], forward: $0[1]) : nil }
+    }
+
+    nonisolated static func encodeMap(_ map: [String: SkipIntervals]) -> String {
+        let raw = map.mapValues { [$0.back, $0.forward] }
+        guard let data = try? JSONEncoder().encode(raw), let s = String(data: data, encoding: .utf8) else { return "{}" }
+        return s
+    }
+}
+
 struct ChapterSkip: Equatable {
     var start: Int
     var end: Int

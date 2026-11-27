@@ -527,7 +527,7 @@ enum AccountStore {
 /// password (never leaves the Keychain) or any token. This is onboarding-friction
 /// removal for sharing setup with family on a self-hosted server, not a credential
 /// export; whoever imports it still has to type their own password once.
-struct ExportedConnection: Codable, Identifiable {
+struct ExportedConnection: Codable, Identifiable, Equatable {
     var id: String { serverURL + "|" + username }
     let serverURL: String
     let username: String
@@ -578,5 +578,77 @@ enum ConnectionExport {
         for f in files where f.lastPathComponent.hasPrefix("ShelfHead-connections-") {
             try? FileManager.default.removeItem(at: f)
         }
+    }
+}
+
+// MARK: - Share a server by link or QR (Batch 499, REVIEW 2026-11-11 F26)
+
+/// `shelfhead://addserver?url=<server>&user=<username>`: opens Add Server prefilled. Carries the
+/// server address and, optionally, a username, never a password, token or header (same promise as
+/// Export Connections). The address is validated strictly on both build and parse, because a link
+/// can come from anywhere: http/https only, a host, no credentials, query or fragment in it, and a
+/// length cap. Anything else is not a link we act on. Pinned by `Batch499ServerShareLinkTests`.
+nonisolated enum ServerShareLink {
+    static let maxURLLength = 512
+    static let maxUsernameLength = 128
+
+    /// The cleaned address (no trailing slash, scheme and host kept as given), or nil when it must
+    /// not be shared or accepted.
+    static func validatedServerURL(_ raw: String) -> String? {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed.count <= maxURLLength,
+              trimmed.unicodeScalars.allSatisfy({ !CharacterSet.controlCharacters.contains($0) && !CharacterSet.whitespaces.contains($0) }),
+              let comps = URLComponents(string: trimmed),
+              let scheme = comps.scheme?.lowercased(), scheme == "http" || scheme == "https",
+              let host = comps.host, !host.isEmpty,
+              comps.user == nil, comps.password == nil,
+              comps.query == nil, comps.fragment == nil,
+              // `https://user@host` parses `user`, but a stray "@" in the authority of a malformed
+              // address is refused outright too.
+              !trimmed.dropFirst(scheme.count + 3).prefix(while: { $0 != "/" }).contains("@")
+        else { return nil }
+        var result = trimmed
+        while result.hasSuffix("/") { result.removeLast() }
+        return result
+    }
+
+    /// A username that is safe to prefill: trimmed, non-empty, capped, no control characters.
+    static func validatedUsername(_ raw: String?) -> String? {
+        guard let raw else { return nil }
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed.count <= maxUsernameLength,
+              trimmed.unicodeScalars.allSatisfy({ !CharacterSet.controlCharacters.contains($0) }) else { return nil }
+        return trimmed
+    }
+
+    /// The link for `serverURL` (+ `username` when `includeUsername`), or nil if the address is invalid.
+    static func url(serverURL: String, username: String?, includeUsername: Bool = true) -> URL? {
+        guard let server = validatedServerURL(serverURL) else { return nil }
+        var components = URLComponents()
+        components.scheme = "shelfhead"
+        components.host = "addserver"
+        var items = [URLQueryItem(name: "url", value: server)]
+        if includeUsername, let user = validatedUsername(username) {
+            items.append(URLQueryItem(name: "user", value: user))
+        }
+        components.queryItems = items
+        return components.url
+    }
+
+    /// The connection a `shelfhead://addserver` link describes, or nil when it isn't one or its
+    /// address fails validation. An invalid username is dropped (the address still opens the form).
+    static func connection(from url: URL) -> ExportedConnection? {
+        guard url.scheme == "shelfhead", url.host == "addserver",
+              let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems,
+              let rawURL = items.first(where: { $0.name == "url" })?.value,
+              let server = validatedServerURL(rawURL) else { return nil }
+        let user = validatedUsername(items.first(where: { $0.name == "user" })?.value)
+        return ExportedConnection(serverURL: server, username: user ?? "")
+    }
+
+    /// Whether `url` is an addserver link at all (valid or not), so the signed-out path can
+    /// consume and discard a malformed one instead of leaving it held.
+    static func isAddServerLink(_ url: URL) -> Bool {
+        url.scheme == "shelfhead" && url.host == "addserver"
     }
 }

@@ -1106,6 +1106,9 @@ struct ServerConnectionView: View {
             moreOptionsSection
         }
         .scrollContentBackground(.hidden)
+        // iPad / wide windows: a readable form column, centred, instead of rows edge to edge.
+        .frame(maxWidth: 560)
+        .frame(maxWidth: .infinity)
     }
 
     // MARK: - Saved servers (first run)
@@ -1256,6 +1259,9 @@ struct ServerConnectionView: View {
             }
         }
         .scrollContentBackground(.hidden)
+        // iPad / wide windows: a readable form column, centred, instead of rows edge to edge.
+        .frame(maxWidth: 560)
+        .frame(maxWidth: .infinity)
     }
 
     /// Expand-only: never collapses a disclosure the user opened themselves.

@@ -209,6 +209,9 @@ struct LibraryDoctorFindingSheet: View {
                 fixSection
                     .listRowBackground(Color.shelfCard)
 
+                lookUpSection
+                    .listRowBackground(Color.shelfCard)
+
                 if let error = model.actionError {
                     // Batch 490 (REVIEW 2026-11-11 V4): DESIGN.md orange rule, orange glyph
                     // beside a cream sentence (was red text).
@@ -254,6 +257,45 @@ struct LibraryDoctorFindingSheet: View {
         .onAppear {
             model.actionError = nil
             sequenceText = model.proposedSequence(for: finding)
+        }
+    }
+
+    /// Batch 499 (REVIEW 2026-11-11 F10): match from a metadata provider, and (for chapter findings) find
+    /// chapters online. Both push a screen that previews before anything is written; the shared
+    /// "Apply This Change?" alert confirms the write.
+    @ViewBuilder
+    private var lookUpSection: some View {
+        if !done {
+            Section {
+                ForEach(finding.itemIds, id: \.self) { id in
+                    NavigationLink {
+                        LibraryDoctorMatchView(itemId: id, model: model, done: $done) { pending = $0 }
+                    } label: {
+                        Label {
+                            Text("Match \(model.title(id))\u{2026}")
+                        } icon: {
+                            Image(systemName: "text.magnifyingglass").foregroundStyle(Color.shelfAmberText)
+                        }
+                        .frame(minHeight: 44)
+                    }
+                    if finding.kind == .badChapters {
+                        NavigationLink {
+                            LibraryDoctorChapterLookupView(itemId: id, model: model, done: $done) { pending = $0 }
+                        } label: {
+                            Label {
+                                Text("Find Chapters for \(model.title(id))\u{2026}")
+                            } icon: {
+                                Image(systemName: "list.bullet.rectangle").foregroundStyle(Color.shelfAmberText)
+                            }
+                            .frame(minHeight: 44)
+                        }
+                    }
+                }
+            } header: { RetroSectionHeader(title: "Look It Up") }
+            footer: {
+                Typo.supporting(Text("Searches a metadata provider through your server. You see exactly what would change before anything is written."))
+                    .foregroundStyle(Color.shelfMuted)
+            }
         }
     }
 
@@ -312,6 +354,339 @@ struct LibraryDoctorFindingSheet: View {
                             .foregroundStyle(Color.shelfMuted)
                     }
                 } header: { RetroSectionHeader(title: "Fix") }
+            }
+        }
+    }
+}
+
+
+// MARK: - Batch 499 (REVIEW 2026-11-11 F10): Match this book
+
+/// Searches a metadata provider for the book, lets the user pick a result, and hands the choice to the
+/// finding sheet's confirmation alert. Applying overwrites the book's details on the server (the server
+/// re-runs the provider search and applies its first result; the picked result's ASIN and ISBN steer it).
+struct LibraryDoctorMatchView: View {
+    let itemId: String
+    let model: LibraryDoctorViewModel
+    @Binding var done: Bool
+    let onPropose: (LibraryDoctorViewModel.PendingChange) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var provider = "audible"
+    @State private var titleText = ""
+    @State private var authorText = ""
+    @State private var overrideCover = true
+
+    var body: some View {
+        List {
+            Section {
+                Picker("Provider", selection: $provider) {
+                    ForEach(LibraryDoctorViewModel.matchProviders, id: \.value) { entry in
+                        Text(entry.label).tag(entry.value)
+                    }
+                }
+                TextField("Title", text: $titleText)
+                    .textInputAutocapitalization(.words)
+                TextField("Author", text: $authorText)
+                    .textInputAutocapitalization(.words)
+                Toggle("Replace the Cover Too", isOn: $overrideCover)
+                    .tint(Color.shelfAmber)
+                Button("Search") { search() }
+                    .disabled(titleText.trimmingCharacters(in: .whitespaces).isEmpty || model.isSearchingMatches)
+            }
+            .listRowBackground(Color.shelfCard)
+
+            Section {
+                if model.isSearchingMatches { ProgressView().shelfSpinner() }
+                if let note = model.matchNote {
+                    Typo.supporting(Text(verbatim: note)).foregroundStyle(Color.shelfMuted)
+                }
+                ForEach(model.matchResults) { result in
+                    Button {
+                        onPropose(model.proposeMatch(itemId: itemId, provider: provider, result: result,
+                                                     overrideCover: overrideCover))
+                    } label: { resultRow(result) }
+                        .buttonStyle(.plain)
+                }
+            } header: {
+                if !model.matchResults.isEmpty { RetroSectionHeader(title: "Results") }
+            }
+            .listRowBackground(Color.shelfCard)
+
+            if let error = model.actionError {
+                Section {
+                    Typo.supporting(Text(verbatim: error)).foregroundStyle(Color.shelfCream)
+                }
+                .listRowBackground(Color.shelfCard)
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .background(Color.shelfBackground.ignoresSafeArea())
+        .navigationTitle("Match This Book")
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear {
+            if titleText.isEmpty { titleText = model.title(itemId) }
+            if authorText.isEmpty { authorText = model.authorName(for: itemId) }
+            model.matchResults = []
+            model.matchNote = nil
+            model.actionError = nil
+        }
+        .onChange(of: done) { _, finished in if finished { dismiss() } }
+    }
+
+    private func search() {
+        Task { await model.searchMatches(itemId: itemId, provider: provider, title: titleText, author: authorText) }
+    }
+
+    private func resultRow(_ result: ProviderBookMatch) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(verbatim: result.title ?? "").foregroundStyle(Color.shelfCream)
+            let detail = [result.author, result.narrator.map { String(localized: "Read by \($0)") },
+                          result.publishedYear, result.seriesText].compactMap { $0 }.joined(separator: " \u{00B7} ")
+            if !detail.isEmpty {
+                Typo.supporting(Text(verbatim: detail)).foregroundStyle(Color.shelfMuted)
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("Reviews applying this result")
+    }
+}
+
+// MARK: - Batch 499 (REVIEW 2026-11-11 F10): Find chapters
+
+/// Looks chapters up by ASIN (Audnexus, through the server), previews them against the book, and
+/// hands them to the confirmation alert, which writes them with the existing chapters POST.
+struct LibraryDoctorChapterLookupView: View {
+    let itemId: String
+    let model: LibraryDoctorViewModel
+    @Binding var done: Bool
+    let onPropose: (LibraryDoctorViewModel.PendingChange) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var asin = ""
+    @State private var region = "us"
+
+    var body: some View {
+        List {
+            Section {
+                TextField("ASIN", text: $asin)
+                    .textInputAutocapitalization(.characters)
+                    .autocorrectionDisabled()
+                Picker("Region", selection: $region) {
+                    ForEach(ProviderChapterPlanner.regions, id: \.self) { Text(verbatim: $0.uppercased()).tag($0) }
+                }
+                Button("Find Chapters") {
+                    Task { await model.lookUpChapters(itemId: itemId, asin: asin, region: region) }
+                }
+                .disabled(model.isLookingUpChapters || asin.trimmingCharacters(in: .whitespaces).isEmpty)
+            } footer: {
+                Typo.supporting(Text("The ASIN is the Audible ID, filled in when the book was matched. Chapters from Audible only line up with the same edition of the audiobook."))
+                    .foregroundStyle(Color.shelfMuted)
+            }
+            .listRowBackground(Color.shelfCard)
+
+            Section {
+                if model.isLookingUpChapters { ProgressView().shelfSpinner() }
+                if let note = model.chapterLookupNote {
+                    Typo.supporting(Text(verbatim: note)).foregroundStyle(Color.shelfMuted)
+                }
+                if let diff = model.chapterLookupMismatch {
+                    Label {
+                        Typo.supporting(Text("The provider\u{2019}s length differs from this book by \(Int(diff / 60).formatted()) min. The chapters may not line up. Check them before applying."))
+                            .foregroundStyle(Color.shelfCream)
+                    } icon: {
+                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.shelfOrange)
+                    }
+                }
+                ForEach(model.chapterLookupChapters) { chapter in
+                    HStack {
+                        Text(verbatim: chapter.title).foregroundStyle(Color.shelfCream).lineLimit(2)
+                        Spacer(minLength: 8)
+                        Typo.figure(Text(verbatim: chapter.start.formattedTime))
+                            .foregroundStyle(Color.shelfMuted).monospacedDigit()
+                    }
+                    .frame(minHeight: 44)
+                    .accessibilityElement(children: .combine)
+                }
+            } header: {
+                if !model.chapterLookupChapters.isEmpty { RetroSectionHeader(title: "Preview") }
+            }
+            .listRowBackground(Color.shelfCard)
+
+            if let pending = model.proposeLookedUpChapters(itemId: itemId) {
+                Section {
+                    Button("Review and Upload These Chapters") { onPropose(pending) }
+                }
+                .listRowBackground(Color.shelfCard)
+            }
+
+            if let error = model.actionError {
+                Section {
+                    Typo.supporting(Text(verbatim: error)).foregroundStyle(Color.shelfCream)
+                }
+                .listRowBackground(Color.shelfCard)
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .background(Color.shelfBackground.ignoresSafeArea())
+        .navigationTitle("Find Chapters")
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear {
+            if asin.isEmpty { asin = model.asin(for: itemId) ?? "" }
+            model.chapterLookupChapters = []
+            model.chapterLookupNote = nil
+            model.chapterLookupMismatch = nil
+            model.actionError = nil
+        }
+        .onChange(of: done) { _, finished in if finished { dismiss() } }
+    }
+}
+
+// MARK: - Batch 499 (REVIEW 2026-11-11 F9): Share a Listening Link
+
+/// Book Detail's "Share a Listening Link". Admin only (the server enforces it). Shows the book's existing
+/// link with a `ShareLink`, or creates one (name, expiry, downloadable) after explaining that anyone with
+/// the link can listen without an account. An existing link can be turned off here.
+struct ListeningLinkSheet: View {
+    let itemId: String
+    let bookTitle: String
+    @Environment(\.dismiss) private var dismiss
+
+    private enum Phase: Equatable { case loading, none, shared(ItemShare), failed(String) }
+    @State private var phase: Phase = .loading
+    @State private var lifetime: ListeningLink.Lifetime = .week
+    @State private var downloadable = false
+    @State private var isWorking = false
+    @State private var errorText: String?
+    @State private var confirmStop = false
+
+    var body: some View {
+        NavigationStack {
+            List {
+                switch phase {
+                case .loading:
+                    Section { ProgressView().shelfSpinner().frame(maxWidth: .infinity) }
+                        .listRowBackground(Color.shelfCard)
+                case .failed(let message):
+                    Section { Typo.supporting(Text(verbatim: message)).foregroundStyle(Color.shelfCream) }
+                        .listRowBackground(Color.shelfCard)
+                case .none:
+                    createSection
+                case .shared(let share):
+                    sharedSection(share)
+                }
+                if let errorText {
+                    Section { Typo.supporting(Text(verbatim: errorText)).foregroundStyle(Color.shelfCream) }
+                        .listRowBackground(Color.shelfCard)
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .background(Color.shelfBackground.ignoresSafeArea())
+            .navigationTitle("Listening Link")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    SheetCloseButton { dismiss() }.monochromeToolbarItem()
+                }
+            }
+            .confirmationDialog("Turn off this link?", isPresented: $confirmStop, titleVisibility: .visible) {
+                Button("Turn Off Link", role: .destructive) { stopSharing() }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Anyone using the link will lose access. The book itself is not deleted.")
+            }
+        }
+        .tint(Color.shelfAmberText)
+        .systemChromeTint()
+        .task { await load() }
+    }
+
+    private var createSection: some View {
+        Group {
+            Section {
+                Picker("Link Lasts", selection: $lifetime) {
+                    Text("1 day").tag(ListeningLink.Lifetime.day)
+                    Text("1 week").tag(ListeningLink.Lifetime.week)
+                    Text("30 days").tag(ListeningLink.Lifetime.month)
+                    Text("Until I turn it off").tag(ListeningLink.Lifetime.never)
+                }
+                Toggle("Allow Downloading", isOn: $downloadable).tint(Color.shelfAmber)
+                Button("Create Link") { create() }.disabled(isWorking)
+            } footer: {
+                Typo.supporting(Text("Anyone who has the link can listen to this book in a web browser without an account. Only share it with people you trust."))
+                    .foregroundStyle(Color.shelfMuted)
+            }
+            .listRowBackground(Color.shelfCard)
+        }
+    }
+
+    private func sharedSection(_ share: ItemShare) -> some View {
+        Group {
+            Section {
+                if let url = AudiobookshelfAPI.shared.publicShareURL(slug: share.slug) {
+                    Text(verbatim: url.absoluteString)
+                        .foregroundStyle(Color.shelfCream)
+                        .textSelection(.enabled)
+                    ShareLink(item: url, subject: Text(verbatim: bookTitle),
+                              message: Text("Listen to \(bookTitle)")) {
+                        Label("Share Link", systemImage: "square.and.arrow.up")
+                    }
+                }
+                if let date = share.expiryDate {
+                    Typo.supporting(Text("Expires \(date.formatted(date: .abbreviated, time: .shortened))"))
+                        .foregroundStyle(Color.shelfMuted)
+                } else {
+                    Typo.supporting(Text("Never expires")).foregroundStyle(Color.shelfMuted)
+                }
+                Button("Turn Off Link", role: .destructive) { confirmStop = true }.disabled(isWorking)
+            }
+            .listRowBackground(Color.shelfCard)
+        }
+    }
+
+    private func load() async {
+        do {
+            if let share = try await AudiobookshelfAPI.shared.fetchItemShare(itemId: itemId) {
+                phase = .shared(share)
+            } else {
+                phase = .none
+            }
+        } catch {
+            phase = .failed(ListeningLink.message(for: error))
+        }
+    }
+
+    private func create() {
+        isWorking = true
+        errorText = nil
+        let slug = ListeningLink.makeSlug(title: bookTitle, randomSuffix: String(UUID().uuidString.prefix(6)).lowercased())
+        let expiry = ListeningLink.expiry(for: lifetime, now: Date())
+        Task {
+            defer { isWorking = false }
+            do {
+                let share = try await AudiobookshelfAPI.shared.createItemShare(
+                    itemId: itemId, slug: slug, expiresAt: expiry, isDownloadable: downloadable)
+                Haptics.success()
+                phase = .shared(share)
+            } catch {
+                errorText = ListeningLink.message(for: error)
+            }
+        }
+    }
+
+    private func stopSharing() {
+        guard case .shared(let share) = phase else { return }
+        isWorking = true
+        errorText = nil
+        Task {
+            defer { isWorking = false }
+            do {
+                try await AudiobookshelfAPI.shared.deleteItemShare(shareId: share.id)
+                phase = .none
+            } catch {
+                errorText = ListeningLink.message(for: error)
             }
         }
     }

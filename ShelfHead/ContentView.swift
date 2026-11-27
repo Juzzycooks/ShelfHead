@@ -177,6 +177,15 @@ struct ContentView: View {
         // while it isn't mounted yet is held, not lost. `MainTabView` consumes the inbox and
         // still routes everything through `handleDeepLink` (and so behind App Lock).
         .onOpenURL { url in linkInbox.hold(url) }
+        // Batch 499 (REVIEW 2026-11-11 F26): `shelfhead://addserver` has to work signed out, when
+        // `MainTabView` (the usual link consumer) doesn't exist. Nothing is behind App Lock while
+        // signed out. Signed in, the link stays in the inbox for `MainTabView.handleDeepLink`.
+        .onChange(of: linkInbox.pending, initial: true) { _, _ in routeAddServerLinkIfSignedOut() }
+        .onChange(of: isCheckingSession) { _, _ in routeAddServerLinkIfSignedOut() }
+        .onChange(of: authViewModel.isAuthenticated) { _, signedIn in
+            if signedIn { AddServerRequestInbox.shared.pending = nil }
+            else { routeAddServerLinkIfSignedOut() }
+        }
         // Batch 497 (REVIEW 2026-11-11 Spotlight): "Search in App" from Spotlight arrives as a
         // CSQueryContinuationActionType activity (needs Info.plist `CoreSpotlightContinuation` = true;
         // harmless without it). Turned into the `shelfhead://search` link and held like any other, so
@@ -216,6 +225,17 @@ struct ContentView: View {
                 ShelfLog.info(.intents, "Siri authorization: \(status.rawValue)")
             }
         }
+    }
+
+    /// Batch 499 (REVIEW 2026-11-11 F26): consumes a held `shelfhead://addserver` link while nobody is
+    /// signed in and hands its (validated) server to the sign-in form. A malformed one is dropped.
+    private func routeAddServerLinkIfSignedOut() {
+        guard !isCheckingSession, !authViewModel.isAuthenticated,
+              let link = linkInbox.pending, ServerShareLink.isAddServerLink(link.url) else { return }
+        _ = linkInbox.take()
+        guard PendingLinkRule.isFresh(receivedAt: link.receivedAt, now: Date()),
+              let connection = ServerShareLink.connection(from: link.url) else { return }
+        AddServerRequestInbox.shared.pending = connection
     }
 
     /// Review 4 Medium 2: the non-view-state part of the account-change reset, shared by `MainTabView`'s receiver
@@ -535,6 +555,8 @@ struct MainTabView: View {
             // animates the change, Reduce Motion aware).
             if showsMiniPlayer {
                 MiniPlayerView()
+                    // iPad / wide windows (iOS 17-25 shell): a bar of sensible width, centred.
+                    .frame(maxWidth: 700)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
             // 16 September 2026: index 2's in-flight-download badge moved with the tab
@@ -714,7 +736,11 @@ struct MainTabView: View {
             // needs to provide one here instead — matching every other tab in this
             // `ZStack`.
             // Batch 482: bound to `settingsPath` (as on the modern path) so an accepted invite can open Household.
+            // iPad on iOS 17-25: Settings rows stop at a readable 720pt, centred (Home's hero is
+            // capped in `HomeView`, Stats caps itself, Library's grid adapts to the width).
             NavigationStack(path: $settingsPath) { SettingsView(bottomInset: barHeight) }.environment(\.shelfTabIndex, 3).id("settings-\(settingsReset)")
+                .frame(maxWidth: 720)
+                .frame(maxWidth: .infinity)
                 .opacity(selectedTab == 3 ? 1 : 0).allowsHitTesting(selectedTab == 3)
                 .accessibilityHidden(selectedTab != 3)
         }
@@ -892,6 +918,11 @@ struct MainTabView: View {
                     .environment(\.shelfTabIndex, 4)
             }
         }
+        // iPad: a top tab bar that the user can fold into a sidebar. `.sidebarAdaptable` (iOS 18,
+        // iPadOS 18) "displays a bottom tab bar" on iOS, so iPhone looks as before. No
+        // `TabViewCustomization`, so users can't reorder or hide tabs; the Search-role tab keeps
+        // its place at the trailing end.
+        .tabViewStyle(.sidebarAdaptable)
         .librarySearchTab(searchTab, libraryViewModel: libraryViewModel)
     }
 
@@ -1224,6 +1255,8 @@ struct MainTabView: View {
         .accessibilityAction(.magicTap) {
             if playerViewModel.hasMiniPlayer { playerViewModel.togglePlayPause() }
         }
+        // iPad hardware keyboard: playback shortcuts that work with the player open or only the mini player.
+        .background { PlaybackKeyboardShortcuts() }
         .toast(message: $playerViewModel.errorMessage, bottomInset: otherToastInset)
         .toast(message: $downloadManager.downloadError, duration: 6, bottomInset: otherToastInset)
         // D1 (REVIEW 2026-11-11): "Will download on Wi-Fi." when a manual download is accepted and waits.
@@ -1508,6 +1541,16 @@ struct MainTabView: View {
             // The text, when the link carries one, goes through the Library's request seam.
             libraryViewModel.requestedSearchText = DeepLinkParser.searchQuery(in: url)
             selectedTab = 1
+        case "addserver":
+            // Batch 499 (REVIEW 2026-11-11 F26): signed in, so open Account & Security, which presents
+            // Add Server prefilled from the inbox. App Lock already gated this above; the plain-HTTP
+            // acknowledgement is the form's own, at connect time.
+            if let connection = ServerShareLink.connection(from: url) {
+                AddServerRequestInbox.shared.pending = connection
+                openSettings(page: .account)
+            } else {
+                linkFailureMessage = String(localized: "That server link couldn\u{2019}t be read. Ask for it to be shared again.", comment: "Alert text when a shelfhead://addserver link is malformed")
+            }
         case "driving":
             // Batch 490 (REVIEW 2026-11-11 F14): Driving Mode over the loaded (or last) book. It
             // only presents the screen; it never starts playback. With no book, like `nowplaying`.
@@ -1905,6 +1948,16 @@ final class IncomingLinkInbox {
     }
 }
 
+/// Batch 499 (REVIEW 2026-11-11 F26): the server from a `shelfhead://addserver` link, waiting for a form
+/// to prefill. Signed out, `ContentView` fills it and `LoginView` reads it; signed in, `MainTabView`
+/// fills it and Account & Security opens its Add Server sheet from it. Cleared when taken.
+@MainActor
+@Observable
+final class AddServerRequestInbox {
+    static let shared = AddServerRequestInbox()
+    var pending: ExportedConnection?
+}
+
 /// Batch 490 (REVIEW 2026-11-11 E1): whether a held link is still worth acting on. A link waits
 /// while the app is on the splash, sign-in or profile picker; if that takes more than ten minutes
 /// it's dropped rather than suddenly opening a book or starting a route long after the tap. A
@@ -2111,6 +2164,39 @@ enum DeepLinkParser {
     /// else the downloaded copy, else nil (the caller says it couldn't open it).
     static func resolvedBook<Item>(fetched: Item?, downloaded: Item?) -> Item? {
         fetched ?? downloaded
+    }
+}
+
+/// iPad hardware-keyboard playback shortcuts (HIG "Keyboards": support the standard shortcuts, and
+/// show them in the Command-hold discoverability overlay, which `.keyboardShortcut` feeds).
+/// Choice follows Apple Music and Podcasts on iPad: Space plays or pauses, Command-Left/Right skips by the
+/// user's skip interval, Option-Command-Left/Right goes to the previous/next chapter. (Command-period is
+/// "cancel", so it is not used for play.) A text field being edited receives Space first, so typing is
+/// unaffected. Each shortcut is a keypress, i.e. a listener's choice, so none can start sound unprompted;
+/// the skips and chapter jumps do nothing unless a book is loaded. The buttons are invisible and inert to
+/// touch and VoiceOver; the visible controls already exist.
+private struct PlaybackKeyboardShortcuts: View {
+    @Environment(PlayerViewModel.self) private var playerViewModel
+
+    var body: some View {
+        Group {
+            if playerViewModel.currentBook != nil {
+                Button("Play or Pause") { playerViewModel.togglePlayPause() }
+                    .keyboardShortcut(.space, modifiers: [])
+                Button("Skip Back") { playerViewModel.skipBackward() }
+                    .keyboardShortcut(.leftArrow, modifiers: .command)
+                Button("Skip Forward") { playerViewModel.skipForward() }
+                    .keyboardShortcut(.rightArrow, modifiers: .command)
+                Button("Previous Chapter") { playerViewModel.previousChapter() }
+                    .keyboardShortcut(.leftArrow, modifiers: [.command, .option])
+                Button("Next Chapter") { playerViewModel.nextChapter() }
+                    .keyboardShortcut(.rightArrow, modifiers: [.command, .option])
+            }
+        }
+        .frame(width: 0, height: 0)
+        .opacity(0)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
 

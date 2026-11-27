@@ -24,6 +24,8 @@ final class LibraryDoctorViewModel {
             case cover(URL)
             case sequence(series: String, value: String)
             case chapters([Chapter])
+            // Batch 499 (REVIEW 2026-11-11 F10): apply a provider match to the item.
+            case match(provider: String, result: ProviderBookMatch, overrideCover: Bool)
         }
         let id = UUID()
         let itemId: String
@@ -47,6 +49,15 @@ final class LibraryDoctorViewModel {
     var coverCandidates: [URL] = []
     var isSearchingCovers = false
     var coverSearchNote: String?
+
+    // Batch 499 (F10): provider match and chapter lookup
+    var matchResults: [ProviderBookMatch] = []
+    var isSearchingMatches = false
+    var matchNote: String?
+    var chapterLookupChapters: [Chapter] = []
+    var chapterLookupNote: String?
+    var chapterLookupMismatch: Double?
+    var isLookingUpChapters = false
 
     private var items: [String: LibraryItem] = [:]
     private var order: [String] = []
@@ -194,6 +205,91 @@ final class LibraryDoctorViewModel {
                              after: String(localized: "\(chapters.count) chapters from this device"))
     }
 
+    // MARK: Match (Batch 499, REVIEW 2026-11-11 F10)
+
+    /// Providers offered for "Match this book" (`value` is what the server's `provider` parameter takes).
+    static let matchProviders: [(value: String, label: LocalizedStringResource)] = [
+        ("audible", "Audible"), ("google", "Google Books"), ("openlibrary", "Open Library")
+    ]
+
+    func searchMatches(itemId: String, provider: String, title: String, author: String) async {
+        matchResults = []
+        matchNote = nil
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        isSearchingMatches = true
+        defer { isSearchingMatches = false }
+        do {
+            let found = try await AudiobookshelfAPI.shared.searchBookMatches(
+                title: trimmed, author: author.trimmingCharacters(in: .whitespacesAndNewlines), provider: provider)
+            matchResults = Array(found.prefix(20))
+            if found.isEmpty { matchNote = String(localized: "No matches found. Try a shorter title or another provider.", comment: "Library Doctor match search: nothing found") }
+        } catch {
+            matchNote = Self.message(for: error)
+        }
+    }
+
+    /// The confirmation for applying `result`: what the book says now against what the provider says.
+    func proposeMatch(itemId: String, provider: String, result: ProviderBookMatch, overrideCover: Bool) -> PendingChange {
+        let item = items[itemId]
+        let nowTitle = item?.media?.metadata?.title ?? title(itemId)
+        let nowAuthor = item?.media?.metadata?.authorName ?? ""
+        return PendingChange(itemId: itemId, title: title(itemId),
+                             kind: .match(provider: provider, result: result, overrideCover: overrideCover),
+                             before: Self.matchSummary(title: nowTitle, author: nowAuthor),
+                             after: Self.matchSummary(title: result.title ?? nowTitle, author: result.author ?? ""))
+    }
+
+    nonisolated static func matchSummary(title: String, author: String) -> String {
+        author.isEmpty ? title : "\(title) \u{2014} \(author)"
+    }
+
+    // MARK: Find chapters (Batch 499, F10)
+
+    func asin(for id: String) -> String? { items[id]?.media?.metadata?.asin }
+
+    func authorName(for id: String) -> String { items[id]?.media?.metadata?.authorName ?? "" }
+
+    func bookDuration(_ id: String) -> Double { items[id]?.duration ?? 0 }
+
+    func lookUpChapters(itemId: String, asin: String, region: String) async {
+        chapterLookupChapters = []
+        chapterLookupNote = nil
+        chapterLookupMismatch = nil
+        guard ProviderChapterPlanner.isValidASIN(asin) else {
+            chapterLookupNote = String(localized: "An ASIN is 10 letters and numbers, like B0XXXXXXXX.", comment: "Library Doctor chapter lookup: invalid ASIN")
+            return
+        }
+        isLookingUpChapters = true
+        defer { isLookingUpChapters = false }
+        do {
+            let lookup = try await AudiobookshelfAPI.shared.findChapters(
+                asin: asin.trimmingCharacters(in: .whitespacesAndNewlines), region: region)
+            if lookup.error != nil {
+                chapterLookupNote = String(localized: "No chapters were found for that ASIN in this region.", comment: "Library Doctor chapter lookup: not found")
+                return
+            }
+            let duration = bookDuration(itemId)
+            let chapters = ProviderChapterPlanner.chapters(from: lookup, bookDuration: duration)
+            if chapters.isEmpty {
+                chapterLookupNote = String(localized: "The provider has no usable chapters for this book.", comment: "Library Doctor chapter lookup: nothing usable")
+                return
+            }
+            chapterLookupChapters = chapters
+            chapterLookupMismatch = ProviderChapterPlanner.lengthMismatch(providerSeconds: lookup.runtimeLengthSec, bookDuration: duration)
+        } catch {
+            chapterLookupNote = Self.message(for: error)
+        }
+    }
+
+    func proposeLookedUpChapters(itemId: String) -> PendingChange? {
+        guard chapterLookupChapters.count >= 2 else { return nil }
+        let current = items[itemId]?.media?.chapters?.count ?? items[itemId]?.media?.numChapters ?? 0
+        return PendingChange(itemId: itemId, title: title(itemId), kind: .chapters(chapterLookupChapters),
+                             before: String(localized: "\(current) chapters on the server"),
+                             after: String(localized: "\(chapterLookupChapters.count) chapters from the provider"))
+    }
+
     // MARK: Apply
 
     /// Sends the confirmed change. Returns true on success.
@@ -212,6 +308,13 @@ final class LibraryDoctorViewModel {
                 try await api.setSeriesSequence(itemId: change.itemId, seriesName: series, sequence: value)
             case .chapters(let chapters):
                 try await api.setChapters(itemId: change.itemId, chapters: chapters)
+            case .match(let provider, let result, let overrideCover):
+                let outcome = try await api.applyBookMatch(itemId: change.itemId, provider: provider,
+                                                          match: result, overrideCover: overrideCover)
+                if case .noMatch(let warning) = outcome {
+                    actionError = warning
+                    return false
+                }
             }
         } catch {
             actionError = Self.message(for: error)

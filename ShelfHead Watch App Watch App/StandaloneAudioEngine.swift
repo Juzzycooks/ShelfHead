@@ -1185,7 +1185,14 @@ final class StandaloneAudioEngine {
         guard let itemId = currentItemId, currentTime > 0 else { return }
         progressSync.recordLocalProgress(itemId: itemId, currentTime: currentTime, duration: duration)
 
-        guard let sessionId = currentSessionId else { return }
+        guard let sessionId = currentSessionId else {
+            // Batch 499 (REVIEW 2026-11-11 F6): a local download has no server session, so this listening
+            // used to leave no trace in server stats. Kept as an offline session and uploaded on the next flush.
+            let offlineListened = timeListenedSinceSync
+            timeListenedSinceSync = 0
+            progressSync.recordOfflineListening(itemId: itemId, currentTime: currentTime, duration: duration, listened: offlineListened)
+            return
+        }
         let ct = currentTime
         let dur = duration
         let listened = timeListenedSinceSync

@@ -1,6 +1,6 @@
 # ShelfHead
 
-A native iPhone and Apple Watch player for [Audiobookshelf](https://github.com/advplyr/audiobookshelf),
+A native iPhone, iPad and Apple Watch player for [Audiobookshelf](https://github.com/advplyr/audiobookshelf),
 the self-hosted audiobook and podcast server.
 
 [Download on the App Store](https://apps.apple.com/app/id6780096463)
@@ -27,9 +27,12 @@ If something is wrong with the server itself, raise it there. If something is wr
   series, author, narrator, collection or playlist, with sorting, filters and smart filters.
 - **Playback:** chapters, bookmarks, a waveform scrubber, speed remembered per book, an Up Next
   queue, sleep timers, smart rewind, chapter intro and outro skipping, and volume and tone controls.
-- **Offline:** background downloads with Wi-Fi and charging rules. Downloaded books play with no
-  connection, and progress syncs when the server is reachable again.
+- **Offline:** background downloads of books and podcast episodes, with Wi-Fi, charging and storage
+  rules. Downloaded books play with no connection, and progress syncs when the server is reachable
+  again. A finished download can be sent straight to your other iPhone or iPad nearby.
 - **Listening data:** daily goal, streaks, history and a year in review.
+- **iPad:** a sidebar, Library beside the book you've opened, a side-by-side player in landscape,
+  and keyboard shortcuts.
 - **Across the system:** Home Screen and Lock Screen widgets, Live Activities, Siri and Shortcuts,
   Spotlight, Handoff, CarPlay, and an Apple Watch app that works with the phone or on its own.
 - **Languages:** English and Simplified Chinese.
@@ -52,7 +55,7 @@ page. If the admin changed the OpenID button text on the server, ShelfHead uses 
 
 ## Requirements
 
-- iOS 17.6 or later; watchOS 10 or later for the Watch app.
+- iOS or iPadOS 17.6 or later; watchOS 10 or later for the Watch app.
 - An Audiobookshelf server you can reach from your device.
 - To build: Xcode 26 or later. Some of the interface uses iOS 26 SDK symbols, so older Xcode
   versions won't compile it.

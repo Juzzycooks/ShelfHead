@@ -360,8 +360,10 @@ final class NowPlayingSessionModel: MediaSessionRepresentable {
     }
 
     var commands: [MediaCommand] {
-        let skipForward = SettingsStore.skipForwardInterval
-        let skipBackward = SettingsStore.skipBackwardInterval
+        // Batch 499 (REVIEW 2026-11-11 F22): the loaded book's own intervals.
+        let effective = SettingsStore.resolvedSkipIntervals(forItem: AudioPlayerService.shared.currentItemId)
+        let skipForward = effective.forward
+        let skipBackward = effective.back
         return [
             // Batch 433: while `transientOverride` (the recap montage) is set, the transport commands
             // reach it instead of the book. Scrubbing and bookmarking are ignored for it.

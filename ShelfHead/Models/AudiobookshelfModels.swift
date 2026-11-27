@@ -1016,10 +1016,13 @@ struct PlaybackSessionRequest: Codable {
     let mediaPlayer: String
     let supportedMimeTypes: [String]
 
-    init() {
+    // Batch 499 (REVIEW 2026-11-11 F11): `forceTranscode` asks the server for an HLS stream
+    // (PlaybackSessionManager.startSession: `forceDirectPlay || (!forceTranscode && canDirectPlay)`,
+    // so direct play must be off for the transcode to apply).
+    init(forceTranscode: Bool = false) {
         self.deviceInfo = DeviceInfo()
-        self.forceDirectPlay = true
-        self.forceTranscode = false
+        self.forceDirectPlay = !forceTranscode
+        self.forceTranscode = forceTranscode
         self.mediaPlayer = "ShelfHead"
         self.supportedMimeTypes = [
             "audio/mpeg",

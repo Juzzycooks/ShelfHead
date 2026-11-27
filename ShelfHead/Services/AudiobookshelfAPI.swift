@@ -24,7 +24,7 @@ actor AudiobookshelfAPI {
     /// This instance's credential store — `.shared` uses the app-wide `AuthStore.shared`;
     /// a secondary client (multi-server "Other Servers" browsing) is given its own private
     /// `AuthStore` so it never reads or overwrites the primary account's session.
-    private let store: AuthStore
+    let store: AuthStore   // internal so nonisolated helpers in extensions (publicShareURL) can read it
     /// False for a secondary, non-persisting client: it must never write to the Keychain,
     /// mirror custom headers there, silently re-auth from the primary account's stored
     /// credentials, or seed itself from the primary account's Keychain slots.
@@ -776,8 +776,9 @@ actor AudiobookshelfAPI {
 
     // MARK: - Playback Session
 
-    func startPlaybackSession(itemId: String) async throws -> PlaybackSession {
-        let body = PlaybackSessionRequest()
+    // Batch 499 (REVIEW 2026-11-11 F11): `forceTranscode` is the one-shot fallback for formats AVPlayer can't decode.
+    func startPlaybackSession(itemId: String, forceTranscode: Bool = false) async throws -> PlaybackSession {
+        let body = PlaybackSessionRequest(forceTranscode: forceTranscode)
         return try await post("/api/items/\(pc(itemId))/play", body: body)
     }
 
@@ -850,7 +851,15 @@ actor AudiobookshelfAPI {
     func updateProgress(libraryItemId: String, progress: Double, currentTime: Double, duration: Double, isFinished: Bool, expectedScope: String? = nil) async throws {
         let body = ProgressUpdate(progress: progress, currentTime: currentTime, isFinished: isFinished, duration: duration)
         // Review 3 Low (progress scope): same account check as bookmarks (same scope derivation).
-        try await patchNoResponse("/api/me/progress/\(pc(libraryItemId))", body: body, expectedScope: expectedScope)
+        // Batch 499 (REVIEW 2026-11-11 F4c): a downloaded episode's progress is keyed by its download
+        // key; ABS takes `/api/me/progress/<item>/<episode>` (`ApiRouter`: `:libraryItemId/:episodeId?`).
+        let path: String
+        if let ref = EpisodeDownloadKey.parse(libraryItemId) {
+            path = "/api/me/progress/\(pc(ref.itemId))/\(pc(ref.episodeId))"
+        } else {
+            path = "/api/me/progress/\(pc(libraryItemId))"
+        }
+        try await patchNoResponse(path, body: body, expectedScope: expectedScope)
         // Progress lives on the user object; drop the cache so the next /api/me read
         // reflects this change (mark finished / reset progress were showing stale for ~30s).
         invalidateUserCache()

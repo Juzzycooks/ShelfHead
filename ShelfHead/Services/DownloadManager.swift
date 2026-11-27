@@ -224,6 +224,10 @@ final class DownloadManager {
     @ObservationIgnored private var queueSyncScheduled = false
     @ObservationIgnored private var queueObserversInstalled = false
     var downloadedItems: Set<String> = []
+    /// Batch 499 (REVIEW 2026-11-11 F21): downloads the listener pinned with "Keep Downloaded".
+    /// Auto-delete finished and the storage cap never remove one; only the listener can (an
+    /// explicit Remove also unpins it). Per account (`keepDownloadedKey`), observed so rows update.
+    var keptDownloads: Set<String> = []
     /// Surfaced to the UI (as a toast) when a download fails, so failures aren't silent.
     var downloadError: String?
     /// D1 (REVIEW 2026-11-11): a non-error note ("Will download on Wi‑Fi."), shown as an info toast.
@@ -815,6 +819,73 @@ final class DownloadManager {
         if waitsForWiFi && announceWait { downloadInfo = DownloadPolicyStatus.willDownloadOnWiFiMessage }
         saveQueue()
         advanceQueue()
+    }
+
+    // MARK: - Podcast episode downloads (Batch 499, REVIEW 2026-11-11 F4c)
+    //
+    // An episode rides the book machinery under a composite key (`EpisodeDownloadKey`): the
+    // queue, pause/resume/cancel, retry, health check, orphan sweep, account scoping and storage
+    // accounting all see one more "item" with one track. Only what is genuinely different is
+    // branched: the server calls in `enqueueDownload`/`repairDownload`/`retryFailedDownload` use
+    // the show's id, the manifest carries the episode fields, and the book-only surfaces
+    // (`downloadedLibraryItems`, `reconcile`, auto-delete finished) leave episodes out.
+
+    /// The server progress an episode's manifest starts from, by download key; read once by
+    /// `enqueueDownload` when it writes the manifest. In memory only (a relaunch mid-queue
+    /// simply starts the episode from 0:00 offline).
+    @ObservationIgnored var episodeSeeds: [String: MediaProgress] = [:]
+
+    func isEpisodeDownloaded(itemId: String, episodeId: String) -> Bool {
+        downloadedItems.contains(EpisodeDownloadKey.key(itemId: itemId, episodeId: episodeId))
+    }
+
+    func isEpisodeDownloading(itemId: String, episodeId: String) -> Bool {
+        activeDownloads[EpisodeDownloadKey.key(itemId: itemId, episodeId: episodeId)] != nil
+    }
+
+    /// Starts downloading one episode of `item`. `progress` (the listener's server progress for
+    /// the episode, if any) becomes the position it resumes from offline.
+    func downloadEpisode(_ item: LibraryItem, episode: PodcastEpisode, progress: MediaProgress? = nil, announceWait: Bool = true) {
+        let key = EpisodeDownloadKey.key(itemId: item.id, episodeId: episode.id)
+        guard activeDownloads[key] == nil, !isDownloaded(itemId: key) else { return }
+        markUserRemoved([key], false)
+        let waitsForWiFi = DownloadPolicyStatus.waitsForWiFi(wifiOnly: SettingsStore.wifiOnlyDownloads,
+                                                             onWiFi: NetworkMonitor.shared.isOnWiFi,
+                                                             cellularOverridden: false)
+        clearCellularOverride(itemId: key)
+        let title = episode.title ?? item.title
+        let sizeBytes = Int64(episode.audioFile?.metadata?.size ?? 0)
+        if sizeBytes > 0, !hasSpaceAvailable(atLeast: sizeBytes) {
+            downloadError = String(localized: "Not enough free space to download “\(title)”.", comment: "%@ is the episode title")
+            return
+        }
+        if let progress { episodeSeeds[key] = progress }
+        let task = DownloadTask(itemId: key, title: title)
+        if sizeBytes > 0 { task.knownSizeBytes = sizeBytes }
+        task.isQueued = true
+        task.isAutomatic = false
+        let index = DownloadQueuePlan.insertionIndex(automatic: false, queue: queueEntries())
+        downloadQueue.insert(key, at: min(index, downloadQueue.count))
+        activeDownloads[key] = task
+        if waitsForWiFi && announceWait { downloadInfo = DownloadPolicyStatus.willDownloadOnWiFiMessage }
+        saveQueue()
+        advanceQueue()
+    }
+
+    /// Removes one episode's download (cancelling it when it is still transferring).
+    func removeEpisodeDownload(itemId: String, episodeId: String) {
+        let key = EpisodeDownloadKey.key(itemId: itemId, episodeId: episodeId)
+        if activeDownloads[key] != nil { cancelDownload(itemId: key) }
+        if isDownloaded(itemId: key) { removeDownload(itemId: key) }
+        episodeSeeds.removeValue(forKey: key)
+    }
+
+    /// The downloaded episodes (this account), newest published first.
+    func downloadedEpisodes() -> [(key: String, manifest: DownloadedBook)] {
+        downloadedItems.compactMap { id -> (key: String, manifest: DownloadedBook)? in
+            guard EpisodeDownloadKey.isEpisode(id), let m = manifest(for: id), m.isEpisode else { return nil }
+            return (id, m)
+        }.sorted { ($0.manifest.publishedAt ?? 0) > ($1.manifest.publishedAt ?? 0) }
     }
 
     /// Batch 496 (D2): starts one queued book's transfer. Factored out of `downloadBook` so the
@@ -1523,6 +1594,8 @@ final class DownloadManager {
         let itemDir = downloadDirectory(for: itemId)
         try? fileManager.removeItem(at: itemDir)
         downloadedItems.remove(itemId)
+        // Batch 499 (F21): removing a download is the listener's say; the pin goes with it.
+        if keptDownloads.remove(itemId) != nil { saveKeptDownloads() }
         completedTracksCache.removeValue(forKey: itemId)
         // Files are gone — drop the cached size immediately rather than let a stale
         // figure show for the moment before `refreshStorageUsed()`'s walk lands.
@@ -1603,6 +1676,7 @@ final class DownloadManager {
     /// a switch).
     private func clearInMemoryDownloadState() {
         downloadedItems.removeAll()
+        keptDownloads.removeAll()
         failedDownloads.removeAll()
         completedTracksCache.removeAll()
         itemsWithLocalCover.removeAll()
@@ -1864,14 +1938,21 @@ final class DownloadManager {
         guard let failure = failedDownloads[itemId] else { return }
 
         var item: LibraryItem? = nil
+        // Batch 499 (F4c): a failed episode is fetched by its show's id and restarted as an episode.
+        let episodeRef = EpisodeDownloadKey.parse(itemId)
         do {
-            item = try await AudiobookshelfAPI.shared.getItem(itemId: itemId)
+            item = try await AudiobookshelfAPI.shared.getItem(itemId: episodeRef?.itemId ?? itemId)
         } catch {
             downloadError = String(localized: "Couldn't retry \u{201C}\(failure.title)\u{201D} — couldn't reach the server.", comment: "%@ is the book title")
         }
 
         var enqueued = false
-        if let item {
+        if let item, let episodeRef {
+            if let episode = item.media?.episodes?.first(where: { $0.id == episodeRef.episodeId }) {
+                downloadEpisode(item, episode: episode)
+            }
+            enqueued = activeDownloads[itemId] != nil || isDownloaded(itemId: itemId)
+        } else if let item {
             downloadBook(item)
             // `downloadBook` inserts into `activeDownloads` synchronously before handing
             // off to its detached `enqueueDownload`, so this is a real answer to "did a
@@ -2156,6 +2237,7 @@ final class DownloadManager {
                 self?.totalStorageBytes = bytes
                 self?.otherScopesStorageBytes = others
                 self?.itemStorageBytes = perItem
+                self?.enforceStorageCap()   // Batch 499 (F21): sizes are known now
             }
         }
     }
@@ -2349,8 +2431,14 @@ final class DownloadManager {
         // the async variant, which does that work inside a `Task.detached`.
         let before = await verifyDownloadAsync(itemId: itemId)
         guard !before.isHealthy, AuthStore.shared.isConfigured else { return before }
-        guard let detail = try? await AudiobookshelfAPI.shared.getItem(itemId: itemId),
-              let audioFiles = detail.media?.audioFiles, !audioFiles.isEmpty else { return before }
+        // Batch 499 (F4c): an episode repairs from its show's item, against its one audio file.
+        let episodeRef = EpisodeDownloadKey.parse(itemId)
+        let serverItemId = episodeRef?.itemId ?? itemId
+        guard let detail = try? await AudiobookshelfAPI.shared.getItem(itemId: serverItemId) else { return before }
+        let audioFiles: [AudioFile] = episodeRef.map { ref in
+            EpisodeDownloadKey.audioFile(in: detail, episodeId: ref.episodeId).map { [$0] } ?? []
+        } ?? (detail.media?.audioFiles ?? [])
+        guard !audioFiles.isEmpty else { return before }
         // Same sort as `enqueueDownload` — track indices in the manifest are positional
         // (0..<count after sorting), not the server's own `file.index` field, so the
         // broken track's index must be looked up positionally in this same ordering.
@@ -2391,7 +2479,7 @@ final class DownloadManager {
             let dest = trackFileURL(itemId: itemId, trackIndex: index)
             try? fileManager.removeItem(at: dest)
             guard let ino = file.ino,
-                  let url = URL(string: "\(serverURL)/api/items/\(strictPathComponentEncode(itemId))/file/\(strictPathComponentEncode(ino))/download") else { continue }
+                  let url = URL(string: "\(serverURL)/api/items/\(strictPathComponentEncode(serverItemId))/file/\(strictPathComponentEncode(ino))/download") else { continue }
             let key = "\(itemId)|\(index)"
             withCacheLock { trackURLs[key] = url }
             var request = AuthStore.shared.authorizedRequest(url: url)
@@ -2663,7 +2751,9 @@ final class DownloadManager {
     /// All downloaded books as LibraryItems, title-sorted.
     func downloadedLibraryItems() -> [LibraryItem] {
         if let cached = cachedDownloadedLibraryItems { return cached }
+        // Batch 499 (F4c): books only; episodes are listed by `downloadedEpisodes()`.
         let items = downloadedItems
+            .filter { !EpisodeDownloadKey.isEpisode($0) }
             .compactMap { manifest(for: $0)?.asLibraryItem() }
             // UI-9: `localizedCaseInsensitiveCompare` does a full locale-aware
             // comparison (case AND diacritic folding); `localizedStandardCompare` is
@@ -2680,6 +2770,12 @@ final class DownloadManager {
     /// touches the disk-backed manifest cache, not main-actor state.
     nonisolated func localSession(for itemId: String) -> PlaybackSession? {
         guard let book = manifest(for: itemId) else { return nil }
+        // Batch 499 (F4c): an episode's session has no book, chapters or library item.
+        if book.isEpisode {
+            return book.episodeLocalSession { [weak self] index in
+                self?.localFileURL(itemId: itemId, trackIndex: index)
+            }
+        }
         return book.localSession { [weak self] index in
             self?.localFileURL(itemId: itemId, trackIndex: index)
         }
@@ -2774,7 +2870,7 @@ final class DownloadManager {
         let alreadyResolved = await PendingProgressQueue.shared
             .resolvedConflictItemIds(forScope: currentScopeKey())
         // Snapshot ids so we don't mutate the set while iterating (auto-delete below).
-        for itemId in Array(downloadedItems) {
+        for itemId in Array(downloadedItems) where !EpisodeDownloadKey.isEpisode(itemId) {   // Batch 499 (F4c): episode progress goes through the pending queue
             // Review 6 Medium 5: stop if the account changed during an earlier await; this
             // account's progress must not touch the new account's downloads.
             guard Self.sweepScopeUnchanged(entry: entryScope, current: currentScopeKey()) else { return }
@@ -2909,10 +3005,91 @@ final class DownloadManager {
                 downloaded: downloadedItems,
                 serverFinished: Set(serverProgress.filter { $0.value.isFinished == true }.keys),
                 playingId: playingId, kept: autoDeleteKept,
-                alreadyPending: Set(pendingAutoDelete.map(\.id)))
+                alreadyPending: Set(pendingAutoDelete.map(\.id)),
+                pinned: keptDownloads)   // Batch 499 (F21)
             scheduleAutoDelete(finished)
         }
+        // Batch 499 (F21): remember when each finished download finished, then apply the storage cap.
+        if Self.sweepScopeUnchanged(entry: entryScope, current: currentScopeKey()) {
+            serverFinishedStamps = serverProgress.compactMapValues { p in
+                p.isFinished == true ? Double(p.finishedAt ?? p.lastUpdate ?? 0) : nil
+            }
+            enforceStorageCap()
+        }
     }
+
+    // MARK: - Keep Downloaded pin and storage cap (Batch 499, REVIEW 2026-11-11 F21)
+
+    func isKept(itemId: String) -> Bool { keptDownloads.contains(itemId) }
+
+    /// Batch 499 (F4c): downloaded books and downloaded episodes, counted apart (`downloadedItems` holds both).
+    var downloadedEpisodeCount: Int { downloadedItems.filter { EpisodeDownloadKey.isEpisode($0) }.count }
+    var downloadedBookCount: Int { downloadedItems.count - downloadedEpisodeCount }
+
+    /// Pins or unpins a downloaded item. A pinned item is exempt from auto-delete finished and
+    /// from the storage cap.
+    func setKept(_ kept: Bool, itemId: String) {
+        if kept {
+            guard downloadedItems.contains(itemId) else { return }
+            keptDownloads.insert(itemId)
+        } else {
+            keptDownloads.remove(itemId)
+        }
+        saveKeptDownloads()
+    }
+
+    private func saveKeptDownloads() {
+        guard loadedScopeKey == currentScopeKey() else { return }
+        if let data = try? JSONEncoder().encode(keptDownloads) {
+            UserDefaults.standard.set(data, forKey: Self.keepDownloadedKey(scope: currentScopeKey()))
+        }
+    }
+
+    /// When each finished download finished, as the server reported it on the last `reconcile`
+    /// (epoch ms). A download with no entry is still treated as finished if its own position is
+    /// at the end (see `storageCapCandidates`), just ordered after the dated ones.
+    @ObservationIgnored private var serverFinishedStamps: [String: Double] = [:]
+
+    private func storageCapCandidates(serverFinishedAt: [String: Double]) -> [StorageCapPlan.Candidate] {
+        let playingId = AudioPlayerService.shared.currentItemId
+        return downloadedItems.compactMap { id -> StorageCapPlan.Candidate? in
+            guard let bytes = itemStorageBytes[id], bytes > 0 else { return nil }
+            let m = manifest(for: id)
+            let localFinished = m.map { $0.duration > 0 && $0.currentTime / $0.duration >= 0.99 } ?? false
+            let stamp = serverFinishedAt[id] ?? (localFinished ? m?.lastUpdate : nil)
+            return StorageCapPlan.Candidate(
+                id: id, bytes: bytes,
+                isFinished: serverFinishedAt[id] != nil || localFinished,
+                finishedAt: stamp, isPinned: keptDownloads.contains(id),
+                isPlaying: id == playingId || activeDownloads[id] != nil)
+        }
+    }
+
+    /// Frees space when the downloads on this device are over the listener's cap ("Keep downloads
+    /// under N GB"), oldest finished first, and says so. Never touches an unfinished, pinned,
+    /// playing or still-downloading item; if that isn't enough, the toast says by how much it is
+    /// still over. Off unless the setting is on. Called after a `reconcile`, a finished download
+    /// and a change to the setting.
+    func enforceStorageCap() {
+        guard let cap = StorageCapPlan.capBytes(gigabytes: SettingsStore.downloadStorageCapGB) else { return }
+        let scope = currentScopeKey()
+        let outcome = StorageCapPlan.plan(candidates: storageCapCandidates(serverFinishedAt: serverFinishedStamps), capBytes: cap)
+        if outcome.stillOverBy == 0 { lastCapShortfallNotified = 0 }
+        guard !outcome.remove.isEmpty || outcome.stillOverBy > 0 else { return }
+        guard scope == currentScopeKey() else { return }
+        let titles = outcome.remove.map { manifest(for: $0)?.title ?? "" }
+        for id in outcome.remove where downloadedItems.contains(id) {
+            removeDownload(itemId: id, userInitiated: false, refreshesStorage: false)
+        }
+        if !outcome.remove.isEmpty { refreshStorageUsed(force: true) }
+        // Over the cap with nothing removable: say so once per change in the shortfall, not on every pass.
+        if outcome.remove.isEmpty {
+            guard lastCapShortfallNotified != outcome.stillOverBy else { return }
+        }
+        lastCapShortfallNotified = outcome.stillOverBy
+        downloadInfo = StorageCapPlan.message(removedTitles: titles, freedBytes: outcome.freedBytes, stillOverBy: outcome.stillOverBy)
+    }
+    @ObservationIgnored private var lastCapShortfallNotified: Int64 = 0
 
     // MARK: - Auto-delete finished, with Undo (Batch 495, REVIEW 2026-11-11 D6)
 
@@ -3141,6 +3318,10 @@ final class DownloadManager {
         // Batch 496 (D2): takes the id and title rather than a `LibraryItem`, because a book the
         // queue restored after a relaunch has only those. The body below used nothing else.
         let item = (id: itemId, title: title)
+        // Batch 499 (REVIEW 2026-11-11 F4c): an episode's download key is composite; the server
+        // only knows the show's id and the episode's id, so every server call below uses these.
+        let episodeRef = EpisodeDownloadKey.parse(itemId)
+        let serverItemId = episodeRef?.itemId ?? itemId
         guard AuthStore.shared.isConfigured else {
             await MainActor.run {
                 // Review 3 Low (enqueue runId): only the live run may drop the row.
@@ -3154,11 +3335,15 @@ final class DownloadManager {
         let serverURL = AuthStore.shared.serverURL
 
         do {
-            let detail = try await AudiobookshelfAPI.shared.getItem(itemId: item.id)
+            let detail = try await AudiobookshelfAPI.shared.getItem(itemId: serverItemId)
             // Review Medium 27 (30 October 2026): the user may have cancelled while the
             // details loaded; bail before anything is created on disk.
             guard await downloadStillWanted(itemId: item.id, runId: runId) else { return }
-            guard let audioFiles = detail.media?.audioFiles, !audioFiles.isEmpty else {
+            // Batch 499 (F4c): an episode is one audio file of the show, found by episode id.
+            let audioFiles: [AudioFile] = episodeRef.map { ref in
+                EpisodeDownloadKey.audioFile(in: detail, episodeId: ref.episodeId).map { [$0] } ?? []
+            } ?? (detail.media?.audioFiles ?? [])
+            guard !audioFiles.isEmpty else {
                 await MainActor.run {
                     // Review 3 Low (enqueue runId)
                     if Self.isSameLiveRun(entry: activeDownloads[item.id].map { ($0.runId, $0.isCancelled) }, runId: runId) {
@@ -3189,7 +3374,10 @@ final class DownloadManager {
                                     filename: file.metadata?.filename ?? "track_\(index)"))
                 offset += dur
             }
-            let manifest = DownloadedBook(
+            // Batch 499 (F4c): the position an episode starts from is the listener's server progress
+            // for it, handed over by `downloadEpisode` (the item payload carries none for an episode).
+            let episodeSeed: MediaProgress? = episodeRef == nil ? nil : await MainActor.run { episodeSeeds[item.id] }
+            var manifest = DownloadedBook(
                 id: item.id, title: detail.title, author: detail.authorName,
                 narrator: detail.narratorName, duration: detail.duration,
                 chapters: detail.chapters, tracks: tracks,
@@ -3209,9 +3397,20 @@ final class DownloadManager {
                 // just to find out.
                 coverUpdatedAt: detail.updatedAt
             )
+            if let episodeRef, let episode = detail.media?.episodes?.first(where: { $0.id == episodeRef.episodeId }) {
+                manifest = DownloadedBook(
+                    id: item.id, title: episode.title ?? item.title, author: detail.title,
+                    narrator: nil, duration: episode.duration ?? ordered.first?.duration ?? 0,
+                    chapters: [], tracks: tracks,
+                    currentTime: episodeSeed?.currentTime ?? 0,
+                    lastUpdate: episodeSeed?.lastUpdate.map(Double.init),
+                    droppedChapterCount: 0, coverUpdatedAt: detail.updatedAt,
+                    episodeId: episodeRef.episodeId, podcastItemId: episodeRef.itemId,
+                    publishedAt: episode.publishedAt)
+            }
             // Batch 422: the manifest doesn't carry the book's language, so record it for
             // the transcriber (overnight runs never see the LibraryItem).
-            if let language = detail.media?.metadata?.language, !language.isEmpty {
+            if episodeRef == nil, let language = detail.media?.metadata?.language, !language.isEmpty {
                 TranscriptStore.updateMeta(itemId: item.id) { $0.bookLanguage = language }
             }
             // The manifest write is load-bearing, not best-effort: `finalizeIfComplete`,
@@ -3247,7 +3446,7 @@ final class DownloadManager {
             // no reason for one to serialize behind the other; `protectDownloadedFile`
             // and the file write are both nonisolated/thread-safe already.
             let coverItemId = item.id
-            if let coverURL = URL(string: "\(serverURL)/api/items/\(percentEncodedPathComponent(item.id))/cover?width=600") {
+            if let coverURL = URL(string: "\(serverURL)/api/items/\(percentEncodedPathComponent(serverItemId))/cover?width=600") {
                 Task.detached(priority: .utility) {
                     // Item 6 (REVIEW-2026-09-09 remaining, integration sweep): this was a
                     // raw `URLSession.shared.data(for:)` that ignored the HTTP status, so
@@ -3307,7 +3506,7 @@ final class DownloadManager {
                 // hardening this call site — which is a raw file byte-stream, higher value
                 // to an attacker than a cover thumbnail — is free).
                 guard let ino = file.ino,
-                      let url = URL(string: "\(serverURL)/api/items/\(strictPathComponentEncode(item.id))/file/\(strictPathComponentEncode(ino))/download") else { continue }
+                      let url = URL(string: "\(serverURL)/api/items/\(strictPathComponentEncode(serverItemId))/file/\(strictPathComponentEncode(ino))/download") else { continue }
                 let key = "\(item.id)|\(index)"
                 withCacheLock { trackURLs[key] = url }
                 if pausedWhileStarting { continue }   // Batch 496 (D2): Resume starts it from `trackURLs`
@@ -3927,7 +4126,7 @@ final class DownloadManager {
             // app was relaunched in between). One stat, once per completed download.
             refreshLocalCoverPresence(itemId: itemId)
             // Opt-in "download complete" notification (no-op unless enabled + authorized).
-            NotificationManager.notifyDownloadComplete(title: manifest.title, itemId: itemId)
+            NotificationManager.notifyDownloadComplete(title: manifest.title, itemId: manifest.podcastItemId ?? itemId)   // Batch 499 (F4c): an episode's tap opens its show
             // Give this item's row an immediate size rather than waiting for
             // `refreshStorageUsed()`'s full (`.detached`, async) walk over every
             // downloaded item to land — scoped to just the directory that changed, so
@@ -3940,6 +4139,8 @@ final class DownloadManager {
             // throttle rather than let the authoritative totals lag behind the
             // synchronous single-item stat just above.
             refreshStorageUsed(force: true)
+            // Batch 499 (F21): the storage walk above is asynchronous, so the cap is applied from
+            // its completion (`refreshStorageUsed`), not here.
         }
     }
 
@@ -4005,9 +4206,13 @@ final class DownloadManager {
             failedDownloadsKey(scope: scope),
             userRemovedItemsKey(scope: scope),
             applicationSupportMigrationKey(scope: scope),
-            downloadQueueKey(scope: scope)
+            downloadQueueKey(scope: scope),
+            keepDownloadedKey(scope: scope)   // Batch 499 (F21)
         ]
     }
+
+    /// Batch 499 (F21): the pinned ("Keep Downloaded") ids, `Set<String>` as JSON.
+    nonisolated static func keepDownloadedKey(scope: String) -> String { "shelfhead_keepDownloaded.\(scope)" }
 
     /// Batch 496 (REVIEW 2026-11-11 D2): the download queue's order and per-book flags
     /// (`[DownloadQueueRecord]` as JSON), so it survives a relaunch.
@@ -4265,6 +4470,13 @@ final class DownloadManager {
 
     private func loadDownloadedItems() {
         loadedScopeKey = currentScopeKey()
+        // Batch 499 (F21): this scope's pins, kept only while the item is still downloaded.
+        if let data = UserDefaults.standard.data(forKey: Self.keepDownloadedKey(scope: currentScopeKey())),
+           let kept = try? JSONDecoder().decode(Set<String>.self, from: data) {
+            keptDownloads = kept
+        } else {
+            keptDownloads = []
+        }
         if let data = UserDefaults.standard.data(forKey: downloadedItemsKey()),
            let items = try? JSONDecoder().decode(Set<String>.self, from: data) {
             downloadedItems = items
@@ -4867,10 +5079,12 @@ nonisolated enum AutoDeletePlan {
 
     /// Downloaded books the server says are finished, minus the one playing, books kept with
     /// Undo, and books already waiting. Sorted so the toast's order is stable.
+    /// Batch 499 (F21): `pinned` ("Keep Downloaded") is never a candidate either.
     static func candidates(downloaded: Set<String>, serverFinished: Set<String>, playingId: String?,
-                           kept: Set<String>, alreadyPending: Set<String>) -> [String] {
+                           kept: Set<String>, alreadyPending: Set<String>, pinned: Set<String> = []) -> [String] {
         downloaded.intersection(serverFinished)
             .subtracting(kept)
+            .subtracting(pinned)
             .subtracting(alreadyPending)
             .filter { $0 != playingId }
             .sorted()
@@ -5044,4 +5258,206 @@ extension Notification.Name {
     /// Review 3 Medium 6: posted when a download whose files are playing is removed.
     /// `userInfo["itemId"]` is the book; absent means Remove All.
     static let shelfheadPlayingDownloadRemoved = Notification.Name("shelfhead.playingDownloadRemoved")
+}
+
+
+// MARK: - Episode download keys (Batch 499, REVIEW 2026-11-11 F4c)
+
+/// A downloaded podcast episode is tracked by `DownloadManager` under one composite string, so the
+/// queue, manifests, scoping, health checks and orphan sweep that are keyed by "item id" keep
+/// working. `"<show item id>~ep~<episode id>"`: `~` is left alone by the path sanitiser, `|` (the
+/// background task description's separator) is not used, and Audiobookshelf ids never contain it.
+nonisolated enum EpisodeDownloadKey {
+    static let separator = "~ep~"
+
+    static func key(itemId: String, episodeId: String) -> String { itemId + separator + episodeId }
+
+    /// The show's id and the episode's id, or nil for a book's id.
+    static func parse(_ key: String) -> (itemId: String, episodeId: String)? {
+        guard let range = key.range(of: separator) else { return nil }
+        let item = String(key[..<range.lowerBound])
+        let episode = String(key[range.upperBound...])
+        guard !item.isEmpty, !episode.isEmpty else { return nil }
+        return (item, episode)
+    }
+
+    static func isEpisode(_ key: String) -> Bool { parse(key) != nil }
+
+    /// The episode's audio file in an expanded show payload.
+    static func audioFile(in item: LibraryItem, episodeId: String) -> AudioFile? {
+        item.media?.episodes?.first(where: { $0.id == episodeId })?.audioFile
+    }
+}
+
+// MARK: - Storage cap (Batch 499, REVIEW 2026-11-11 F21)
+
+/// "Keep downloads under N GB": which downloads to remove, oldest finished first. Pure; pinned by
+/// `StorageCapPlanTests`. Only a finished, unpinned download that isn't playing or transferring is
+/// ever a candidate, so an unfinished book is never removed to make room.
+nonisolated enum StorageCapPlan {
+    struct Candidate: Equatable {
+        let id: String
+        let bytes: Int64
+        let isFinished: Bool
+        /// Epoch ms the listener finished it, when known; undated finished downloads go last.
+        let finishedAt: Double?
+        let isPinned: Bool
+        /// Loaded in the player, or still transferring.
+        let isPlaying: Bool
+    }
+
+    struct Outcome: Equatable {
+        let remove: [String]
+        let freedBytes: Int64
+        /// How far over the cap the downloads still are after removing `remove`.
+        let stillOverBy: Int64
+    }
+
+    /// The cap in bytes, or nil when it is off (0 or less).
+    static func capBytes(gigabytes: Int) -> Int64? {
+        gigabytes > 0 ? Int64(gigabytes) * 1_000_000_000 : nil
+    }
+
+    static func plan(candidates: [Candidate], capBytes: Int64?) -> Outcome {
+        guard let capBytes else { return Outcome(remove: [], freedBytes: 0, stillOverBy: 0) }
+        var total = candidates.reduce(Int64(0)) { $0 + max(0, $1.bytes) }
+        guard total > capBytes else { return Outcome(remove: [], freedBytes: 0, stillOverBy: 0) }
+        let eligible = candidates
+            .filter { $0.isFinished && !$0.isPinned && !$0.isPlaying && $0.bytes > 0 }
+            .sorted { lhs, rhs in
+                switch (lhs.finishedAt, rhs.finishedAt) {
+                case let (l?, r?): return l == r ? lhs.id < rhs.id : l < r
+                case (_?, nil): return true
+                case (nil, _?): return false
+                case (nil, nil): return lhs.id < rhs.id
+                }
+            }
+        var remove: [String] = []
+        var freed: Int64 = 0
+        for candidate in eligible where total > capBytes {
+            remove.append(candidate.id)
+            total -= candidate.bytes
+            freed += candidate.bytes
+        }
+        return Outcome(remove: remove, freedBytes: freed, stillOverBy: max(0, total - capBytes))
+    }
+
+    /// The toast after a pass: what was removed, and, if it still isn't under, by how much.
+    static func message(removedTitles: [String], freedBytes: Int64, stillOverBy: Int64) -> String {
+        let freed = ByteCountFormatter.string(fromByteCount: freedBytes, countStyle: .file)
+        let over = ByteCountFormatter.string(fromByteCount: stillOverBy, countStyle: .file)
+        if removedTitles.isEmpty {
+            return String(localized: "Downloads are \(over) over your storage limit. Only finished downloads that aren\u{2019}t kept can be removed.",
+                          comment: "Toast when the download storage cap is exceeded but nothing can be removed. %@ is a size like 1.2 GB")
+        }
+        let base: String
+        if removedTitles.count == 1, let title = removedTitles.first?.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty {
+            base = String(localized: "Removed \u{201C}\(title)\u{201D} (\(freed)) to stay under your storage limit.",
+                          comment: "Toast after the download storage cap removed one finished download. First %@ is the title, second a size")
+        } else {
+            let count = removedTitles.count.formatted()
+            base = String(localized: "Removed \(count) finished downloads (\(freed)) to stay under your storage limit.",
+                          comment: "Toast after the download storage cap removed several finished downloads. First %@ is a count, second a size")
+        }
+        if stillOverBy > 0 {
+            return base + " " + String(localized: "Still \(over) over.", comment: "Appended to the storage cap toast when removing finished downloads wasn\u{2019}t enough. %@ is a size")
+        }
+        return base
+    }
+}
+
+
+// MARK: - Nearby transfer (Batch 500)
+
+/// Sending a finished download to another of the listener's devices over the local network
+/// (`NearbyTransferService`), and adopting one that arrived. Both halves go through the same state a
+/// normal download does, so a transferred book is indistinguishable from one fetched from the server.
+extension DownloadManager {
+    enum NearbyAdoptError: Error, Equatable {
+        case scopeChanged
+        case alreadyDownloaded
+        case badManifest
+        case unexpectedFiles
+        case moveFailed
+    }
+
+    /// Cheap, disk-free check for showing "Send to Nearby Device": finished and not transferring,
+    /// paused or failed. (`transferableFiles` is the real check, made when the send starts.)
+    func canSendNearby(itemId: String) -> Bool {
+        isDownloaded(itemId: itemId) && activeDownloads[itemId] == nil && failedDownloads[itemId] == nil
+    }
+
+    /// The files to send for a fully downloaded book or episode: `manifest.json`, `cover.jpg` when
+    /// there is one, and every track the manifest lists. Nil unless the item is finished and not
+    /// transferring, paused or failed, or a file the manifest names is missing from the disk.
+    func transferableFiles(for itemId: String) -> [URL]? {
+        guard isDownloaded(itemId: itemId),
+              activeDownloads[itemId] == nil,
+              failedDownloads[itemId] == nil,
+              let book = manifest(for: itemId) else { return nil }
+        let dir = downloadDirectory(for: itemId)
+        let manifestURL = dir.appendingPathComponent(NearbyValidation.manifestName)
+        guard fileManager.fileExists(atPath: manifestURL.path) else { return nil }
+        var urls = [manifestURL]
+        let cover = coverFileURL(for: itemId)
+        if fileManager.fileExists(atPath: cover.path) { urls.append(cover) }
+        for track in book.tracks.sorted(by: { $0.index < $1.index }) {
+            guard let url = localFileURL(itemId: itemId, trackIndex: track.index) else { return nil }
+            urls.append(url)
+        }
+        return urls
+    }
+
+    /// Takes a fully received staging directory into the downloads for the active account.
+    /// Validates the manifest and the file set, moves the files into `downloadDirectory(for:)`,
+    /// applies the usual file protection and records the item as downloaded.
+    func adoptTransferredDownload(itemId: String, stagingDirectory: URL) throws {
+        guard hasBootstrapped, loadedScopeKey == currentScopeKey() else { throw NearbyAdoptError.scopeChanged }
+        guard !isDownloaded(itemId: itemId), activeDownloads[itemId] == nil else { throw NearbyAdoptError.alreadyDownloaded }
+
+        let manifestURL = stagingDirectory.appendingPathComponent(NearbyValidation.manifestName)
+        guard let data = try? Data(contentsOf: manifestURL),
+              let book = try? JSONDecoder().decode(DownloadedBook.self, from: data),
+              book.id == itemId, !book.tracks.isEmpty else { throw NearbyAdoptError.badManifest }
+
+        let names = Set((try? fileManager.contentsOfDirectory(atPath: stagingDirectory.path)) ?? [])
+        let trackNames = book.tracks.map { NearbyValidation.trackFileName(index: $0.index, originalFilename: $0.filename) }
+        guard Set(trackNames).count == trackNames.count,
+              NearbyValidation.validateReceivedFiles(names, trackFileNames: trackNames) == nil else {
+            throw NearbyAdoptError.unexpectedFiles
+        }
+
+        let destination = downloadDirectory(for: itemId)
+        try? fileManager.createDirectory(at: downloadsRoot(), withIntermediateDirectories: true)
+        excludeFromBackup(downloadsRoot())
+        // Leftovers of an earlier failed or cancelled attempt: nothing is downloading this item.
+        if fileManager.fileExists(atPath: destination.path) { try? fileManager.removeItem(at: destination) }
+        do {
+            try fileManager.moveItem(at: stagingDirectory, to: destination)
+        } catch {
+            ShelfLog.error(.downloads, "Nearby transfer: couldn't move \(itemId) into place: \(error.localizedDescription)")
+            throw NearbyAdoptError.moveFailed
+        }
+        protectDownloadedFile(at: destination)
+        for name in names { protectDownloadedFile(at: destination.appendingPathComponent(name)) }
+
+        // Mirror `finalizeIfComplete`.
+        withCacheLock { manifests[itemId] = book }
+        completedTracksCache.removeValue(forKey: itemId)
+        downloadedItems.insert(itemId)
+        saveDownloadedItems()
+        if failedDownloads.removeValue(forKey: itemId) != nil { saveFailedDownloads() }
+        refreshLocalCoverPresence(itemId: itemId)
+        itemStorageBytes[itemId] = Self.diskUsage(of: destination)
+        refreshStorageUsed(force: true)
+    }
+
+    /// Free space the system will let this app use, for the receiver's "does it fit" check.
+    nonisolated func availableCapacityForImportantUsage() -> Int64? {
+        let probe = applicationSupportDownloadsRoot()
+        let url = fileManager.fileExists(atPath: probe.path) ? probe : URL(fileURLWithPath: NSHomeDirectory())
+        return (try? url.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]))?
+            .volumeAvailableCapacityForImportantUsage
+    }
+
 }

@@ -761,6 +761,13 @@ extension WatchConnectivityStore: WCSessionDelegate {
             WatchStore.shared.standalone.reloadPhonePlaybackSettings()
         }
 
+        // Batch 499 (REVIEW 2026-11-11 F28b): the iPhone's "Download to Apple Watch". Carries no
+        // credential; this Watch downloads with its own session (and Wi-Fi Only / Storage Limit).
+        if let data = context[WatchDownloadRequest.userInfoKey],
+           let request = try? JSONDecoder().decode(WatchDownloadRequest.self, from: data) {
+            WatchDownloadRequestInbox.receive(request)
+        }
+
         if context["wipeCredentials"] != nil {
             // Batch 496 (REVIEW 2026-11-11 W13): marked as the iPhone's, so the Shelf says why.
             Task { await WatchStore.shared.wipeCredentials(initiatedByPhone: true) }

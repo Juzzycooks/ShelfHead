@@ -70,6 +70,10 @@ struct BookDetailView: View {
     @State private var showBookmarksSheet = false
     /// Batch 424: Search in Book sheet.
     @State private var showTranscriptSearch = false
+    /// Batch 499 (REVIEW 2026-11-11 F24): the full transcript sheet.
+    @State private var showFullTranscript = false
+    /// Batch 499 (REVIEW 2026-11-11 F9): Share a Listening Link sheet.
+    @State private var showListeningLink = false
     @State private var isLoading = true
     /// Polish pass (J3-4): the detail fetch failed with no local copy to show.
     @State private var detailLoadFailed = false
@@ -256,6 +260,30 @@ struct BookDetailView: View {
                 showRecommend = true
             } label: {
                 Label("Recommend to…", systemImage: "person.2")
+            }
+        }
+
+        // Batch 499 (REVIEW 2026-11-11 F9): a public link a friend can listen through without an account.
+        // Admins only (the server refuses anyone else), so it is hidden for everyone else.
+        if ListeningLink.canCreate(user: authViewModel.currentUser), !displayItem.isPodcast, !displayItem.isEbookOnly {
+            Button {
+                showListeningLink = true
+            } label: {
+                Label("Share a Listening Link…", systemImage: "link")
+            }
+        }
+
+        // Batch 499 (REVIEW 2026-11-11 F28b): ask a paired Watch with the app to download this book itself.
+        if !displayItem.isPodcast, !displayItem.isEbookOnly, WatchSessionManager.shared.canSendDownloadToWatch {
+            Button {
+                let sent = WatchSessionManager.shared.sendDownloadRequestToWatch(
+                    itemId: displayItem.id, title: displayItem.title, author: displayItem.authorName)
+                menuNotice = sent ? String(localized: "Sent to your Apple Watch. It downloads there with its own connection.",
+                                           comment: "Notice after choosing Download to Apple Watch on Book Detail")
+                                  : String(localized: "Couldn’t reach your Apple Watch. Try again.",
+                                           comment: "Notice when Download to Apple Watch could not be queued")
+            } label: {
+                Label("Download to Apple Watch", systemImage: "applewatch.and.arrow.forward")
             }
         }
 
@@ -587,6 +615,21 @@ struct BookDetailView: View {
             TranscriptSearchSheet(itemId: displayItem.id, bookTitle: displayItem.title,
                                   chapters: displayChapters,
                                   onSelect: { time in jumpFromSheet { playerViewModel.seek(to: time, reason: .search) } })
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+        }
+        // Batch 499 (REVIEW 2026-11-11 F24): the whole transcript; closes first when a sentence is tapped,
+        // as Search in Book does, because the tap may start this book.
+        .sheet(isPresented: $showFullTranscript) {
+            FullTranscriptSheet(itemId: displayItem.id, bookTitle: displayItem.title,
+                                chapters: displayChapters, dismissOnSelect: true,
+                                onSelect: { time in jumpFromSheet { playerViewModel.seek(to: time, reason: .search) } })
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+        }
+        // Batch 499 (REVIEW 2026-11-11 F9)
+        .sheet(isPresented: $showListeningLink) {
+            ListeningLinkSheet(itemId: displayItem.id, bookTitle: displayItem.title)
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
         }
@@ -1826,9 +1869,9 @@ struct BookDetailView: View {
 
     /// A podcast show's episode list, in place of the book Play/download/chapters UI —
     /// each episode is its own independent listen (own audio file, own progress),
-    /// started via `PlayerViewModel.startEpisodePlayback`. Streaming-only for now; see
-    /// the scope note in `CHANGES_IMPLEMENTED.md`'s podcast-support entry for why
-    /// per-episode downloads aren't part of this pass.
+    /// started via `PlayerViewModel.startEpisodePlayback`. Batch 499 (REVIEW 2026-11-11 F4c):
+    /// each row also has a download control (`EpisodeDownloadButton`); a downloaded episode
+    /// plays from the device. Episodes that aren't downloaded still stream.
     private var episodesSection: some View {
         // L3: Unplayed/All and Newest/Oldest (view-local, like Apple Podcasts' show page).
         let episodes = PodcastEpisodeList.visible(
@@ -1873,8 +1916,8 @@ struct BookDetailView: View {
                             progress: libraryViewModel.progressFor(episodeId: episode.id),
                             isFinishedOverride: finished,
                             isNowPlaying: playerViewModel.currentBook?.id == displayItem.id
-                                && playerViewModel.currentEpisode?.id == episode.id
-                        ) {
+                                && playerViewModel.currentEpisode?.id == episode.id,
+                            onTap: {
                             Haptics.selection()
                             // UI-10 / L3: the player is an overlay; close a presenting sheet first.
                             closeSheetIfModal()
@@ -1882,7 +1925,9 @@ struct BookDetailView: View {
                             // loaded book (or another episode) offers "Playing instead of …
                             // Undo"; the pinned bar already names what it replaces.
                             Task { await playerViewModel.startPlaybackOfferingUndo(for: displayItem, episode: episode) }
-                        }
+                            },
+                            downloadItem: displayItem   // Batch 499 (F4c)
+                        )
                         // L3: mark played/unplayed. Play Next / Add to Up Next queue this episode
                         // (an Up Next entry can carry one, so two episodes of a show can be queued).
                         .contextMenu {
@@ -1946,7 +1991,7 @@ struct BookDetailView: View {
 
     /// Batch 450: one row of `bookToolsList`. What each row is, in order.
     enum BookToolRow: Hashable {
-        case chapters, bookmarks, bookmarksFailed, transcript, xray, ask, ebook, bookClub
+        case chapters, bookmarks, bookmarksFailed, transcript, readTranscript, xray, ask, ebook, bookClub
     }
 
     /// Pure: which rows the grouped list shows, in order. Pinned by `BookDetailToolRowsTests`.
@@ -1959,7 +2004,8 @@ struct BookDetailView: View {
         if bookmarkCount > 0 { rows.append(.bookmarks) } else if bookmarksLoadFailed { rows.append(.bookmarksFailed) }
         if !isPodcast {
             if showsTranscript { rows.append(.transcript) }
-            if hasSearchableTranscript { rows += [.xray, .ask] }
+            // Batch 499 (F24): the full transcript reads from the same text search does.
+            if hasSearchableTranscript { rows += [.readTranscript, .xray, .ask] }
             if hasCompanionEbook { rows.append(.ebook) }
             // Batch 455: Book Club, for a household member.
             if inHousehold { rows.append(.bookClub) }
@@ -2023,6 +2069,9 @@ struct BookDetailView: View {
             BookTranscriptRow(itemId: displayItem.id, title: displayItem.title,
                               language: displayItem.media?.metadata?.language,
                               onSearch: { showTranscriptSearch = true })
+        case .readTranscript:
+            navigationRow(title: "Read Transcript", systemImage: "text.alignleft") { showFullTranscript = true }
+                .accessibilityHint("Opens the whole transcript, which follows the book as it plays")
         case .xray:
             navigationRow(title: "X-Ray", systemImage: "person.2") { showXRay = true }
         case .ask:
@@ -2688,6 +2737,7 @@ private struct BookDetailDownloadSection: View {
     let item: LibraryItem
     let onRemoveTapped: () -> Void
 
+    @State private var showSendNearby = false   // Batch 500
     @State private var downloadManager = DownloadManager.shared
     // Critique 2026-10-05 (Book Detail, 2nd): the glyphs are text-style fonts (.title3 /
     // .callout) with Dynamic Type capped at accessibility1, so they scale but still sit inside
@@ -2763,17 +2813,33 @@ private struct BookDetailDownloadSection: View {
     // Critique 2026-10-06 (harden): was the same teal checkmark as the header's "Finished",
     // so "downloaded" and "finished" looked identical. Teal means finished only (DESIGN.md);
     // a download is the muted `arrow.down.circle.fill` Library's rows already use.
+    // Batch 499 (REVIEW 2026-11-11 F21): a menu now, so "Keep Downloaded" (a pin that auto-delete
+    // finished and the storage cap respect) sits beside Remove. Remove still asks first.
     private var downloadedButton: some View {
-        Button(action: onRemoveTapped) {
-            Image(systemName: "arrow.down.circle.fill")
+        Menu {
+            KeepDownloadedButton(itemId: item.id)
+            // Batch 500: finished downloads only; the button state is `.downloaded` here.
+            if downloadManager.canSendNearby(itemId: item.id) {
+                Button { showSendNearby = true } label: {
+                    Label("Send to Nearby Device\u{2026}", systemImage: "paperplane")
+                }
+            }
+            Button(role: .destructive, action: onRemoveTapped) {
+                Label("Remove Download", systemImage: "trash")
+            }
+        } label: {
+            Image(systemName: downloadManager.isKept(itemId: item.id) ? "pin.circle.fill" : "arrow.down.circle.fill")
                 .font(.title3)
                 .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 .foregroundStyle(Color.shelfMuted)
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }
-        .accessibilityLabel("Downloaded, available offline")
-        .accessibilityHint("Double tap to remove the download")
+        .accessibilityLabel(downloadManager.isKept(itemId: item.id)
+                            ? Text("Downloaded and kept, available offline")
+                            : Text("Downloaded, available offline"))
+        .accessibilityHint("Opens Keep Downloaded and remove options")
+        .sheet(isPresented: $showSendNearby) { NearbySendSheet(itemId: item.id, title: item.title) }
     }
 
     private var downloadingButton: some View {
@@ -2988,6 +3054,8 @@ struct PodcastEpisodeRow: View {
     /// L3: this episode is the one loaded in the player.
     var isNowPlaying: Bool = false
     let onTap: () -> Void
+    /// Batch 499 (REVIEW 2026-11-11 F4c): the show, so the row can offer this episode's download.
+    var downloadItem: LibraryItem? = nil
 
     private var finished: Bool { isFinishedOverride ?? progress?.isFinished ?? false }
 
@@ -2999,6 +3067,17 @@ struct PodcastEpisodeRow: View {
     }()
 
     var body: some View {
+        if let downloadItem {
+            HStack(alignment: .top, spacing: 0) {
+                rowButton
+                EpisodeDownloadButton(item: downloadItem, episode: episode, progress: progress)
+            }
+        } else {
+            rowButton
+        }
+    }
+
+    private var rowButton: some View {
         Button(action: onTap) {
             HStack(alignment: .top, spacing: 12) {
                 if isNowPlaying {
@@ -3124,5 +3203,131 @@ private struct VerticalOutsetRect: Shape {
     let amount: CGFloat
     func path(in rect: CGRect) -> Path {
         Path(rect.insetBy(dx: 0, dy: -amount))
+    }
+}
+
+
+/// Batch 499 (REVIEW 2026-11-11 F4c): one podcast episode's download control, the same four
+/// states as a book's (`BookDetailDownloadSection`): download, a progress ring with
+/// pause/resume/cancel, downloaded (Keep Downloaded / Remove), and failed (Retry / Remove).
+private struct EpisodeDownloadButton: View {
+    let item: LibraryItem
+    let episode: PodcastEpisode
+    let progress: MediaProgress?
+
+    @State private var downloadManager = DownloadManager.shared
+    @State private var confirmingRemoval = false
+    @State private var showSendNearby = false   // Batch 500
+    @ScaledMetric(relativeTo: .body) private var ringBase: CGFloat = 20
+
+    private var key: String { EpisodeDownloadKey.key(itemId: item.id, episodeId: episode.id) }
+    private var ringSize: CGFloat { min(ringBase, 30) }
+
+    var body: some View {
+        Group {
+            if downloadManager.isDownloaded(itemId: key) {
+                downloadedMenu
+            } else if let task = downloadManager.activeDownloads[key] {
+                downloadingMenu(task)
+            } else if let failure = downloadManager.failedDownloads[key] {
+                failedMenu(failure)
+            } else {
+                Button {
+                    Haptics.impact(.light)
+                    downloadManager.downloadEpisode(item, episode: episode, progress: progress)
+                } label: {
+                    glyph("arrow.down.circle", tint: Color.shelfAmberText)
+                }
+                .accessibilityLabel("Download episode")
+                .accessibilityHint("Downloads this episode so it can play without a connection")
+            }
+        }
+        .confirmationDialog(RemoveDownloadConfirmation.title, isPresented: $confirmingRemoval, titleVisibility: .visible) {
+            Button(RemoveDownloadConfirmation.button, role: .destructive) {
+                downloadManager.removeEpisodeDownload(itemId: item.id, episodeId: episode.id)
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(RemoveDownloadConfirmation.message(title: episode.title ?? item.title))
+        }
+    }
+
+    private func glyph(_ name: String, tint: Color) -> some View {
+        Image(systemName: name)
+            .font(.title3)
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            .foregroundStyle(tint)
+            .frame(width: 44, height: 44)
+            .contentShape(Rectangle())
+    }
+
+    private var downloadedMenu: some View {
+        Menu {
+            KeepDownloadedButton(itemId: key)
+            if downloadManager.canSendNearby(itemId: key) {   // Batch 500
+                Button { showSendNearby = true } label: {
+                    Label("Send to Nearby Device\u{2026}", systemImage: "paperplane")
+                }
+            }
+            Button(role: .destructive) { confirmingRemoval = true } label: {
+                Label("Remove Download", systemImage: "trash")
+            }
+        } label: {
+            glyph(downloadManager.isKept(itemId: key) ? "pin.circle.fill" : "arrow.down.circle.fill", tint: Color.shelfMuted)
+        }
+        .accessibilityLabel(downloadManager.isKept(itemId: key)
+                            ? Text("Episode downloaded and kept") : Text("Episode downloaded"))
+        .accessibilityHint("Opens Keep Downloaded and remove options")
+        .sheet(isPresented: $showSendNearby) { NearbySendSheet(itemId: key, title: episode.title ?? item.title) }
+    }
+
+    private func downloadingMenu(_ task: DownloadTask) -> some View {
+        let paused = task.isPaused
+        return Menu {
+            Button {
+                if paused { downloadManager.resumeDownload(itemId: key) } else { downloadManager.pauseDownload(itemId: key) }
+            } label: {
+                Label {
+                    paused ? Text("Resume Download") : Text("Pause Download")
+                } icon: {
+                    Image(systemName: paused ? "play.fill" : "pause.fill")
+                }
+            }
+            Button(role: .destructive) { downloadManager.cancelDownload(itemId: key) } label: {
+                Label("Cancel Download", systemImage: "xmark")
+            }
+        } label: {
+            ZStack {
+                Circle().stroke(Color.shelfMuted.opacity(0.3), lineWidth: 2.5)
+                Circle()
+                    .trim(from: 0, to: max(task.progress, 0.03))
+                    .stroke(Color.shelfAmber, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+            }
+            .frame(width: ringSize, height: ringSize)
+            .frame(width: 44, height: 44)
+            .contentShape(Rectangle())
+        }
+        .accessibilityLabel(paused ? Text("Download paused") : (task.isQueued ? Text("Queued") : Text("Downloading")))
+        .accessibilityValue(Text("\(Int(task.progress * 100)) percent"))
+        .accessibilityHint("Opens pause, resume, and cancel options")
+    }
+
+    private func failedMenu(_ failure: DownloadManager.DownloadFailure) -> some View {
+        Menu {
+            Button {
+                Task { await downloadManager.retryFailedDownload(itemId: key) }
+            } label: {
+                Label("Retry Download", systemImage: "arrow.clockwise")
+            }
+            Button(role: .destructive) { downloadManager.removeFailedDownload(itemId: key) } label: {
+                Label("Remove Failed Download", systemImage: "trash")
+            }
+        } label: {
+            glyph("exclamationmark.triangle.fill", tint: Color.shelfOrange)
+        }
+        .accessibilityLabel("Download failed")
+        .accessibilityValue(Text(verbatim: failure.message))
+        .accessibilityHint("Opens retry and remove options")
     }
 }

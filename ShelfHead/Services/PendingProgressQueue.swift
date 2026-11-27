@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 
 /// Serialized owner of the offline/failed-sync progress queue (ARCH-3, REVIEW_2026-08-12.md).
 ///
@@ -673,5 +674,305 @@ actor PendingProgressQueue {
         return Set(entries.values
             .filter { $0.scope == activeScope && $0.conflictResolved && !$0.isEbook }
             .map(\.itemId))
+    }
+}
+
+// MARK: - Offline listening sessions (Batch 499, REVIEW 2026-11-11 F6)
+
+/// One stretch of listening done while the server could not be reached (an `offline-` playback
+/// session), kept so it can be uploaded as a *local session* once the server is back.
+///
+/// Why: offline playback only ever wrote a progress position (`PendingProgressQueue`), so the
+/// time never reached the server's listening stats, the streak or Year in Review. Server source
+/// read: `PlaybackSessionManager.syncLocalSessionsRequest` / `syncLocalSession` and
+/// `PlaybackSession.construct` (advplyr/audiobookshelf, master, 27 Nov 2026).
+///
+/// Server behaviour this design relies on:
+/// - A session whose `id` already exists is *updated* (`currentTime`, `timeListening`,
+///   `updatedAt`), not inserted again, so a retried upload cannot double count. The id is a
+///   random UUID kept in this record (an id starting `play_local_` would be remapped through an
+///   in-memory map that does not survive a server restart, so it is avoided).
+/// - Sync also writes media progress, but only when the server's progress `updatedAt` is not
+///   newer than the session's. That is why `OfflineListeningUploader` runs after the progress
+///   queue has drained (the PATCH bumps `updatedAt`, so the session becomes stats-only) and
+///   holds back any book the "Progress Doesn't Match" prompt is still deciding.
+struct OfflineListeningSession: Codable, Sendable, Equatable {
+    let id: String
+    let scope: String
+    let itemId: String
+    /// Media position (seconds) where this stretch began, approximated from the first sample.
+    var startTime: Double
+    var currentTime: Double
+    var duration: Double
+    /// Seconds actually listened, summed over every sample merged into this session.
+    var timeListening: Double
+    /// Milliseconds since the epoch (the server's `startedAt` / `updatedAt` unit).
+    let startedAt: Double
+    var updatedAt: Double
+}
+
+/// Pure decisions for offline listening sessions (testable without a file, actor or network).
+enum OfflineListeningPlan {
+
+    /// A new sample joins the latest session for the same book when it follows within this gap;
+    /// a longer pause starts a new session (so a flight and the next day's commute are two rows).
+    nonisolated static let mergeGap: TimeInterval = 30 * 60
+    /// Sessions kept on disk at most; the oldest drop first.
+    nonisolated static let maxStored = 500
+    /// One request carries at most this many sessions.
+    nonisolated static let batchSize = 50
+    /// A single sample can't plausibly cover more than this (the sync timer is ~30 s).
+    nonisolated static let maxSampleSeconds: Double = 3600
+
+    /// Folds one listening sample into `sessions`. Returns `sessions` unchanged when there was
+    /// nothing listened (a pause/seek with no time added is not a listen).
+    nonisolated static func recording(
+        into sessions: [OfflineListeningSession],
+        scope: String, itemId: String,
+        currentTime: Double, duration: Double, listened: Double,
+        nowMs: Double, newId: () -> String
+    ) -> [OfflineListeningSession] {
+        guard listened.isFinite, listened > 0, currentTime.isFinite, currentTime >= 0,
+              !itemId.isEmpty,
+              // Batch 499 review: a downloaded podcast episode plays offline under the composite
+              // "<show>~ep~<episode>" key. It isn't a library item id, so the server would reject the
+              // session (or file it as a book); episode listening time isn't uploaded.
+              !EpisodeDownloadKey.isEpisode(itemId) else { return sessions }
+        let add = min(listened, maxSampleSeconds)
+        var result = sessions
+        let gapMs = mergeGap * 1000
+        let candidate = result.indices
+            .filter { result[$0].scope == scope && result[$0].itemId == itemId
+                && nowMs - result[$0].updatedAt <= gapMs && nowMs >= result[$0].startedAt }
+            .max { result[$0].updatedAt < result[$1].updatedAt }
+        if let i = candidate {
+            result[i].currentTime = currentTime
+            if duration > 0 { result[i].duration = duration }
+            result[i].timeListening += add
+            result[i].updatedAt = nowMs
+        } else {
+            result.append(OfflineListeningSession(
+                id: newId(), scope: scope, itemId: itemId,
+                startTime: max(0, currentTime - add), currentTime: currentTime,
+                duration: max(0, duration), timeListening: add,
+                startedAt: nowMs - add * 1000, updatedAt: nowMs))
+        }
+        if result.count > maxStored {
+            result.sort { $0.updatedAt < $1.updatedAt }
+            result.removeFirst(result.count - maxStored)
+        }
+        return result
+    }
+
+    /// The sessions to upload now: this account's, minus books whose progress is held for the
+    /// conflict prompt (uploading would let the server overwrite the position the prompt is about).
+    nonisolated static func uploadable(
+        _ sessions: [OfflineListeningSession], activeScope: String, heldItemIds: Set<String>
+    ) -> [OfflineListeningSession] {
+        sessions
+            .filter { $0.scope == activeScope && !heldItemIds.contains($0.itemId) && $0.timeListening > 0 }
+            .sorted { $0.updatedAt < $1.updatedAt }
+    }
+
+    /// Server errors that will never succeed on retry (the book or library is gone), so the
+    /// session is dropped rather than retried forever.
+    nonisolated static func isPermanentFailure(_ error: String?) -> Bool {
+        guard let error else { return false }
+        return error == "Media item not found" || error == "Library not found"
+    }
+
+    /// What stays on disk after an upload attempt. A session leaves when the server reported
+    /// success or a permanent failure for its id; anything else (transient error, missing from the
+    /// response, whole request failed with `results == nil`) stays for the next pass.
+    nonisolated static func remaining(
+        after sessions: [OfflineListeningSession],
+        sentIds: Set<String>,
+        results: [LocalSessionResult]?
+    ) -> [OfflineListeningSession] {
+        guard let results else { return sessions }
+        var settled = Set<String>()
+        for r in results where sentIds.contains(r.id) && (r.success || isPermanentFailure(r.error)) {
+            settled.insert(r.id)
+        }
+        return sessions.filter { !settled.contains($0.id) }
+    }
+
+    /// `date` / `dayOfWeek` for the server's per-day stats: the listener's local day at
+    /// `updatedAt`. The server would otherwise derive it in the *server's* time zone.
+    nonisolated static func dayStrings(updatedAtMs: Double, timeZone: TimeZone = .current) -> (date: String, dayOfWeek: String) {
+        let d = Date(timeIntervalSince1970: updatedAtMs / 1000)
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.calendar = Calendar(identifier: .gregorian)
+        f.timeZone = timeZone
+        f.dateFormat = "yyyy-MM-dd"
+        let date = f.string(from: d)
+        f.dateFormat = "EEEE"
+        return (date, f.string(from: d))
+    }
+}
+
+/// One entry of the `results` array `POST /api/session/local-all` answers with.
+struct LocalSessionResult: Decodable, Sendable, Equatable {
+    let id: String
+    let success: Bool
+    let error: String?
+}
+
+/// Request body for `POST /api/session/local-all`. Fields mirror `PlaybackSession.construct`;
+/// title/author/metadata are omitted on purpose, the server fills them from the library item.
+struct LocalSessionsRequest: Encodable {
+    struct Device: Encodable {
+        let clientName = "ShelfHead"
+        let clientVersion: String
+        let manufacturer = "Apple"
+        let model: String
+    }
+    struct Item: Encodable {
+        let id: String
+        let libraryItemId: String
+        let mediaType = "book"
+        let duration: Double
+        /// `PlayMethod.LOCAL` on the server.
+        let playMethod = 3
+        let mediaPlayer = "ShelfHead"
+        let date: String
+        let dayOfWeek: String
+        let timeListening: Double
+        let startTime: Double
+        let currentTime: Double
+        let startedAt: Double
+        let updatedAt: Double
+    }
+    let sessions: [Item]
+    let deviceInfo: Device
+
+    nonisolated static func make(from sessions: [OfflineListeningSession], clientVersion: String, model: String,
+                                 timeZone: TimeZone = .current) -> LocalSessionsRequest {
+        LocalSessionsRequest(
+            sessions: sessions.map { s in
+                let day = OfflineListeningPlan.dayStrings(updatedAtMs: s.updatedAt, timeZone: timeZone)
+                return Item(id: s.id, libraryItemId: s.itemId, duration: s.duration, date: day.date,
+                            dayOfWeek: day.dayOfWeek, timeListening: s.timeListening, startTime: s.startTime,
+                            currentTime: s.currentTime, startedAt: s.startedAt, updatedAt: s.updatedAt)
+            },
+            deviceInfo: Device(clientVersion: clientVersion, model: model))
+    }
+}
+
+extension AudiobookshelfAPI {
+    /// `POST /api/session/local-all`. Returns nil when the request failed (everything stays
+    /// queued); throws nothing so a flaky network never surfaces as an error.
+    func syncLocalSessions(_ request: LocalSessionsRequest, expectedScope: String) async -> [LocalSessionResult]? {
+        struct Response: Decodable { let results: [LocalSessionResult] }
+        guard let body = try? JSONEncoder().encode(request),
+              let data = try? await send(path: "/api/session/local-all", method: "POST", body: body,
+                                         expectedScope: expectedScope),
+              let decoded = try? JSONDecoder().decode(Response.self, from: data) else { return nil }
+        return decoded.results
+    }
+}
+
+/// File-backed list of offline listening sessions; same persistence rules as `PendingProgressQueue`
+/// (never overwrite a file that could not be read).
+actor OfflineListeningStore {
+    static let shared = OfflineListeningStore()
+
+    private var sessions: [OfflineListeningSession] = []
+    private var hasLoaded = false
+    private let fileURL: URL
+
+    private static func defaultFileURL() -> URL {
+        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("PendingProgress", isDirectory: true)
+        return dir.appendingPathComponent("offline-sessions.json")
+    }
+
+    init(fileURL: URL = OfflineListeningStore.defaultFileURL()) { self.fileURL = fileURL }
+
+    private func loadIfNeeded() {
+        guard !hasLoaded else { return }
+        let outcome: PersistedStoreLoad.Outcome<[OfflineListeningSession]> = PersistedStoreLoad.load(
+            fileURL: fileURL, label: "OfflineListeningStore"
+        ) { try JSONDecoder().decode([OfflineListeningSession].self, from: $0) }
+        switch outcome {
+        case .loaded(let decoded):
+            // In-memory wins (only non-empty after an unreadable first attempt).
+            let ids = Set(sessions.map(\.id))
+            sessions = decoded.filter { !ids.contains($0.id) } + sessions
+            hasLoaded = true
+        case .empty: hasLoaded = true
+        case .unavailable: break
+        }
+    }
+
+    private func persist() {
+        guard hasLoaded else { return }
+        try? FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        guard let data = try? JSONEncoder().encode(sessions) else { return }
+        try? data.write(to: fileURL, options: .atomic)
+    }
+
+    func record(scope: String, itemId: String, currentTime: Double, duration: Double, listened: Double) {
+        loadIfNeeded()
+        sessions = OfflineListeningPlan.recording(
+            into: sessions, scope: scope, itemId: itemId, currentTime: currentTime, duration: duration,
+            listened: listened, nowMs: (Date().timeIntervalSince1970 * 1000).rounded(),
+            newId: { UUID().uuidString.lowercased() })
+        persist()
+    }
+
+    func all() -> [OfflineListeningSession] { loadIfNeeded(); return sessions }
+
+    func settle(sent: [OfflineListeningSession], results: [LocalSessionResult]?) {
+        loadIfNeeded()
+        // Re-read `sessions`: a sample may have merged into a sent session while the request was
+        // in flight. Such a session keeps going (same id, so the next upload just updates it).
+        let sentIds = Set(sent.map(\.id))
+        let sentByUpdated = Dictionary(uniqueKeysWithValues: sent.map { ($0.id, $0.updatedAt) })
+        let current = sessions
+        var kept = OfflineListeningPlan.remaining(after: current, sentIds: sentIds, results: results)
+        let keptIds = Set(kept.map(\.id))
+        // A settled session that grew during the request is restored so the extra time still uploads.
+        for s in current where !keptIds.contains(s.id) && s.updatedAt > (sentByUpdated[s.id] ?? s.updatedAt) {
+            kept.append(s)
+        }
+        sessions = kept
+        persist()
+    }
+
+    /// Drops everything for an account that was signed out and forgotten.
+    func discard(scope: String) {
+        loadIfNeeded()
+        sessions.removeAll { $0.scope == scope }
+        persist()
+    }
+}
+
+/// Uploads queued offline sessions. Called by `AudioPlayerService.flushPendingProgress()` after
+/// the progress queue has drained (see `OfflineListeningSession` for why the order matters).
+enum OfflineListeningUploader {
+    static func upload(scope: String) async {
+        let all = await OfflineListeningStore.shared.all()
+        guard !all.isEmpty else { return }
+        let held = Set(await PendingProgressQueue.shared.allEntries().values
+            .filter { $0.scope == scope && $0.heldForConflict && !$0.conflictResolved && !$0.isEbook }
+            .map(\.itemId))
+        let todo = OfflineListeningPlan.uploadable(all, activeScope: scope, heldItemIds: held)
+        guard !todo.isEmpty else { return }
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+        let model = await MainActor.run { UIDevice.current.model }
+        var index = 0
+        while index < todo.count {
+            // Account switched mid-upload: leave the rest for that account's own pass.
+            let nowScope = await MainActor.run { AudioPlayerService.currentProgressScope() }
+            guard BookmarkSyncService.scopeIsUnchanged(captured: scope, current: nowScope) else { return }
+            let batch = Array(todo[index..<min(index + OfflineListeningPlan.batchSize, todo.count)])
+            index += batch.count
+            let request = LocalSessionsRequest.make(from: batch, clientVersion: version, model: model)
+            let results = await AudiobookshelfAPI.shared.syncLocalSessions(request, expectedScope: scope)
+            await OfflineListeningStore.shared.settle(sent: batch, results: results)
+            if results == nil { return }
+        }
     }
 }

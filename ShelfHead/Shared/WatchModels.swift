@@ -805,3 +805,31 @@ nonisolated struct WatchSetupReport: Codable, Equatable, Sendable {
     /// Seconds since 1970, `Int64` for arm64_32.
     var updatedAt: Int64
 }
+
+// MARK: - Download to Apple Watch (Batch 499, REVIEW 2026-11-11 F28)
+
+/// "Download to Apple Watch" on the iPhone's Book Detail: asks the Watch to download one book
+/// with its own session. Sent with `transferUserInfo` under `userInfoKey` (queued, delivered
+/// even while the Watch app isn't running). Carries no credential. The Watch downloads over
+/// its own connection and its Wi-Fi Only / Storage Limit rules apply; nothing is evicted
+/// outside those rules.
+nonisolated struct WatchDownloadRequest: Codable, Equatable, Sendable {
+    static let userInfoKey = "watchDownloadRequest"
+
+    var itemId: String
+    var title: String
+    var author: String
+    /// Seconds since 1970, `Int64` for arm64_32.
+    var requestedAt: Int64
+
+    /// Requests older than this are dropped rather than started: a book the user asked for
+    /// last week isn't one they still want on the wrist.
+    static let maxAge: Int64 = 7 * 24 * 60 * 60
+
+    /// Whether the Watch should still act on a request. Pure, pinned by tests.
+    static func isStillWanted(_ request: WatchDownloadRequest, now: Int64) -> Bool {
+        guard !request.itemId.isEmpty else { return false }
+        let age = now - request.requestedAt
+        return age >= 0 ? age <= maxAge : true   // a Watch clock slightly behind the iPhone's
+    }
+}

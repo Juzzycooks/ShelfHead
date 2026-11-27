@@ -39,9 +39,20 @@ struct DownloadedBook: Codable, Identifiable {
     /// and every manifest already on disk — none of which has this key — still decodes.
     var coverUpdatedAt: Int? = nil
 
+    // Batch 499 (REVIEW 2026-11-11 F4c): a downloaded podcast episode is stored as one of these
+    // too (one track, no chapters). `id` is then the composite `EpisodeDownloadKey`, `author`
+    // holds the show's title, and these say which episode of which show it is. All three are nil
+    // for a book, and absent from every manifest already on disk (decoded with `decodeIfPresent`).
+    var episodeId: String? = nil
+    var podcastItemId: String? = nil
+    var publishedAt: Int? = nil
+
+    var isEpisode: Bool { episodeId != nil && podcastItemId != nil }
+
     enum CodingKeys: String, CodingKey {
         case id, title, author, narrator, duration, chapters, tracks
         case currentTime, lastUpdate, droppedChapterCount, coverUpdatedAt
+        case episodeId, podcastItemId, publishedAt
     }
 
     struct DownloadedTrack: Codable {
@@ -174,5 +185,48 @@ extension DownloadedBook {
         // Absent in every manifest written before cover versioning existed —
         // `shouldRefreshLocalCover` treats that nil as "refresh once, to be safe."
         coverUpdatedAt = try c.decodeIfPresent(Int.self, forKey: .coverUpdatedAt)
+        // Batch 499 (F4c): absent in every book manifest.
+        episodeId = try c.decodeIfPresent(String.self, forKey: .episodeId)
+        podcastItemId = try c.decodeIfPresent(String.self, forKey: .podcastItemId)
+        publishedAt = try c.decodeIfPresent(Int.self, forKey: .publishedAt)
+    }
+}
+
+extension DownloadedBook {
+
+    /// Batch 499 (F4c): for an episode manifest, the show (a minimal podcast `LibraryItem`) and
+    /// the episode, in the shape `PlayerViewModel.startEpisodePlayback(for:episode:)` takes, so
+    /// Downloads can start it offline. Nil for a book.
+    func asEpisodeEntry() -> (item: LibraryItem, episode: PodcastEpisode)? {
+        guard let episodeId, let podcastItemId else { return nil }
+        let episode = PodcastEpisode(id: episodeId, title: title, subtitle: nil, description: nil,
+                                     publishedAt: publishedAt, audioFile: nil, duration: duration)
+        let item = LibraryItem(
+            id: podcastItemId, ino: nil, libraryId: nil, mediaType: "podcast",
+            media: Media(
+                metadata: MediaMetadata(
+                    title: author, subtitle: nil, authorName: nil, narratorName: nil,
+                    seriesName: nil, description: nil, publishedYear: nil, publisher: nil,
+                    language: nil, genres: nil, isbn: nil, asin: nil, series: nil),
+                coverPath: nil, duration: nil, chapters: [], audioFiles: nil, numChapters: 0,
+                numAudioFiles: 0, episodes: [episode], ebookFile: nil, droppedChapterCount: 0),
+            numFiles: 1, size: nil, addedAt: nil, updatedAt: nil, mediaProgress: nil)
+        return (item, episode)
+    }
+
+    /// Batch 499 (F4c): the playback session for a downloaded episode. `libraryItemId` is the
+    /// composite download key on purpose: the player keys local progress (the manifest, the
+    /// pending-progress queue) by it, and `AudiobookshelfAPI.updateProgress` turns the key back
+    /// into `/api/me/progress/<item>/<episode>` when it reaches the server.
+    func episodeLocalSession(localURLProvider: (Int) -> URL?) -> PlaybackSession {
+        let audioTracks: [AudioTrack] = tracks.map { track in
+            AudioTrack(index: track.index, startOffset: track.startOffset, duration: track.duration,
+                       title: track.filename, contentUrl: localURLProvider(track.index)?.absoluteString,
+                       mimeType: nil, codec: nil)
+        }
+        return PlaybackSession(
+            id: "offline-\(id)", libraryItemId: id, mediaType: "podcast", duration: duration,
+            playMethod: 0, audioTracks: audioTracks, currentTime: currentTime, startTime: currentTime,
+            chapters: [], libraryItem: nil, droppedChapterCount: 0)
     }
 }

@@ -1,5 +1,6 @@
 import SwiftUI
 import Intents
+import AppIntents
 import UniformTypeIdentifiers
 
 /// The Playback page's sections: Listening Profile, Playback, Up Next, While Playing.
@@ -25,6 +26,8 @@ struct PlaybackSettingsSection: View {
     @AppStorage(SettingsKeys.chapterHaptics) private var chapterHaptics = true
     @AppStorage(SettingsKeys.autoplayNext) private var autoplayNext = true
     @AppStorage(SettingsKeys.autoContinueSeries) private var autoContinueSeries = false
+    // Batch 499 (REVIEW 2026-11-11 F18): off by default.
+    @AppStorage(SettingsKeys.autoResumeOnCarPlay) private var autoResumeOnCarPlay = false
     @AppStorage(SettingsKeys.autoSkipIntroOutro) private var autoSkipIntroOutro = false
     @AppStorage(SettingsKeys.chapterSkipStart) private var chapterSkipStart = 0
     @AppStorage(SettingsKeys.chapterSkipEnd) private var chapterSkipEnd = 0
@@ -173,6 +176,22 @@ struct PlaybackSettingsSection: View {
                 .settingsRowAnchor(SettingsRow.autoContinueSeries)
             } header: {
                 RetroSectionHeader(title: "Up Next")
+            }
+            .listRowBackground(Color.shelfCard)
+
+            // Batch 499 (REVIEW 2026-11-11 F18): opt-in, off by default.
+            Section {
+                VStack(alignment: .leading, spacing: 4) {
+                    Toggle(isOn: $autoResumeOnCarPlay) {
+                        settingRow("car", "Resume when CarPlay connects")
+                    }
+                    SettingsCaption(text: "Off by default. Picks up your current book.",
+                                    topic: "Resume when CarPlay connects",
+                                    detail: "When your phone connects to CarPlay, ShelfHead resumes the book you were last listening to. It never starts a finished book, never interrupts something already playing, and leaves a mixtape or Listen Together session alone.")
+                }
+                .settingsRowAnchor(SettingsRow.carPlayAutoResume)
+            } header: {
+                RetroSectionHeader(title: "CarPlay")
             }
             .listRowBackground(Color.shelfCard)
 
@@ -621,6 +640,7 @@ private struct SiriStatusRow: View {
 
     var body: some View {
         let access = SiriAccess(authorization)
+        VStack(alignment: .leading, spacing: 8) {
         VStack(alignment: .leading, spacing: 4) {
             SettingsControlRow(icon: "mic", title: "Siri") {
                 switch access.action {
@@ -648,6 +668,11 @@ private struct SiriStatusRow: View {
         // Coming back from the Settings app is the moment the answer can have changed.
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { authorization = INPreferences.siriAuthorizationStatus() }
+        }
+        // Batch 499 (REVIEW 2026-11-11 F19): opens this app's page in the Shortcuts app.
+        // `ShortcutsLink` (AppIntents, iOS 16+), outside the combined element above so it stays
+        // its own control for VoiceOver.
+        ShortcutsLink()
         }
     }
 }

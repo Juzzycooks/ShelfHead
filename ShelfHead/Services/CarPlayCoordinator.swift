@@ -227,6 +227,34 @@ final class CarPlayCoordinator: NSObject {
         // (`ListeningProfileManager`), same reasoning as `reloadSetup()` above — no
         // need to wait on the keychain/network `Task` above.
         offerOrApplyDrivingProfileIfNeeded()
+
+        // Batch 499 (REVIEW 2026-11-11 F18): opt-in resume on connect. The Driving profile above has
+        // already been applied when the listener chose "Always", so it takes effect first.
+        autoResumeIfNeeded()
+    }
+
+    /// Batch 499 (REVIEW 2026-11-11 F18): pure decision. Resume only when the listener turned the
+    /// setting on, nothing is already playing, no mixtape clip or Listen Together session is driving
+    /// playback, and the loaded book isn't finished. CarPlay HIG ("Playing audio"): avoid starting
+    /// playback automatically unless resuming previously interrupted audio, so this is opt-in and off
+    /// by default (pinned by `NoDefaultBackgroundPlaybackTests`).
+    nonisolated static func shouldAutoResumeOnConnect(enabled: Bool, isPlaying: Bool,
+                                                      hasTransientOverride: Bool, isListeningTogether: Bool,
+                                                      loadedBookFinished: Bool) -> Bool {
+        enabled && !isPlaying && !hasTransientOverride && !isListeningTogether && !loadedBookFinished
+    }
+
+    private func autoResumeIfNeeded() {
+        let service = AudioPlayerService.shared
+        let finished = service.currentSession != nil && service.duration > 0 && service.currentTime >= service.duration - 1
+        guard Self.shouldAutoResumeOnConnect(
+            enabled: SettingsStore.autoResumeOnCarPlay, isPlaying: service.isPlaying,
+            hasTransientOverride: service.transientOverride != nil,
+            isListeningTogether: service.isCoordinatingPlayback, loadedBookFinished: finished) else { return }
+        Task { [weak self] in
+            guard self?.isStopped == false else { return }
+            await PlaybackCoordinator.shared.playFromWidget()
+        }
     }
 
     func stop() {
@@ -918,6 +946,9 @@ final class CarPlayCoordinator: NSObject {
             (String(localized: "Series"),     "books.vertical",    false, { [weak self] in self?.pushSeries() }),
             (String(localized: "Authors"),    "person.2",          false, { [weak self] in self?.pushAuthors() }),
             (String(localized: "Genres"),     "theatermasks",      false, { [weak self] in self?.pushGenres() }),
+            // Batch 499 (REVIEW 2026-11-11 F16): collections and playlists, so a "Road trip" list is reachable from the car.
+            (String(localized: "Collections"), "rectangle.stack",  false, { [weak self] in self?.pushCollections() }),
+            (String(localized: "Playlists"),  "music.note.list",    false, { [weak self] in self?.pushPlaylists() }),
             (String(localized: "Downloaded"), "arrow.down.circle", false, { [weak self] in self?.pushDownloaded() }),
             (String(localized: "Bookmarks"),  "bookmark",          false, { [weak self] in self?.pushBookmarks() })
         ]
@@ -1382,6 +1413,70 @@ final class CarPlayCoordinator: NSObject {
                 item.accessoryType = .disclosureIndicator
                 item.handler = { [weak self] _, completion in
                     self?.pushBooks(title: series.displayName, books: series.books ?? [])
+                    completion()
+                }
+                return item
+            }
+        }
+    }
+
+    /// Batch 499 (REVIEW 2026-11-11 F16): the pure shape of a collection/playlist row list. Keeps only
+    /// lists with at least one book CarPlay can play (podcasts are hidden, and so are playlist
+    /// episode rows), in server order. Depth: Library tab (1) > this list (2) > the books (3), within
+    /// the template stack limit of five.
+    nonisolated static func playableBookLists(_ lists: [(id: String, name: String, books: [LibraryItem])])
+        -> [(id: String, name: String, books: [LibraryItem])] {
+        lists.compactMap { list in
+            let books = carPlayPlayableItems(list.books)
+            return books.isEmpty ? nil : (id: list.id, name: list.name, books: books)
+        }
+    }
+
+    /// Batch 499 (F16): a playlist's book rows only. A playlist row with an `episodeId` is a podcast
+    /// episode, which CarPlay doesn't play.
+    nonisolated static func playlistBooks(_ entries: [PlaylistEntry]) -> [LibraryItem] {
+        carPlayPlayableItems(entries.filter { $0.episodeId == nil }.map(\.item))
+    }
+
+    private func pushCollections() {
+        pushBookLists(title: String(localized: "Collections")) { libraryId in
+            try await AudiobookshelfAPI.shared.getCollections(libraryId: libraryId)
+                .map { (id: $0.id, name: $0.displayName, books: $0.books ?? []) }
+        }
+    }
+
+    private func pushPlaylists() {
+        pushBookLists(title: String(localized: "Playlists")) { libraryId in
+            try await AudiobookshelfAPI.shared.getPlaylists(libraryId: libraryId)
+                .map { (id: $0.id, name: $0.displayName, books: Self.playlistBooks($0.entries)) }
+        }
+    }
+
+    /// Batch 499 (F16): shared by Collections and Playlists: a list of named lists, each opening its books.
+    private func pushBookLists(title: String,
+                               fetch: @escaping (String) async throws -> [(id: String, name: String, books: [LibraryItem])]) {
+        let template = CPListTemplate(title: title, sections: [])
+        template.emptyViewSubtitleVariants = [String(localized: "Loading…")]
+        interfaceController.pushTemplate(template, animated: true) { [weak self] _, error in
+            self?.logTemplateResult("pushTemplate(\(template.title ?? "untitled"))", error: error)
+        }
+        Task { [weak self] in
+            guard let self else { return }
+            let libraries: [Library]
+            do { libraries = try await cachedLibraries() } catch {
+                if !Self.isCancellation(error) { showListLoadFailure(template) }
+                return
+            }
+            guard let libraryId = Self.currentLibraryId(libraries),
+                  let fetched = try? await fetch(libraryId)
+            else { showListLoadFailure(template); return }
+            let lists = Self.playableBookLists(fetched)
+            applyWindowedItems(lists, title: title, emptyMessage: String(localized: "Nothing here yet"), to: template) { [weak self] list in
+                let item = CPListItem(text: list.name,
+                                      detailText: String(localized: "\(list.books.count) books", comment: "CarPlay collection/playlist row detail. %lld is the number of books."))
+                item.accessoryType = .disclosureIndicator
+                item.handler = { [weak self] _, completion in
+                    self?.pushBooks(title: list.name, books: list.books)
                     completion()
                 }
                 return item
@@ -2544,7 +2639,33 @@ final class CarPlayCoordinator: NSObject {
             rows.append(later)
         }
 
-        template.updateSections([CPListSection(items: rows)])
+        var sections = [CPListSection(items: rows)]
+        // Batch 499 (REVIEW 2026-11-11 F16): the Up Next queue after the chapters, within the list's item cap.
+        let queued = Self.upNextEntriesForCarPlay(
+            PlaybackCoordinator.shared.playerViewModel?.upNext ?? [],
+            chapterRowCount: rows.count, maxTotal: CPListTemplate.maximumItemCount)
+        if !queued.isEmpty, CPListTemplate.maximumSectionCount >= 2 {
+            let upNextRows = queued.map { entry -> CPListItem in
+                let row = CPListItem(text: entry.title, detailText: entry.subtitle)
+                row.handler = { [weak self] _, completion in
+                    // Tapping a queued book plays it now and takes it off the queue.
+                    self?.play(book: entry.item, completion: completion)
+                    PlaybackCoordinator.shared.playerViewModel?.removeFromQueue(entry)
+                }
+                return row
+            }
+            sections.append(CPListSection(items: upNextRows, header: String(localized: "Up Next"), sectionIndexTitle: nil))
+        }
+        template.updateSections(sections)
+    }
+
+    /// Batch 499 (F16): which queued entries the Chapters list shows under "Up Next": books only
+    /// (podcast episodes are hidden on CarPlay), at most `maxShown`, and never so many that the
+    /// chapter rows plus these exceed the template's total item cap.
+    nonisolated static func upNextEntriesForCarPlay(_ entries: [UpNextEntry], chapterRowCount: Int,
+                                                    maxTotal: Int, maxShown: Int = 8) -> [UpNextEntry] {
+        let room = max(0, min(maxShown, maxTotal - chapterRowCount))
+        return Array(entries.filter { $0.episode == nil && !$0.item.isPodcast }.prefix(room))
     }
 
     // MARK: Live playback sync

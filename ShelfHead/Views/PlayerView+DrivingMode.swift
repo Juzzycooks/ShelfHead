@@ -33,8 +33,17 @@ struct DrivingModeView: View {
     // `@AppStorage` on the same keys. A `UserDefaults` read is invisible to SwiftUI's
     // dependency tracking, so changing the interval in Settings never invalidated this
     // view's skip glyphs/labels while Driving Mode was open.
-    @AppStorage(SettingsKeys.skipBackwardInterval) private var skipBackwardInterval: Double = 15
-    @AppStorage(SettingsKeys.skipForwardInterval) private var skipForwardInterval: Double = 30
+    @AppStorage(SettingsKeys.skipBackwardInterval) private var globalSkipBackwardInterval: Double = 15
+    @AppStorage(SettingsKeys.skipForwardInterval) private var globalSkipForwardInterval: Double = 30
+    // Batch 499 (REVIEW 2026-11-11 F22): the stored values are the globals; the per-book override
+    // (JSON string, so a change re-renders this view) is applied in the computed pair below.
+    @AppStorage(SettingsKeys.perBookSkipIntervals) private var perBookSkipJSON: String = ""
+    private var effectiveSkip: SkipIntervals {
+        SkipIntervals.effective(json: perBookSkipJSON, itemId: playerViewModel.currentBook?.id,
+                                globalBack: globalSkipBackwardInterval, globalForward: globalSkipForwardInterval)
+    }
+    private var skipBackwardInterval: Double { effectiveSkip.back }
+    private var skipForwardInterval: Double { effectiveSkip.forward }
 
     // HIG audit 2026-09-17 M6: title, time-left and the big transport circles were fixed
     // `.system(size:)` literals that never grew with Dynamic Type — the one screen where

@@ -1,5 +1,8 @@
 import SwiftUI
 import UniformTypeIdentifiers
+import CoreImage
+import CoreImage.CIFilterBuiltins
+import UIKit
 
 /// Account & Security page — servers, saved accounts, connection import/export,
 /// reverse-proxy headers, and the two security trade-off toggles ("Stay signed in",
@@ -22,6 +25,10 @@ struct AccountSecuritySettingsView: View {
     @State private var signOutPlan: AuthViewModel.SignOutPlan?
     @State private var showRemoveAllConfirmation = false
     @State private var showAddServer = false
+    /// Batch 499 (REVIEW 2026-11-11 F26): the Share Server sheet, and the inbox a `shelfhead://addserver`
+    /// link fills when it arrives while signed in.
+    @State private var showShareServer = false
+    @State private var addServerRequest = AddServerRequestInbox.shared
     /// Connection export/import (server URL + username only — see `ConnectionExport`).
     @State private var exportPayload: SharePayload?
     @State private var showImportPicker = false
@@ -279,6 +286,20 @@ struct AccountSecuritySettingsView: View {
                 }
                 .disabled(authViewModel.accounts.isEmpty)
                 .settingsRowAnchor(SettingsRow.importExport)
+
+                // Batch 499 (REVIEW 2026-11-11 F26): a link or QR that opens Add Server prefilled.
+                Button {
+                    showShareServer = true
+                } label: {
+                    HStack {
+                        Image(systemName: "qrcode")
+                            .foregroundStyle(Color.shelfAmberText)
+                            .frame(width: 24)
+                        Text("Share Server…")
+                            .foregroundStyle(Color.shelfCream)
+                    }
+                }
+                .disabled(authViewModel.accounts.isEmpty)
 
                 Button {
                     showImportPicker = true
@@ -666,6 +687,12 @@ struct AccountSecuritySettingsView: View {
                 }
             }
         }
+        // Batch 499 (F26): Share Server and the `shelfhead://addserver` prefill, in their own
+        // modifier so this chain still type-checks in reasonable time.
+        .modifier(ServerLinkPresentation(showShareServer: $showShareServer,
+                                         prefillConnection: $prefillConnection,
+                                         addServerRequest: addServerRequest,
+                                         authViewModel: authViewModel))
         .sheet(item: $prefillConnection) { conn in
             AddServerView(prefillServerURL: conn.serverURL, prefillUsername: conn.username)
         }
@@ -878,5 +905,121 @@ struct ServerToolsSettingsSection: View {
             RetroSectionHeader(title: "Server Tools")
         }
         .listRowBackground(Color.shelfCard)
+    }
+}
+
+
+// MARK: - Share Server (Batch 499, REVIEW 2026-11-11 F26)
+
+/// A QR code and a Share button for a `shelfhead://addserver` link (see `ServerShareLink`): the
+/// address and, if chosen, the username. Never a password, token or custom header. A family
+/// member scans the code with the Camera app or taps the link, and Add Server opens prefilled.
+///
+/// QR from Core Image's `CIFilter.qrCodeGenerator()` (`message` data + `correctionLevel`; iOS 13+;
+/// developer.apple.com/documentation/coreimage/cifilter-swift.class/qrcodegenerator()).
+struct ShareServerSheet: View {
+    let accounts: [ServerAccount]
+    let currentAccountId: String?
+    @Environment(\.dismiss) private var dismiss
+    @State private var selectedId: String?
+    @State private var includeUsername = true
+
+    private var account: ServerAccount? {
+        accounts.first { $0.id == (selectedId ?? currentAccountId) } ?? accounts.first
+    }
+
+    private var link: URL? {
+        account.flatMap { ServerShareLink.url(serverURL: $0.serverURL, username: $0.username, includeUsername: includeUsername) }
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if accounts.count > 1 {
+                    Section {
+                        Picker("Server", selection: Binding(
+                            get: { account?.id ?? "" }, set: { selectedId = $0 })) {
+                            ForEach(accounts) { Text(verbatim: "\($0.displayHost) · \($0.username)").tag($0.id) }
+                        }
+                    }
+                    .listRowBackground(Color.shelfCard)
+                }
+                Section {
+                    if let link, let image = Self.qrImage(for: link.absoluteString) {
+                        VStack(spacing: 12) {
+                            // QR codes need dark modules on a light ground in every appearance.
+                            Image(uiImage: image)
+                                .interpolation(.none)
+                                .resizable()
+                                .scaledToFit()
+                                .frame(maxWidth: 240)
+                                .padding(12)
+                                .background(Color.white, in: RoundedRectangle(cornerRadius: 12))
+                                .accessibilityLabel("QR code for adding this server")
+                            if let account {
+                                Text(verbatim: account.displayHost)
+                                    .foregroundStyle(Color.shelfCream)
+                            }
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 8)
+                        Toggle("Include username", isOn: $includeUsername)
+                        ShareLink(item: link) {
+                            Label("Share Link", systemImage: "square.and.arrow.up")
+                        }
+                    } else {
+                        Text("This server's address can't be shared as a link.")
+                            .foregroundStyle(Color.shelfMuted)
+                    }
+                } footer: {
+                    Typo.supporting(Text("The link holds the server address and, if included, the username only. It never contains a password. Whoever opens it still signs in with their own."))
+                        .foregroundStyle(Color.shelfMuted)
+                }
+                .listRowBackground(Color.shelfCard)
+            }
+            .scrollContentBackground(.hidden)
+            .background(Color.shelfBackground.ignoresSafeArea())
+            .navigationTitle("Share Server")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Done") { dismiss() }
+                        .monochromeToolbarItem()
+                }
+            }
+        }
+        .tint(Color.shelfAmberText)
+    }
+
+    /// A crisp (nearest-neighbour scaled) QR for `text`, or nil if Core Image can't make one.
+    static func qrImage(for text: String) -> UIImage? {
+        let filter = CIFilter.qrCodeGenerator()
+        filter.message = Data(text.utf8)
+        filter.correctionLevel = "M"
+        guard let output = filter.outputImage else { return nil }
+        let scaled = output.transformed(by: CGAffineTransform(scaleX: 8, y: 8))
+        guard let cg = CIContext().createCGImage(scaled, from: scaled.extent) else { return nil }
+        return UIImage(cgImage: cg)
+    }
+}
+
+/// Batch 499 (REVIEW 2026-11-11 F26): the Share Server sheet, and a `shelfhead://addserver` link that
+/// opened Settings here becoming a prefilled Add Server (never a password; the form's own checks still run).
+private struct ServerLinkPresentation: ViewModifier {
+    @Binding var showShareServer: Bool
+    @Binding var prefillConnection: ExportedConnection?
+    let addServerRequest: AddServerRequestInbox
+    let authViewModel: AuthViewModel
+
+    func body(content: Content) -> some View {
+        content
+            .sheet(isPresented: $showShareServer) {
+                ShareServerSheet(accounts: authViewModel.accounts, currentAccountId: authViewModel.currentAccountId)
+            }
+            .onChange(of: addServerRequest.pending, initial: true) { _, request in
+                guard let request else { return }
+                addServerRequest.pending = nil
+                prefillConnection = request
+            }
     }
 }

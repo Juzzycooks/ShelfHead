@@ -73,13 +73,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "ShelfHead connects to your Audiobookshelf server, which may be on your local network."
+            "value" : "ShelfHead connects to your Audiobookshelf server, which may be on your local network, and sends downloaded books between your own nearby devices."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "machine_translated",
-            "value" : "ShelfHead 会连接到你的 Audiobookshelf 服务器，该服务器可能位于你的本地网络中。"
+            "value" : "ShelfHead 会连接到你的 Audiobookshelf 服务器（该服务器可能位于你的本地网络中），并在你自己的附近设备之间传送已下载的图书。"
           }
         }
       }
