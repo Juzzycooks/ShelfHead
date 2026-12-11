@@ -346,6 +346,9 @@ struct MainTabView: View {
     /// iPhone Duo (§3): the split view's top column once collapsed (outer display). Follows
     /// `libraryDetailItem`, and the system writes `.sidebar` back when Back pops the book.
     @State private var libraryCompactColumn: NavigationSplitViewColumn = .sidebar
+    /// Batch 509: the newest link route, so a book/series/author link still resolving over the
+    /// network can't land after (and undo) a link that arrived later. See `LinkRouteSequence`.
+    @State private var linkRoutes = LinkRouteSequence()
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var downloadManager = DownloadManager.shared
     /// S1 (REVIEW_2026-08-20_UI_SECURITY.md): same singleton `ContentView` reads to decide
@@ -736,11 +739,13 @@ struct MainTabView: View {
             // needs to provide one here instead — matching every other tab in this
             // `ZStack`.
             // Batch 482: bound to `settingsPath` (as on the modern path) so an accepted invite can open Household.
-            // iPad on iOS 17-25: Settings rows stop at a readable 720pt, centred (Home's hero is
-            // capped in `HomeView`, Stats caps itself, Library's grid adapts to the width).
+            // iPad on iOS 17-25: Settings rows stop at a readable 720pt, centred, through each
+            // page's own `.readableListColumn()` (Batch 504), as on the iOS 26 path. Batch 507:
+            // the stack no longer takes an outer `.frame(maxWidth: 720)`, which shrank the List's
+            // scroll view and left dead, non-scrolling margins and a background that stopped at
+            // the column. (Home's hero is capped in `HomeView`, Stats caps itself, Library's grid
+            // adapts to the width.)
             NavigationStack(path: $settingsPath) { SettingsView(bottomInset: barHeight) }.environment(\.shelfTabIndex, 3).id("settings-\(settingsReset)")
-                .frame(maxWidth: 720)
-                .frame(maxWidth: .infinity)
                 .opacity(selectedTab == 3 ? 1 : 0).allowsHitTesting(selectedTab == 3)
                 .accessibilityHidden(selectedTab != 3)
         }
@@ -1267,6 +1272,17 @@ struct MainTabView: View {
                bottomInset: otherToastInset,
                action: ToastAction(label: "Undo") { downloadManager.undoPendingAutoDelete() })
         .toast(message: $playerViewModel.infoMessage, style: .success, duration: 2, bottomInset: otherToastInset)
+        // Batch 509: a bookmark change the server refused for good (a queued change dropped at
+        // sync, or a save from the Lock Screen, CarPlay or Undo that has nowhere else to say so).
+        .toast(message: Binding(get: { BookmarkSyncService.shared.notice },
+                                set: { BookmarkSyncService.shared.notice = $0 }),
+               duration: 6, bottomInset: otherToastInset)
+        // Batch 506: a Listening Profile switch (player menu or Settings) names what it changed and
+        // is undoable for 6 s; Undo goes back to the profile that was active before.
+        .toast(message: Binding(get: { ListeningProfileManager.shared.switchConfirmation },
+                                set: { ListeningProfileManager.shared.switchConfirmation = $0 }),
+               style: .info, duration: 6, bottomInset: toastBottomInset,
+               action: ToastAction(label: "Undo") { ListeningProfileManager.shared.undoLastSwitch() })
         // Library contract: a failed background refresh is a non-blocking toast; the
         // blocking `errorAlert` below stays for `errorMessage` (a failed first load).
         .toast(message: $libraryViewModel.refreshFailureMessage, duration: 4, bottomInset: otherToastInset)
@@ -1287,7 +1303,7 @@ struct MainTabView: View {
         // not a toast — it blocks what the listener just asked for, and an alert is announced
         // by VoiceOver and waits to be read. Offline/cellular guard messages stay toasts.
         // Batch 495 (REVIEW 2026-11-11 P4): the same alert carries the lost-stream notice, titled for it.
-        .errorAlert(title: playerViewModel.failureIsLostStream ? "Playback Stopped" : "Can't Start Playback", message: Binding(
+        .errorAlert(title: playerViewModel.failureIsLostStream ? "Playback Stopped" : "Can\u{2019}t Start Playback", message: Binding(
             // Stands down while Driving Mode's full-screen cover is up: an alert can't
             // present under it, and a failed presentation clears the message (UX-4), so
             // Driving Mode shows the failure itself with its own Try Again (fourth run).
@@ -1325,7 +1341,7 @@ struct MainTabView: View {
         .sheet(isPresented: $showUploadSheet) {
             UploadSheet(onOpenLibrary: { _ in selectedTab = 1 })
         }
-        .alert("Progress Doesn't Match", isPresented: Binding(
+        .alert("Progress Doesn\u{2019}t Match", isPresented: Binding(
             get: { downloadManager.pendingProgressConflict != nil },
             set: { if !$0 { downloadManager.pendingProgressConflict = nil } }
         ), presenting: downloadManager.pendingProgressConflict) { conflict in
@@ -1445,6 +1461,9 @@ struct MainTabView: View {
     /// keeps the "act now" and "act after unlock" paths identical rather than duplicating
     /// the switch.
     private func handleDeepLink(_ url: URL) {
+        // Batch 509: every link supersedes one still resolving (before the lock gate too, so a
+        // stale one can't overwrite this link's queued `pendingAction` either).
+        linkRoutes.begin()
         guard !appLock.isLocked else {
             appLock.pendingAction = .deepLink(url)
             return
@@ -1599,8 +1618,12 @@ struct MainTabView: View {
     /// full series (with its books), which only the series list carries, so it's found there:
     /// the copy Library already loaded, else the server's list a page at a time.
     private func openSeries(id: String, link: URL) {
+        let ticket = linkRoutes.begin()
         Task {
-            guard let series = await resolveSeries(id: id) else {
+            let resolved = await resolveSeries(id: id)
+            // Batch 509: a newer link arrived while this one resolved; it wins.
+            guard linkRoutes.isCurrent(ticket) else { return }
+            guard let series = resolved else {
                 linkFailureMessage = Self.linkTargetFailureMessage
                 return
             }
@@ -1614,6 +1637,7 @@ struct MainTabView: View {
     /// (case/diacritic-insensitive) in the loaded series list, then the server's list; with no
     /// match, no library or no server, it falls back to the search link (`SeriesNameRoute`).
     private func openSeries(named name: String, link: URL) {
+        let ticket = linkRoutes.begin()
         Task { @MainActor in
             var candidates: [Series]? = libraryViewModel.seriesLoaded ? libraryViewModel.seriesList : []
             var outcome = SeriesNameRoute.decide(name: name, candidateNames: candidates?.map { Self.names(of: $0) })
@@ -1621,6 +1645,8 @@ struct MainTabView: View {
                 candidates = await fetchAllSeries()
                 outcome = SeriesNameRoute.decide(name: name, candidateNames: candidates?.map { Self.names(of: $0) })
             }
+            // Batch 509: a newer link arrived while this one resolved; it wins.
+            guard linkRoutes.isCurrent(ticket) else { return }
             // Re-checked after the awaits, as `openSeries(id:)` does.
             guard !appLock.isLocked else { appLock.pendingAction = .deepLink(link); return }
             switch outcome {
@@ -1653,8 +1679,12 @@ struct MainTabView: View {
 
     /// Batch 490 (REVIEW 2026-11-11 F14): `shelfhead://author/<id>`.
     private func openAuthor(id: String, link: URL) {
+        let ticket = linkRoutes.begin()
         Task {
-            guard let author = await resolveAuthor(id: id) else {
+            let resolved = await resolveAuthor(id: id)
+            // Batch 509: a newer link arrived while this one resolved; it wins.
+            guard linkRoutes.isCurrent(ticket) else { return }
+            guard let author = resolved else {
                 linkFailureMessage = Self.linkTargetFailureMessage
                 return
             }
@@ -1780,8 +1810,12 @@ struct MainTabView: View {
     /// Batch 490 (REVIEW 2026-11-11 E1): falls back to the downloaded copy (offline, or the server
     /// is down), and says so when neither has it instead of doing nothing.
     private func openBook(id: String, playAt: Double? = nil, playLink: URL? = nil) {
+        // Batch 509 (iPad book link, theory-based): the fetch below can take a while, and a link,
+        // Handoff or Spotlight open that arrives meanwhile must not be undone when it finishes.
+        let ticket = linkRoutes.begin()
         Task {
             let fetched = await libraryViewModel.getItemDetail(itemId: id)
+            guard linkRoutes.isCurrent(ticket) else { return }
             guard let item = DeepLinkParser.resolvedBook(fetched: fetched,
                                                          downloaded: DownloadManager.shared.libraryItem(for: id)) else {
                 linkFailureMessage = String(localized: "Couldn\u{2019}t open that book. It may have been removed, or your server can\u{2019}t be reached.")
@@ -1880,6 +1914,7 @@ struct MainTabView: View {
                 handlePlayMediaActivity(activity)
             }
         case .openBookItem(let item, let playAt):
+            linkRoutes.begin()   // Batch 509: supersedes any link still resolving.
             Task { await finishOpeningBook(item: item, playAt: playAt) }
         }
     }
@@ -1967,6 +2002,30 @@ nonisolated enum PendingLinkRule {
 
     static func isFresh(receivedAt: Date, now: Date, maxAge: TimeInterval = maxAge) -> Bool {
         now.timeIntervalSince(receivedAt) <= maxAge
+    }
+}
+
+/// Batch 509 (iPad book link, HANDOFF "What's left" 2; theory-based, not reproduced): the newest
+/// link wins. `shelfhead://book/<id>`, `series/<id>`, `series?name=` and `author/<id>` resolve over
+/// the network before they navigate, and every other link acts at once, so a slow one used to land
+/// after a newer link and undo it: a series resolving after a book link cleared the book from
+/// Library's detail column (`showLibraryRoute`), and a book fetched after a `search`/`downloads`
+/// link reopened the old book. Each link (and Handoff, Spotlight and a replayed open) takes a
+/// ticket with `begin()`; a route that awaited acts only while `isCurrent(_:)` still holds.
+/// Pinned by `LinkRouteSequenceTests`.
+nonisolated struct LinkRouteSequence: Equatable {
+    private(set) var latest = 0
+
+    /// Starts a new route and returns its ticket. Any older ticket stops being current.
+    @discardableResult
+    mutating func begin() -> Int {
+        latest &+= 1
+        return latest
+    }
+
+    /// Whether the route holding `ticket` may still act: no newer route has begun since.
+    func isCurrent(_ ticket: Int) -> Bool {
+        ticket == latest
     }
 }
 

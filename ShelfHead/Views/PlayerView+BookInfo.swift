@@ -31,7 +31,7 @@ extension PlayerView {
             }
             .buttonStyle(.plain)
             .disabled(playerViewModel.currentBook == nil)
-            .accessibilityHint("Opens the book's details")
+            .accessibilityHint("Opens the book\u{2019}s details")
 
             Typo.metadata(Text(playerViewModel.currentBook?.authorName ?? ""))
                 .foregroundStyle(Color.shelfMuted)

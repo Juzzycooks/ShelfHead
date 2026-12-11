@@ -31,7 +31,7 @@ struct ProfilePickerView: View {
             ScrollView {
                 VStack(spacing: 28) {
                     // Batch 490 (REVIEW 2026-11-11 V4): the page-title role and ink token.
-                    Typo.pageTitle(Text("Who's listening?"))
+                    Typo.pageTitle(Text("Who\u{2019}s listening?"))
                         .foregroundStyle(Color.shelfCream)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
@@ -113,7 +113,7 @@ struct ProfilePickerView: View {
         .disabled(showsSpinner)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Text(verbatim: account.username))
-        .accessibilityHint(Text(kid == nil ? "Switches to this account" : "Switches to this child's account"))
+        .accessibilityHint(Text(kid == nil ? "Switches to this account" : "Switches to this child\u{2019}s account"))
     }
 
     private func choose(_ account: ServerAccount) async {
@@ -128,7 +128,7 @@ struct ProfilePickerView: View {
             tappedAccountId: account.id, tappedIsKid: store.isKid(account.id),
             anyKidSaved: store.hasAnyKid, openedInSession: onCancel != nil)
         if gated {
-            let ok = await ParentGate.authenticate(reason: String(localized: "Open a grown-up's account", comment: "Reason shown in the Face ID / passcode prompt when leaving a child's profile"))
+            let ok = await ParentGate.authenticate(reason: String(localized: "Open a grown-up\u{2019}s account", comment: "Reason shown in the Face ID / passcode prompt when leaving a child's profile"))
             guard ok else { return }
         }
         if account.id == AccountStore.currentAccountId, authViewModel.isAuthenticated {

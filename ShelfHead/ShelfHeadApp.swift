@@ -213,6 +213,9 @@ struct ShelfHeadApp: App {
         // system's periodic refresh, so "Hey Siri, Play ShelfHead" runs the intent
         // instead of offering to create a shortcut.
         ShelfHeadShortcuts.updateAppShortcutParameters()
+        // Batch 505 (scan 2026-12-11 W11): also covers a CarPlay/Siri launch with no window,
+        // which never reaches `.active`; starts the first-play-of-the-day hook. No-op when off.
+        NotificationManager.refreshDailyReminderIfEnabled()
         // Trim the disk cover cache (F3) if it's grown past its cap. Cheap directory
         // walk, but off-main and low-priority since it's not needed for anything on
         // the critical launch path.
@@ -284,6 +287,9 @@ struct ShelfHeadApp: App {
                 // Polish pass (J2-12): `ContentView`'s `.task` also starts polling on a cold
                 // launch; `ReachabilityPollGate` lets only the first of the two through.
                 ReachabilityPollGate.start()
+                // Batch 505 (scan 2026-12-11 W11): skip today's reminder if there's been
+                // listening today, and name the current book. No-op when the reminder is off.
+                NotificationManager.refreshDailyReminderIfEnabled()
             @unknown default:
                 break
             }

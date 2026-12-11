@@ -83,7 +83,7 @@ struct ChapterListSheet: View {
                             icon: "list.bullet",
                             title: LocalizedStringResource("No chapters"),
                             subtitle: Chapter.droppedChapterNote(count: droppedChapterCount).map(LocalizedStringResource.verbatim)
-                                ?? LocalizedStringResource("This book doesn't include chapter markers.", comment: "Empty state in the chapter list for a book with no chapters")
+                                ?? LocalizedStringResource("This book doesn\u{2019}t include chapter markers.", comment: "Empty state in the chapter list for a book with no chapters")
                         )
                         suggestionFooter
                             .padding(.bottom, Space.l)
@@ -295,14 +295,14 @@ struct ChapterListSheet: View {
                     Button {
                         confirmReset = true
                     } label: {
-                        Text("Use the Book's Chapters")
+                        Text("Use the Book\u{2019}s Chapters")
                             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     }
                     .tint(Color.shelfAmberText)
                 }
                 .padding(.horizontal, Space.xl)
-                .confirmationDialog("Use the book's own chapters?", isPresented: $confirmReset, titleVisibility: .visible) {
-                    Button("Use the Book's Chapters", role: .destructive) {
+                .confirmationDialog("Use the book\u{2019}s own chapters?", isPresented: $confirmReset, titleVisibility: .visible) {
+                    Button("Use the Book\u{2019}s Chapters", role: .destructive) {
                         Haptics.selection()
                         ChapterOverrideStore.delete(itemId: context.itemId)
                     }
@@ -332,12 +332,13 @@ struct BookmarksSheet: View {
     @Environment(PlayerViewModel.self) private var playerViewModel
     @Environment(\.dismiss) private var dismiss
     @State private var isAdding = false
-    @State private var showNotePrompt = false
-    @State private var noteText = ""
-    // S3 (REVIEW_2026-09-04_UI.md): the moment being bookmarked, captured when the
-    // button is tapped rather than re-read live when Save fires — otherwise a slow
-    // typist ends up bookmarking wherever playback drifted to while they typed.
-    @State private var pendingBookmarkTime: Double = 0
+    // Batch 505 (scan 2026-12-11 P1): the button saves at once, so there's no title prompt
+    // any more (it cost four steps for a titled bookmark). The confirmation toast below offers
+    // "Add Title", which opens the Edit Bookmark sheet on the new row.
+    @State private var addedMessage: String?
+    /// Batch 509: why a save from this sheet was refused (shown as an error toast in the sheet).
+    @State private var addFailedMessage: String?
+    @State private var addedBookmark: AudioBookmark?
     // S5 (REVIEW_2026-09-04_UI.md): the bookmark currently being renamed from this
     // sheet's context menu / swipe action.
     @State private var editingBookmark: AudioBookmark?
@@ -361,10 +362,6 @@ struct BookmarksSheet: View {
     // R9 (REVIEW_2026-09-04_UI.md): the button behind this sheet shows chapter-relative
     // time once chapter data exists (pass 1 made the scrubber chapter-relative) — this
     // label keeps the sheet from disagreeing with that by showing whole-book time.
-    /// Critique 2026-10-06 (clarify): the Add Bookmark field. Its text is saved as the
-    /// bookmark's server title, so it is labelled as one (it said "Note (optional)", then Edit
-    /// Bookmark showed it under "Title" beside a separate local Note).
-    static var addFieldPlaceholder: String { String(localized: "Title (optional)", comment: "Placeholder in the Add Bookmark text field") }
 
     static func momentLabel(time: Double, chapter: Chapter?) -> String {
         if let chapter {
@@ -387,9 +384,7 @@ struct BookmarksSheet: View {
 
                 VStack(spacing: 0) {
                     Button {
-                        noteText = ""
-                        pendingBookmarkTime = playerViewModel.currentTime // S3 (REVIEW_2026-09-04_UI.md)
-                        showNotePrompt = true
+                        addBookmarkNow()
                     } label: {
                         HStack {
                             Image(systemName: "bookmark.fill")
@@ -415,6 +410,7 @@ struct BookmarksSheet: View {
                         .shelfButtonStyle()
                     }
                     .disabled(isAdding)
+                    .accessibilityHint("Saves now. You can add a title afterwards.")
                     .padding(16)
 
                     // LS-9 (docs/design-review.md): a bookmarks list that's still empty
@@ -518,6 +514,14 @@ struct BookmarksSheet: View {
             // Critique 2026-10-06 (harden): the sheet hosts its own Undo toast, so it shows
             // above the sheet rather than behind it on the player.
             .bookmarkUndoToast(bookmarkUndo) { await playerViewModel.loadBookmarks() }
+            // Batch 505 (P1): confirms the save inside the sheet (the player's own toast sits
+            // behind it), with "Add Title" when the new row can be found. 6 s, and it persists
+            // under VoiceOver, like the sheet's Undo toast (`toast(action:)`).
+            .toast(message: $addFailedMessage, duration: 6)
+            .toast(message: $addedMessage, style: .success, duration: 6,
+                   action: addedBookmark.map { bookmark in
+                       ToastAction(label: "Add Title") { openEditor(for: bookmark) }
+                   })
             .navigationTitle("Bookmarks")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -541,34 +545,10 @@ struct BookmarksSheet: View {
             .task(id: playerViewModel.currentBook?.id) { await playerViewModel.loadBookmarks() }
             .sheet(item: $exportPayload) { payload in ActivityView(items: [payload.url]) }
             // CO-7 pilot (Batch 353): amber stays on the sheet's own controls (context-menu
-            // glyphs, the loading spinner) via the inner tint; the alert's Save and Cancel
-            // take the outer neutral tint. See `systemChromeTint()`.
+            // glyphs, the loading spinner) via the inner tint; what's presented below (Edit
+            // Bookmark) takes the outer neutral tint. See `systemChromeTint()`. (Batch 505:
+            // the Add Bookmark alert that sat here is gone; the button saves at once.)
             .tint(Color.shelfAmberText)
-            .alert("Add Bookmark", isPresented: $showNotePrompt) {
-                // Critique 2026-10-06 (clarify): this text is saved as the bookmark's title (Edit
-                // Bookmark shows it under "Title", beside a separate local Note), so say so.
-                TextField(BookmarksSheet.addFieldPlaceholder, text: $noteText)
-                Button("Save") {
-                    isAdding = true
-                    Task {
-                        // S3 (REVIEW_2026-09-04_UI.md): use the time captured when the
-                        // button was tapped, not whatever `currentTime` drifted to while
-                        // the note prompt was open.
-                        // Critique 2026-10-06 (harden): the haptic fired whatever happened;
-                        // now only when the save actually returned (nil = no current book),
-                        // like the long-press path.
-                        if await playerViewModel.addBookmark(at: pendingBookmarkTime, note: noteText) != nil {
-                            Haptics.success()
-                        }
-                        noteText = ""
-                        isAdding = false
-                    }
-                }
-                Button("Cancel", role: .cancel) { noteText = "" }
-            } message: {
-                // R9 (REVIEW_2026-09-04_UI.md): same chapter-relative form as the button.
-                Text("Bookmarking \(Self.momentLabel(time: pendingBookmarkTime, chapter: playerViewModel.currentChapter))")
-            }
             .systemChromeTint()
             // S5 (REVIEW_2026-09-04_UI.md), extended to a two-field sheet: an alert can't
             // comfortably hold both the server title and a longer local note.
@@ -616,6 +596,64 @@ struct BookmarksSheet: View {
         bookmarkUndo.delete(bookmark) { await playerViewModel.loadBookmarks() }
     }
 
+    /// Batch 505 (scan 2026-12-11 P1): saves a bookmark at once, at the moment the button was
+    /// tapped. S3's protection holds: the time and chapter are captured here, before the save
+    /// awaits, so nothing drifts while it runs. The title defaults as the long-press path's
+    /// does; "Add Title" on the toast (or Edit on the row) names it afterwards.
+    private func addBookmarkNow() {
+        let time = playerViewModel.currentTime
+        let chapter = playerViewModel.currentChapter
+        isAdding = true
+        Task {
+            let result = await playerViewModel.addBookmark(at: time)
+            isAdding = false
+            // No book → no save → no confirmation (critique 2026-10-05, second run).
+            guard let result else {
+                // Batch 509: a save the server refused posts its reason on the root toast,
+                // which this sheet covers. Show it here instead.
+                if let reason = playerViewModel.errorMessage {
+                    playerViewModel.errorMessage = nil
+                    Haptics.error()
+                    addFailedMessage = reason
+                }
+                return
+            }
+            Haptics.success()
+            // `QuickBookmarkTip` (long press on the player's Bookmarks tool) waits for this.
+            if !QuickBookmarkTip.quickBookmarkUsed { QuickBookmarkTip.sheetBookmarkCount += 1 }
+            addedBookmark = Self.bookmark(near: time, in: playerViewModel.bookmarks)
+            addedMessage = Self.addedMessage(result: result, time: time, chapter: chapter)
+        }
+    }
+
+    /// Batch 505 (P1): the toast after a save from this sheet. Synced: the player's
+    /// "Bookmarked ‹moment›". Queued offline: the view model's own "will sync" line, which it
+    /// also posts on the player, where this sheet would hide it. Pure, pinned by a test.
+    static func addedMessage(result: PlayerViewModel.BookmarkSaveResult, time: Double, chapter: Chapter?) -> String {
+        switch result {
+        case .synced:
+            return String(localized: "Bookmarked \(momentLabel(time: time, chapter: chapter))", comment: "Toast after a bookmark is saved. %@ is the moment, e.g. '12:44 · Chapter 3'")
+        case .queued:
+            return String(localized: "Bookmark saved — will sync when you\u{2019}re back online", comment: "Toast when a bookmark is queued offline")
+        }
+    }
+
+    /// Batch 505 (P1): the just-saved bookmark in the reloaded list, so "Add Title" edits the
+    /// right row. The server may store a fractional time, so it's the nearest within half a
+    /// second; nil (no "Add Title") when none is that close. Pure, pinned by a test.
+    nonisolated static func bookmark(near time: Double, in bookmarks: [AudioBookmark]) -> AudioBookmark? {
+        bookmarks
+            .filter { abs($0.time - time) <= 0.5 }
+            .min { abs($0.time - time) < abs($1.time - time) }
+    }
+
+    /// Opens Edit Bookmark on `bookmark`, as the row's Edit action does.
+    private func openEditor(for bookmark: AudioBookmark) {
+        editingBookmark = bookmark
+        editNoteText = bookmark.title
+        editNoteBody = notesStore.note(for: bookmark) ?? ""
+    }
+
     /// Critique 2026-10-06 (harden): the sheet used to close before the save returned, and
     /// buzzed success whatever happened. Now it waits: a synced or queued save (the view
     /// model posts its own "will sync" message for a queued one) keeps the local note,
@@ -634,10 +672,12 @@ struct BookmarksSheet: View {
                 editingBookmark = nil
             } else {
                 Haptics.error()   // Batch 495 (V7)
-                editSaveError = BookmarkEditFeedback.failureMessage
+                // Batch 509: the server's refusal, when that's why, rather than "check you're signed in".
+                let failure = playerViewModel.bookmarkEditRejectionMessage ?? BookmarkEditFeedback.failureMessage
+                editSaveError = failure
                 // Critique 2026-10-06 (polish): the message appears below the editor, out
                 // of VoiceOver focus (the Save button keeps it), so it's announced too.
-                AccessibilityNotification.Announcement(BookmarkEditFeedback.failureMessage).post()
+                AccessibilityNotification.Announcement(failure).post()
             }
         }
     }
@@ -661,7 +701,13 @@ struct BookmarksSheet: View {
 
 struct QueueSheet: View {
     @Environment(PlayerViewModel.self) private var playerViewModel
+    // Batch 505 (P6): for `nextInSeries(after:)`, as Book Detail's menu uses it.
+    @Environment(LibraryViewModel.self) private var libraryViewModel
     @Environment(\.dismiss) private var dismiss
+    // Batch 505 (P6): the "Queue Next in Series" lookup is a server round trip; this keeps a
+    // second tap from starting a second one, and the miss notice is said inside the sheet.
+    @State private var isFindingNextInSeries = false
+    @State private var seriesNotice: String?
     /// Presented from a queue row's "View Book Details" action — the queue itself only
     /// ever showed cover/title/author before, with no way to check a book's description,
     /// duration, or series context before deciding whether to keep it queued.
@@ -684,9 +730,22 @@ struct QueueSheet: View {
                 Color.shelfBackground.ignoresSafeArea()
 
                 if playerViewModel.upNext.isEmpty {
-                    EmptyStateView(icon: "text.line.first.and.arrowtriangle.forward",
-                                   title: LocalizedStringResource("Nothing queued"),
-                                   subtitle: LocalizedStringResource("Open another book, tap More options, then choose Up Next to line it up."))
+                    // Batch 505 (scan 2026-12-11 P6): the empty queue offered nothing to do. When
+                    // the book playing is in a series, it offers the next one, the same lookup
+                    // and miss handling as Book Detail's "Queue Next in Series".
+                    if let book = playerViewModel.currentBook,
+                       Self.offersQueueNextInSeries(seriesName: book.seriesName, isPodcast: book.isPodcast) {
+                        EmptyStateView(icon: "text.line.first.and.arrowtriangle.forward",
+                                       title: LocalizedStringResource("Nothing queued"),
+                                       subtitle: LocalizedStringResource("Queue the next book in this series, or open any book and choose Up Next from its More options."),
+                                       actionTitle: LocalizedStringResource("Queue Next in Series")) {
+                            queueNextInSeries(after: book)
+                        }
+                    } else {
+                        EmptyStateView(icon: "text.line.first.and.arrowtriangle.forward",
+                                       title: LocalizedStringResource("Nothing queued"),
+                                       subtitle: LocalizedStringResource("Open another book, tap More options, then choose Up Next to line it up."))
+                    }
                 } else {
                     List {
                         // Batch 490 (REVIEW 2026-11-11 P9): the footer says when the queue plays.
@@ -770,6 +829,8 @@ struct QueueSheet: View {
                    action: ToastAction(label: "Undo") { playerViewModel.undoQueueRemoval() })
             // The offer belongs to this sheet; don't bring it back on the next open.
             .onDisappear { playerViewModel.queueRemovalUndoMessage = nil }
+            // Batch 505 (P6): "Queue Next in Series" found nothing (Book Detail's wording).
+            .toast(message: $seriesNotice, style: .info)
             .navigationTitle("Up Next")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -803,9 +864,32 @@ struct QueueSheet: View {
                     playerViewModel.clearQueue()
                 }
             } message: {
-                Text("Removes every queued book. Your listening progress isn't affected.")
+                Text("Removes every queued book. Your listening progress isn\u{2019}t affected.")
             }
             .systemChromeTint()
+        }
+    }
+
+    /// Batch 505 (P6): the empty queue offers "Queue Next in Series" for a book with a series
+    /// name, the condition Book Detail's menu uses; never for a podcast. Pure, for tests.
+    nonisolated static func offersQueueNextInSeries(seriesName: String?, isPodcast: Bool) -> Bool {
+        guard !isPodcast, let seriesName else { return false }
+        return !seriesName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// Batch 505 (P6): mirrors `BookDetailView`'s menu action. A hit goes through
+    /// `addToQueue`, so the list replaces this empty state; a miss says so here.
+    private func queueNextInSeries(after book: LibraryItem) {
+        guard !isFindingNextInSeries else { return }
+        isFindingNextInSeries = true
+        Haptics.selection()
+        Task {
+            if let next = await libraryViewModel.nextInSeries(after: book) {
+                playerViewModel.addToQueue(next)
+            } else {
+                seriesNotice = BookDetailView.noNextInSeriesNotice
+            }
+            isFindingNextInSeries = false
         }
     }
 
@@ -816,9 +900,160 @@ struct QueueSheet: View {
     }
 }
 
-// MARK: - Chapter Skip Sheet (per-book override of the timed chapter skip)
+// MARK: - Explore the Story explainer (Batch 504)
 
-/// Per-book override for Settings > Playback > Skip at Chapter Start / End. "Use default"
+/// Batch 504: opened from the player's ⋯ menu when a book has no transcript yet. Says what a
+/// transcript unlocks and that it is made on this device, and offers the same Transcribe
+/// action as Book Detail's Transcript row. Nothing starts until the button is tapped.
+///
+/// Batch 507: Transcripts defaults to off, and the ⋯ menu now offers this sheet either way.
+/// With it off, the sheet says so and its one button turns Transcripts on and transcribes this
+/// book. It never turns on Transcribe While Charging: other books are only transcribed if the
+/// listener turns that on in Settings › Transcripts.
+struct ExploreStorySheet: View {
+    let request: ExploreStoryRequest
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var center = TranscriptionCenter.shared
+    /// Batch 507: live, so the off notice and the button title follow the setting.
+    @AppStorage(SettingsKeys.transcriptsEnabled) private var transcriptsEnabled = false
+
+    private var state: TranscriptionCenter.ItemState { center.state(for: request.itemId) }
+
+    /// Batch 507: what the Transcribe button does.
+    enum TranscribeAction: Equatable {
+        /// Transcripts is on: transcribe this book (`transcribeNow`).
+        case transcribe
+        /// Transcripts is off: turn it on (only it), then transcribe this book.
+        case turnOnAndTranscribe
+        /// This device can't transcribe; `transcribeNow` would do nothing, so nothing is changed.
+        case unavailable
+    }
+
+    /// Batch 507: pure, for tests (`ExploreStoryAndQueueRequeueTests`).
+    static func transcribeAction(transcriptsEnabled: Bool, canTranscribe: Bool) -> TranscribeAction {
+        guard canTranscribe else { return .unavailable }
+        return transcriptsEnabled ? .transcribe : .turnOnAndTranscribe
+    }
+
+    private var action: TranscribeAction {
+        Self.transcribeAction(transcriptsEnabled: transcriptsEnabled, canTranscribe: center.canTranscribe)
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    Text("A transcript lets you search this book, read it as it plays, catch up with Previously On or I Zoned Out, and look things up with X-Ray and Ask the Book.")
+                    Text("It is made on this device from the downloaded audio. That takes a while and uses some battery and storage, so it only starts when you ask.")
+                }
+                .foregroundStyle(Color.shelfCream)
+                .listRowBackground(Color.shelfCard)
+
+                // Batch 507: say plainly that the setting is off and what the button will change.
+                if action == .turnOnAndTranscribe {
+                    Section {
+                        Text("Transcripts are turned off. The button below turns them on and transcribes this book only.")
+                        Text("To have your other downloaded books transcribed overnight while charging, turn that on in Settings › Transcripts.")
+                    }
+                    .foregroundStyle(Color.shelfCream)
+                    .listRowBackground(Color.shelfCard)
+                }
+
+                Section {
+                    status
+                }
+                .listRowBackground(Color.shelfCard)
+            }
+            .scrollContentBackground(.hidden)
+            .background(Color.shelfBackground.ignoresSafeArea())
+            .navigationTitle("Explore the Story")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    SheetCloseButton { dismiss() }.monochromeToolbarItem()
+                }
+                .shelfVisibilityPriority(.high)   // iPhone Duo (§2)
+            }
+        }
+    }
+
+    /// Follows the job live: the Transcribe button until one is asked for, then its progress.
+    @ViewBuilder private var status: some View {
+        switch state {
+        case .queued:
+            Label("Waiting to transcribe", systemImage: "clock")
+                .foregroundStyle(Color.shelfMuted)
+        case .running(let fraction):
+            let clamped = min(max(fraction, 0), 1)
+            let percent = Int((clamped * 100).rounded())
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Transcribing\u{2026} \(percent)%")
+                    .foregroundStyle(Color.shelfCream)
+                ProgressView(value: clamped)
+                    .tint(Color.shelfAmber)
+                Typo.fine(Text("You can close this. Transcribing carries on."))
+                    .foregroundStyle(Color.shelfMuted)
+            }
+            .accessibilityElement(children: .combine)
+        case .complete:
+            Label("Transcript ready", systemImage: "checkmark.circle.fill")
+                .foregroundStyle(Color.shelfMuted)
+        case .failed(let message):
+            VStack(alignment: .leading, spacing: 8) {
+                // DESIGN.md orange rule: orange glyph, cream sentence (as BookTranscriptRow).
+                Label {
+                    Text(verbatim: message).foregroundStyle(Color.shelfCream)
+                } icon: {
+                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.shelfOrange)
+                }
+                transcribeButton
+            }
+        case .notStarted, .paused:
+            transcribeButton
+        }
+    }
+
+    /// The same path as Book Detail: its row's Transcribe calls `transcribeNow`, and Book
+    /// Detail notes the book's language when it loads, which is noted here first.
+    /// Batch 507: with Transcripts off, the same tap first turns Transcripts on (and nothing
+    /// else), because `transcribeNow` does nothing while it is off. One explicit tap; the
+    /// overnight setting is left as it is.
+    private var transcribeButton: some View {
+        let action = self.action
+        return Button {
+            Haptics.selection()
+            switch action {
+            case .unavailable:
+                return
+            case .turnOnAndTranscribe:
+                transcriptsEnabled = true
+            case .transcribe:
+                break
+            }
+            center.noteBookLanguage(request.language, for: request.itemId)
+            center.transcribeNow(itemId: request.itemId, title: request.title)
+        } label: {
+            Group {
+                if action == .turnOnAndTranscribe {
+                    Label("Turn On Transcripts and Transcribe This Book", systemImage: "text.quote")
+                } else {
+                    Label("Transcribe This Book", systemImage: "text.quote")
+                }
+            }
+            .foregroundStyle(Color.shelfAmberText)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(action == .unavailable)
+    }
+}
+
+// MARK: - Skipping Sheet (per-book chapter skip and skip-button lengths)
+
+/// Batch 505 (P4): titled "Skipping" (was "Chapter Skip"); the type keeps its name.
+/// Per-book override for Settings > Playback > Skip at Chapter Start / End. "Use default timing"
 /// removes the override; turning it off seeds the override with the current default so
 /// nothing changes until a picker is touched. Every change is written immediately.
 struct ChapterSkipSheet: View {
@@ -894,21 +1129,17 @@ struct ChapterSkipSheet: View {
             ZStack {
                 Color.shelfBackground.ignoresSafeArea()
                 Form {
+                    // Batch 505 (scan 2026-12-11 P4): two titled sections, one per kind of
+                    // skipping, each with its own footer. The empty section that only carried
+                    // the "this book only" footer is gone; that line is the first footer now.
+                    // Same state, bindings and writes as before.
                     Section {
-                        Toggle("Use default", isOn: binding($useDefault) {
+                        Toggle("Use default timing", isOn: binding($useDefault) {
                             if !useDefault { start = defaults.start; end = defaults.end }
                         })
                         Typo.supporting(Text("Default: start \(ChapterSkip.label(defaults.start)) \u{00B7} end \(ChapterSkip.label(defaults.end))"))
                             .foregroundStyle(Color.shelfMuted)
-                    } footer: {
-                        if let bookTitle, !bookTitle.isEmpty {
-                            Text(bookTitle)
-                        }
-                    }
-                    .listRowBackground(Color.shelfCard)
-
-                    if !useDefault {
-                        Section {
+                        if !useDefault {
                             Picker("Chapter start", selection: binding($start)) {
                                 ForEach(ChapterSkip.options, id: \.self) { Text(ChapterSkip.label($0)).tag($0) }
                             }
@@ -916,17 +1147,21 @@ struct ChapterSkipSheet: View {
                                 ForEach(ChapterSkip.options, id: \.self) { Text(ChapterSkip.label($0)).tag($0) }
                             }
                         }
-                        .listRowBackground(Color.shelfCard)
-                    }
-
-                    Section {
+                    } header: {
+                        Text("Chapter start and end")
                     } footer: {
-                        Text("Applies to this book only \u{00B7} deliberate seeks never skip")
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Skips the seconds you choose at the start and end of every chapter. Applies to this book only \u{00B7} deliberate seeks never skip.")
+                            if let bookTitle, !bookTitle.isEmpty {
+                                Text(bookTitle)
+                            }
+                        }
                     }
+                    .listRowBackground(Color.shelfCard)
 
                     // Batch 499 (REVIEW 2026-11-11 F22): per-book skip button lengths.
                     Section {
-                        Toggle("Use default skip", isOn: skipBinding($skipUseDefault) {
+                        Toggle("Use default lengths", isOn: skipBinding($skipUseDefault) {
                             if !skipUseDefault {
                                 let g = SettingsStore.resolvedSkipIntervals(forItem: nil)
                                 skipBack = g.back; skipForward = g.forward
@@ -949,7 +1184,9 @@ struct ChapterSkipSheet: View {
                 }
                 .scrollContentBackground(.hidden)
             }
-            .navigationTitle("Chapter Skip")
+            // Batch 505 (scan 2026-12-11 P4): was "Chapter Skip", though the sheet also holds the
+            // skip buttons' lengths. Matches the player menu's "Skipping…".
+            .navigationTitle("Skipping")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -981,8 +1218,22 @@ struct SpeedSheet: View {
     @ScaledMetric(relativeTo: .largeTitle) private var stepperIconSizeMetric: CGFloat = 18
     private var stepperIconSize: CGFloat { min(stepperIconSizeMetric, 18 * 1.4) }
 
-    /// Quick presets, most-used first.
-    private let presets: [Double] = [0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0]
+    /// Quick presets, most-used first. Batch 505 (P7): static, so the player's long-press
+    /// Speed menu offers exactly the same list.
+    static let presets: [Double] = [0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0]
+
+    /// Batch 505 (P7): whether `preset` is the current rate, the grid's highlight and the
+    /// Speed menu's checkmark. Pure, pinned by `Batch505PlayerTests`.
+    static func isSelectedPreset(_ preset: Double, rate: Double) -> Bool {
+        abs(rate - preset) < 0.001
+    }
+
+    /// Batch 505 (P7): a preset picked from the Speed menu. Same as a grid tap here: a
+    /// multiplier chosen by hand leaves WPM mode, so the next book doesn't override it.
+    static func applyPreset(_ value: Double, to playerViewModel: PlayerViewModel) {
+        if SettingsStore.speedModeIsWPM { SettingsStore.speedModeIsWPM = false }
+        playerViewModel.setPlaybackRate(value)
+    }
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 4)
 
     private var rate: Double { Double(playerViewModel.playbackRate) }
@@ -1104,8 +1355,8 @@ struct SpeedSheet: View {
 
                 // Presets
                 LazyVGrid(columns: columns, spacing: 10) {
-                    ForEach(presets, id: \.self) { value in
-                        let selected = abs(rate - value) < 0.001
+                    ForEach(Self.presets, id: \.self) { value in
+                        let selected = Self.isSelectedPreset(value, rate: rate)
                         Button {
                             Haptics.selection()
                             leaveWPMMode()

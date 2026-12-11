@@ -181,6 +181,13 @@ actor PendingProgressQueue {
                   updatedAt: updatedAt, heldForConflict: held, conflictResolved: conflictResolved,
                   ebookLocation: ebookLocation, ebookProgress: ebookProgress)
         }
+
+        /// Batch 509: same entry under another scope (see `rescoped(_:aliases:)`).
+        func settingScope(_ newScope: String) -> Entry {
+            Entry(scope: newScope, itemId: itemId, currentTime: currentTime, duration: duration,
+                  updatedAt: updatedAt, heldForConflict: heldForConflict, conflictResolved: conflictResolved,
+                  ebookLocation: ebookLocation, ebookProgress: ebookProgress)
+        }
     }
 
     /// The server's own view of one item's progress, as `drain(...)` needs it: when the
@@ -354,6 +361,39 @@ actor PendingProgressQueue {
         return result
     }
 
+    /// Batch 509: re-files every entry whose scope is the raw side of a scope alias
+    /// (`ScopeAliases`, `[raw: adopted]`) under the adopted scope, then through `rekeyed(_:)`
+    /// so a collision with an entry already queued there keeps the newer one. Only reachable
+    /// on an install that signed in over the server's other scheme with a build before 509
+    /// and queued positions there: without this they could never match the active scope
+    /// again and would age out unsent. A no-op with no aliases. Pure.
+    nonisolated static func rescoped(_ entries: [String: Entry], aliases: [String: String]) -> [String: Entry] {
+        guard !aliases.isEmpty,
+              entries.values.contains(where: { aliases[$0.scope] != nil }) else { return entries }
+        var moved: [String: Entry] = [:]
+        moved.reserveCapacity(entries.count)
+        for (key, entry) in entries {
+            if let target = aliases[entry.scope], !target.isEmpty {
+                // A unique placeholder key; `rekeyed` files it under its canonical one.
+                moved["batch509|\(key)"] = entry.settingScope(target)
+            } else {
+                moved[key] = entry
+            }
+        }
+        return rekeyed(moved)
+    }
+
+    /// Batch 509: called by `DownloadManager.adoptSiblingSchemeScopeIfNeeded` right after it
+    /// records `old -> new`. Loading also applies every alias (`loadFromDiskIfNeeded`), so a
+    /// file that couldn't be read yet is rescoped whenever it is.
+    func rescope(from old: String, to new: String) {
+        loadFromDiskIfNeeded()
+        let result = Self.rescoped(entries, aliases: [old: new])
+        guard result != entries else { return }
+        entries = result
+        persist()
+    }
+
     /// Loads the queue file at most once per *conclusive* read.
     ///
     /// The flag used to be set on the line above the read, with both the read and the
@@ -377,7 +417,9 @@ actor PendingProgressQueue {
             // by a build before this pass) onto its own canonical key. A no-op for every
             // audio entry and every already-canonical ebook entry — see the doc comment on
             // `entries` and on `rekeyed(_:)` itself.
-            let migrated = Self.rekeyed(decoded)
+            // Batch 509: then follows every scope alias, so entries queued under a raw key
+            // that has since adopted its other-scheme scope drain with that scope.
+            let migrated = Self.rescoped(Self.rekeyed(decoded), aliases: ScopeAliases.all())
             // In-memory wins on a key collision. Normally `entries` is empty here and this
             // is plain assignment; it differs only on a retry after an unreadable read, and
             // there anything already in `entries` is a position captured *after* the file
@@ -774,6 +816,21 @@ enum OfflineListeningPlan {
             .sorted { $0.updatedAt < $1.updatedAt }
     }
 
+    /// Batch 509: sessions recorded under the raw side of a scope alias move to the adopted
+    /// scope (see `PendingProgressQueue.rescoped`). Ids are unique, so nothing collides. Pure.
+    nonisolated static func rescoped(
+        _ sessions: [OfflineListeningSession], aliases: [String: String]
+    ) -> [OfflineListeningSession] {
+        guard !aliases.isEmpty else { return sessions }
+        return sessions.map { s in
+            guard let target = aliases[s.scope], !target.isEmpty else { return s }
+            return OfflineListeningSession(
+                id: s.id, scope: target, itemId: s.itemId, startTime: s.startTime,
+                currentTime: s.currentTime, duration: s.duration, timeListening: s.timeListening,
+                startedAt: s.startedAt, updatedAt: s.updatedAt)
+        }
+    }
+
     /// Server errors that will never succeed on retry (the book or library is gone), so the
     /// session is dropped rather than retried forever.
     nonisolated static func isPermanentFailure(_ error: String?) -> Bool {
@@ -899,7 +956,9 @@ actor OfflineListeningStore {
         case .loaded(let decoded):
             // In-memory wins (only non-empty after an unreadable first attempt).
             let ids = Set(sessions.map(\.id))
-            sessions = decoded.filter { !ids.contains($0.id) } + sessions
+            // Batch 509: follows every scope alias (see `OfflineListeningPlan.rescoped`).
+            sessions = OfflineListeningPlan.rescoped(decoded.filter { !ids.contains($0.id) }, aliases: ScopeAliases.all())
+                + sessions
             hasLoaded = true
         case .empty: hasLoaded = true
         case .unavailable: break
@@ -938,6 +997,15 @@ actor OfflineListeningStore {
             kept.append(s)
         }
         sessions = kept
+        persist()
+    }
+
+    /// Batch 509: see `PendingProgressQueue.rescope(from:to:)`.
+    func rescope(from old: String, to new: String) {
+        loadIfNeeded()
+        let result = OfflineListeningPlan.rescoped(sessions, aliases: [old: new])
+        guard result != sessions else { return }
+        sessions = result
         persist()
     }
 

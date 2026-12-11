@@ -235,7 +235,7 @@ struct WatchShelfView: View {
             }
         }
         // Moved from `WatchHomeView`. Only standalone sync sets a conflict.
-        .alert("Progress Doesn't Match", isPresented: Binding(
+        .alert("Progress Doesn\u{2019}t Match", isPresented: Binding(
             get: { store.progressSync.pendingConflict != nil },
             set: { if !$0 { store.progressSync.dismissConflict() } }
         ), presenting: store.progressSync.pendingConflict) { conflict in

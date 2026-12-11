@@ -230,17 +230,17 @@ final class HouseholdStore {
                 unavailableReason = String(localized: "Sign in to iCloud in Settings to use Household.",
                                            comment: "Household: shown when no iCloud account is signed in on the device")
             case .restricted:
-                unavailableReason = String(localized: "iCloud is restricted on this device, so Household isn't available.",
+                unavailableReason = String(localized: "iCloud is restricted on this device, so Household isn\u{2019}t available.",
                                            comment: "Household: iCloud restricted by Screen Time or a profile")
             case .couldNotDetermine, .temporarilyUnavailable:
-                unavailableReason = String(localized: "iCloud isn't responding right now. Try again in a moment.",
+                unavailableReason = String(localized: "iCloud isn\u{2019}t responding right now. Try again in a moment.",
                                            comment: "Household: iCloud account status couldn't be read")
             @unknown default:
-                unavailableReason = String(localized: "iCloud isn't available right now.",
+                unavailableReason = String(localized: "iCloud isn\u{2019}t available right now.",
                                            comment: "Household: generic iCloud unavailable")
             }
         } catch {
-            unavailableReason = String(localized: "iCloud isn't available right now.",
+            unavailableReason = String(localized: "iCloud isn\u{2019}t available right now.",
                                        comment: "Household: generic iCloud unavailable")
         }
         return false
@@ -390,7 +390,7 @@ final class HouseholdStore {
     /// Joins the household an invitation points at. Refuses when already in one.
     func acceptShare(_ metadata: CKShare.Metadata) async {
         guard cache.role == .none else {
-            notice = String(localized: "You're already in a household. Leave it first to join another.",
+            notice = String(localized: "You\u{2019}re already in a household. Leave it first to join another.",
                             comment: "Household: shown when accepting an invite while already in a household")
             return
         }
@@ -681,18 +681,18 @@ final class HouseholdStore {
             return String(localized: "Sign in to iCloud in Settings to use Household.",
                           comment: "Household: shown when no iCloud account is signed in on the device")
         case .networkUnavailable, .networkFailure:
-            return String(localized: "You're offline. Household will sync when you're back online.",
+            return String(localized: "You\u{2019}re offline. Household will sync when you\u{2019}re back online.",
                           comment: "Household: offline")
         case .quotaExceeded:
             return String(localized: "Your iCloud storage is full.", comment: "Household: iCloud quota")
         case .permissionFailure:
-            return String(localized: "You don't have permission to do that in this household.",
+            return String(localized: "You don\u{2019}t have permission to do that in this household.",
                           comment: "Household: permission error")
         case .missingEntitlement:
-            return String(localized: "This build of ShelfHead isn't set up for iCloud yet.",
+            return String(localized: "This build of ShelfHead isn\u{2019}t set up for iCloud yet.",
                           comment: "Household: iCloud entitlement missing")
         default:
-            return String(localized: "Household couldn't reach iCloud. Try again.", comment: "Household: generic CloudKit failure")
+            return String(localized: "Household couldn\u{2019}t reach iCloud. Try again.", comment: "Household: generic CloudKit failure")
         }
     }
 }

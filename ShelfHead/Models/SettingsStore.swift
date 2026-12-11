@@ -23,6 +23,10 @@ enum SettingsKeys {
     static let transcriptsEnabled = "settings_transcriptsEnabled"
     /// Overnight transcription runs only on power (see `TranscriptionScheduleDecision`).
     static let transcribeWhileCharging = "settings_transcribeWhileCharging"
+    /// Batch 507: version of the one-time step that pins the old on-by-default transcript
+    /// settings for installs that predate the off-by-default change
+    /// (`SettingsStore.runTranscriptDefaultsMigrationIfNeeded()`).
+    static let transcriptDefaultsVersion = "settings_transcriptDefaultsVersion"   // Int
     /// Locale identifier to transcribe in; empty = "Match the book".
     static let transcriptDefaultLanguage = "settings_transcriptDefaultLanguage"
     /// Batch 433: the narrator "Previously On…" montage adds short spoken lines between the
@@ -567,7 +571,8 @@ enum SettingsStore {
 
     /// N-6 (REVIEW_2026-09-14_DESIGN.md): bump when appending a case to
     /// `applyHomeShelfSeed(step:)`.
-    static let currentHomeShelfSeedVersion = 2
+    /// Batch 507: 3 (Mixtapes and Want to Read rows).
+    static let currentHomeShelfSeedVersion = 3
 
     /// Runs every Home-shelf seed this install hasn't seen, in order, persisting after
     /// each one so an interrupted launch resumes rather than restarting — the same shape
@@ -604,6 +609,7 @@ enum SettingsStore {
         switch step {
         case 1: seedSmartFiltersShelf()
         case 2: seedSmartFiltersShelfHiddenByDefault()
+        case 3: seedBrowseDestinationRows()
         default: break
         }
     }
@@ -662,6 +668,35 @@ enum SettingsStore {
         if hidden != currentlyHidden {
             UserDefaults.standard.set(Array(hidden), forKey: SettingsKeys.hiddenHomeSections)
         }
+    }
+
+    /// Step 3 — Batch 507 (scan 2026-12-11 B11): the Mixtapes and Want to Read rows, moved out of
+    /// Library's "More" chip onto Home. Ship VISIBLE for everyone, placed under B-Side. Same shape
+    /// as step 1: visibility through `seededHomeVisibility(showing:)` (a no-op unless something
+    /// had hidden the key) and placement only for an account that already has a saved order
+    /// (otherwise `HomeView.availableSectionKeys` places them with the same anchors). Going
+    /// forward `HomeView.defaultVisibleBrowseKeys` lists both keys, so the structural cap never
+    /// hides them when they first appear.
+    private static func seedBrowseDestinationRows() {
+        let currentlyHidden = hiddenHomeSections
+        var hidden = seededHomeVisibility(hidden: currentlyHidden, showing: HomeView.mixtapesKey)
+        hidden = seededHomeVisibility(hidden: hidden, showing: HomeView.wantToReadKey)
+        if hidden != currentlyHidden {
+            UserDefaults.standard.set(Array(hidden), forKey: SettingsKeys.hiddenHomeSections)
+        }
+
+        let saved = homeSectionOrder
+        guard !saved.isEmpty else { return }
+        setHomeSectionOrder(seededBrowseDestinationOrder(saved: saved))
+    }
+
+    /// Batch 507: step 3's placement decision, pure so a test can pin it — Mixtapes after the
+    /// latest of `HomeView.mixtapesOrderAnchors`, then Want to Read directly after Mixtapes.
+    static func seededBrowseDestinationOrder(saved: [String]) -> [String] {
+        let withMixtapes = seededHomeOrder(saved: saved, inserting: HomeView.mixtapesKey,
+                                           after: HomeView.mixtapesOrderAnchors)
+        return seededHomeOrder(saved: withMixtapes, inserting: HomeView.wantToReadKey,
+                               after: HomeView.wantToReadOrderAnchors)
     }
 
     /// The inverse decision for a shelf that ships hidden: adding the key to the hidden
@@ -820,8 +855,81 @@ enum SettingsStore {
         UserDefaults.standard.removeObject(forKey: SettingsKeys.perBookSpeed)
     }
 
+    // MARK: - Transcript defaults (Batch 507, versioned, one-time)
+
+    /// Batch 507: bump when appending a step to `runTranscriptDefaultsMigrationIfNeeded()`.
+    static let currentTranscriptDefaultsVersion = 1
+
+    /// Batch 507 (owner decision, 11 December 2026): Transcripts and Transcribe While Charging
+    /// now default to OFF, so a new install never transcribes overnight or downloads a speech
+    /// model without being asked. An install that has been running on the old registered
+    /// default (`true`, key never written) must not silently lose the feature, so this writes
+    /// that old effective value explicitly for it, once.
+    ///
+    /// Called at the top of `registerDefaults()`, which `ShelfHeadApp.init()` calls before
+    /// `SettingsMigrator.runIfNeeded()`. The order matters: the "existing install" test reads
+    /// the markers the earlier migrations leave behind (`settings_schemaVersion`, the legacy
+    /// `settings_homeDefaultsV2Applied` flag, `homeShelfSeedVersion`), and on a fresh install's
+    /// first launch `SettingsMigrator` hasn't written its version yet at this point. The stored
+    /// values are read from the app's persistent domain only, so the registration domain (old
+    /// or new defaults, whichever has been registered in this process) can never be mistaken
+    /// for a choice the user made.
+    ///
+    /// Same shape as `runHomeShelfSeedsIfNeeded()`: its own clamped version counter, persisted
+    /// after the step. Returns true when it ran the step.
+    @discardableResult
+    static func runTranscriptDefaultsMigrationIfNeeded() -> Bool {
+        let defaults = UserDefaults.standard
+        let version = min(max(defaults.integer(forKey: SettingsKeys.transcriptDefaultsVersion), 0),
+                          currentTranscriptDefaultsVersion)
+        guard version < currentTranscriptDefaultsVersion else { return false }
+
+        let persisted = Bundle.main.bundleIdentifier.flatMap { defaults.persistentDomain(forName: $0) } ?? [:]
+        // The keys `SettingsMigrator` (its private `versionKey` and first legacy flag) and the
+        // Home shelf seeds write on every launch of a build that has them.
+        let existing = isExistingInstallForTranscriptDefaults(
+            hasSettingsSchemaVersion: persisted["settings_schemaVersion"] != nil,
+            hasLegacyHomeDefaultsFlag: persisted["settings_homeDefaultsV2Applied"] != nil,
+            hasHomeShelfSeedVersion: persisted[SettingsKeys.homeShelfSeedVersion] != nil)
+        let pins = transcriptDefaultsToPin(
+            isExistingInstall: existing,
+            storedTranscriptsEnabled: persisted[SettingsKeys.transcriptsEnabled] as? Bool,
+            storedTranscribeWhileCharging: persisted[SettingsKeys.transcribeWhileCharging] as? Bool)
+        for (key, value) in pins {
+            defaults.set(value, forKey: key)
+        }
+        defaults.set(currentTranscriptDefaultsVersion, forKey: SettingsKeys.transcriptDefaultsVersion)
+        return true
+    }
+
+    /// Batch 507: an install has run this app before if any earlier one-time migration has left
+    /// its marker. Pure, pinned by `TranscriptDefaultsMigrationTests`.
+    static func isExistingInstallForTranscriptDefaults(hasSettingsSchemaVersion: Bool,
+                                                       hasLegacyHomeDefaultsFlag: Bool,
+                                                       hasHomeShelfSeedVersion: Bool) -> Bool {
+        hasSettingsSchemaVersion || hasLegacyHomeDefaultsFlag || hasHomeShelfSeedVersion
+    }
+
+    /// Batch 507: the values to write explicitly. A fresh install writes nothing and gets the
+    /// new `false` defaults. An existing install keeps any value the user set; a key never
+    /// written was `true` (the old registered default), so it is written as `true`. Pure,
+    /// pinned by `TranscriptDefaultsMigrationTests`.
+    static func transcriptDefaultsToPin(isExistingInstall: Bool,
+                                        storedTranscriptsEnabled: Bool?,
+                                        storedTranscribeWhileCharging: Bool?) -> [String: Bool] {
+        guard isExistingInstall else { return [:] }
+        var pins: [String: Bool] = [:]
+        if storedTranscriptsEnabled == nil { pins[SettingsKeys.transcriptsEnabled] = true }
+        if storedTranscribeWhileCharging == nil { pins[SettingsKeys.transcribeWhileCharging] = true }
+        return pins
+    }
+
     /// Register defaults once at launch so first reads are correct everywhere.
     static func registerDefaults() {
+        // Batch 507: must run before anything reads the transcript settings under their new
+        // `false` defaults, and before `SettingsMigrator` writes its version on a fresh
+        // install (see the function's doc comment).
+        runTranscriptDefaultsMigrationIfNeeded()
         UserDefaults.standard.register(defaults: [
             SettingsKeys.defaultPlaybackSpeed: 1.0,
             SettingsKeys.skipForwardInterval: 30.0,
@@ -834,8 +942,11 @@ enum SettingsStore {
             SettingsKeys.keepScreenAwake: false,
             SettingsKeys.allowCellularStreaming: true,
             SettingsKeys.hapticsEnabled: true,
-            SettingsKeys.transcriptsEnabled: true,
-            SettingsKeys.transcribeWhileCharging: true,
+            // Batch 507: off by default. Nothing transcribes, and no speech model downloads,
+            // until the listener turns Transcripts on or taps Transcribe. Installs that had
+            // them on by the old default keep them (`runTranscriptDefaultsMigrationIfNeeded()`).
+            SettingsKeys.transcriptsEnabled: false,
+            SettingsKeys.transcribeWhileCharging: false,
             SettingsKeys.transcriptDefaultLanguage: "",
             SettingsKeys.autoplayNext: true,
             // Off by default (28 Oct 2026, user rule): nothing starts playing that the

@@ -588,6 +588,35 @@ enum BooksYearGoal {
     }
 }
 
+/// Batch 505 (scan 2026-12-11 S4): the daily listening goal's choices, shared by the Stats
+/// hero's goal menu and Settings › Playback › Listening Goal so the two can't drift apart.
+/// The stored value is `SettingsKeys.dailyListeningGoalMinutes` (0 = off). Pure so it's
+/// unit-tested.
+enum DailyListeningGoal {
+    static let presets = [15, 30, 45, 60, 90]
+
+    /// Every choice a picker offers for `current`: the presets, a custom stored value (from
+    /// an older version or a settings import) in order among them so a picker never shows a
+    /// blank selection, then Off (0) last.
+    static func choices(current: Int) -> [Int] {
+        var minutes = presets
+        if current > 0, !presets.contains(current) { minutes.append(current) }
+        return minutes.sorted() + [0]
+    }
+
+    /// "30 min", or "Off".
+    static func valueLabel(_ minutes: Int) -> String {
+        minutes > 0 ? String(localized: "\(minutes) min") : String(localized: "Off")
+    }
+
+    /// The Stats hero's goal button: "Daily goal: 30 min", or "Daily goal: Off".
+    static func buttonTitle(_ minutes: Int) -> String {
+        minutes > 0
+            ? String(localized: "Daily goal: \(minutes) min", comment: "Stats goal menu button; %lld is the daily listening goal in minutes")
+            : String(localized: "Daily goal: Off", comment: "Stats goal menu button when the daily listening goal is switched off")
+    }
+}
+
 /// Batch 490 (REVIEW 2026-11-11 F27): the Stats per-day map as a CSV, `date,minutes`, ISO
 /// dates in order, minutes to one decimal. POSIX formatting so the file is the same in every
 /// language. Nonisolated: it runs inside the share sheet's file export. Pure so it's
@@ -1030,57 +1059,85 @@ struct StatsView: View {
             : String(localized: "\(todayMinutes) of \(dailyGoalMinutes) min today", comment: "%1$lld is minutes listened today, %2$lld is the daily goal in minutes")
     }
 
+    /// Batch 505 (scan 2026-12-11 S4): the goals menu used to hang off an unlabelled ⋯. Its
+    /// button now says what it changes and the current value ("Daily goal: 30 min ⌃⌄", the
+    /// HIG pull-down look), beside the ring when both fit on one line and under it when
+    /// they don't (larger text, narrow widths).
     private var goalRow: some View {
-        HStack(spacing: Space.m) {
+        ViewThatFits(in: .horizontal) {
             HStack(spacing: Space.m) {
-                DailyGoalRing(progressMinutes: (todaySeconds ?? 0) / 60, goalMinutes: Double(dailyGoalMinutes))
-                    .frame(width: 36, height: 36)
-                Typo.metadata(Text(goalLine))
-                    .foregroundStyle(Color.shelfCream)
-                    .fixedSize(horizontal: false, vertical: true)
+                goalSummary
+                Spacer(minLength: Space.s)
+                goalMenu
             }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Daily goal")
-            .accessibilityValue(goalLine)
+            VStack(alignment: .leading, spacing: 0) {
+                goalSummary
+                goalMenu
+            }
+        }
+    }
 
-            Spacer(minLength: Space.s)
+    private var goalSummary: some View {
+        HStack(spacing: Space.m) {
+            DailyGoalRing(progressMinutes: (todaySeconds ?? 0) / 60, goalMinutes: Double(dailyGoalMinutes))
+                .frame(width: 36, height: 36)
+            Typo.metadata(Text(goalLine))
+                .foregroundStyle(Color.shelfCream)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Daily goal")
+        .accessibilityValue(goalLine)
+    }
 
-            Menu {
-                ForEach([15, 30, 45, 60, 90], id: \.self) { minutes in
-                    Button {
-                        dailyGoalMinutes = minutes
-                        Haptics.selection()
-                    } label: {
-                        if dailyGoalMinutes == minutes {
-                            Label("\(minutes) min", systemImage: "checkmark")
-                        } else {
-                            Text("\(minutes) min")
-                        }
+    private var goalMenu: some View {
+        Menu {
+            // Batch 505 (S4): the same choices as Settings › Playback › Listening Goal.
+            ForEach(DailyListeningGoal.choices(current: dailyGoalMinutes).filter { $0 > 0 }, id: \.self) { minutes in
+                Button {
+                    dailyGoalMinutes = minutes
+                    Haptics.selection()
+                } label: {
+                    if dailyGoalMinutes == minutes {
+                        Label("\(minutes) min", systemImage: "checkmark")
+                    } else {
+                        Text("\(minutes) min")
                     }
                 }
-                Divider()
-                Button("Off") {
-                    dailyGoalMinutes = 0
-                    Haptics.selection()
-                }
-                // Batch 490 (REVIEW 2026-11-11 F27): the books-this-year goal, as a submenu.
-                Divider()
-                booksGoalMenu
-            } label: {
-                Image(systemName: "ellipsis.circle")
-                    .font(.title3)
-                    // On the hero card, so the surface-tuned accent text token.
-                    .foregroundStyle(Color.shelfAmberTextOnSurface)
-                    .frame(minWidth: 44, minHeight: 44)
-                    .contentShape(Rectangle())
             }
-            // CO-7 (Batch 353): the checkmark and item text in the label colour on the menu's
-            // glass. The button's own glyph keeps its explicit amber above.
-            .systemChromeTint()
-            // Batch 490 (REVIEW 2026-11-11 F27): the menu now holds both goals.
-            .accessibilityLabel("Change goals")
-            .accessibilityValue(goalsMenuValue)
+            Divider()
+            Button {
+                dailyGoalMinutes = 0
+                Haptics.selection()
+            } label: {
+                if dailyGoalMinutes == 0 { Label("Off", systemImage: "checkmark") } else { Text("Off") }
+            }
+            // Batch 490 (REVIEW 2026-11-11 F27): the books-this-year goal, as a submenu.
+            Divider()
+            booksGoalMenu
+        } label: {
+            Typo.metadata(HStack(spacing: 4) {
+                Text(verbatim: DailyListeningGoal.buttonTitle(dailyGoalMinutes))
+                    .monospacedDigit()
+                Image(systemName: "chevron.up.chevron.down")
+                    .imageScale(.small)
+                    .accessibilityHidden(true)
+            }
+            .fontWeight(.semibold))
+            // On the hero card, so the surface-tuned accent text token.
+            .foregroundStyle(Color.shelfAmberTextOnSurface)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
         }
+        // CO-7 (Batch 353): the checkmark and item text in the label colour on the menu's
+        // glass. The button's own label keeps its explicit amber above.
+        .systemChromeTint()
+        // Batch 490 (REVIEW 2026-11-11 F27): the menu now holds both goals.
+        .accessibilityLabel("Change goals")
+        .accessibilityValue(goalsMenuValue)
+        // Batch 505 (S4): Voice Control users say what they see on the button.
+        .accessibilityInputLabels([Text(verbatim: DailyListeningGoal.buttonTitle(dailyGoalMinutes)),
+                                   Text("Daily goal"), Text("Change goals")])
     }
 
     // MARK: - Books goal (Batch 490 (REVIEW 2026-11-11 F27))

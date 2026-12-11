@@ -176,6 +176,7 @@ struct UploadView: View {
             .listRowBackground(Color.shelfCard)
         }
         .scrollContentBackground(.hidden)
+        .readableListColumn()   // Batch 507: 720pt column on iPad, as the other Settings pages
     }
 
     @ViewBuilder
@@ -218,6 +219,8 @@ struct UploadView: View {
             Button("Cancel", role: .cancel) { model.cancel() }
                 .frame(minHeight: 44)
         }
+        // Batch 507: the bar and caption stop at the 720pt column on iPad rather than spanning the pane.
+        .frame(maxWidth: ReadableListColumn.maxWidth)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .accessibilityElement(children: .contain)
     }
@@ -257,6 +260,8 @@ struct UploadView: View {
             Button("Upload Another") { model.reset() }.frame(minHeight: 44)
         }
         .padding(.horizontal, 32)
+        // Batch 507: the caption wraps inside the 720pt column on iPad.
+        .frame(maxWidth: ReadableListColumn.maxWidth)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 

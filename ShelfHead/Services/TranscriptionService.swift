@@ -276,7 +276,7 @@ final class TranscriptionCenter {
 
         guard let input = makeInput(itemId: itemId) else {
             setState(.failed(message: String(
-                localized: "The downloaded audio for this book couldn't be found. Download it again to transcribe.",
+                localized: "The downloaded audio for this book couldn\u{2019}t be found. Download it again to transcribe.",
                 comment: "Transcript error: local audio files missing")), for: itemId)
             TranscriptStore.updateMeta(itemId: itemId) { $0.lastFailure = Date(); $0.lastFailureMessage = "missing audio" }
             return .failed
@@ -426,16 +426,16 @@ actor TranscriptionEngine {
         var errorDescription: String? {
             switch self {
             case .deviceUnsupported:
-                return String(localized: "This device doesn't support on-device transcription.",
+                return String(localized: "This device doesn\u{2019}t support on-device transcription.",
                               comment: "Transcript error")
             case .languageUnsupported:
-                return String(localized: "On-device transcription isn't available for this book's language.",
+                return String(localized: "On-device transcription isn\u{2019}t available for this book\u{2019}s language.",
                               comment: "Transcript error")
             case .modelUnavailable:
-                return String(localized: "The speech model couldn't be downloaded. Check your connection and try again.",
+                return String(localized: "The speech model couldn\u{2019}t be downloaded. Check your connection and try again.",
                               comment: "Transcript error")
             case .audioUnreadable:
-                return String(localized: "The downloaded audio couldn't be read.",
+                return String(localized: "The downloaded audio couldn\u{2019}t be read.",
                               comment: "Transcript error")
             }
         }

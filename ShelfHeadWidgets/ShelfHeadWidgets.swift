@@ -258,6 +258,9 @@ private enum Retro {
     static var card:    Color { WidgetTheme.adaptive(light: "FFFFFF", dark: "241B12") }
     static var surface: Color { WidgetTheme.adaptive(light: "EAE1D2", dark: "32261A") }
     static var muted:   Color { WidgetTheme.adaptive(light: "6E5E49", dark: "A89177") }
+    /// Batch 505 (W6): Finished Teal, the DESIGN.md light/dark pair (Teal-Means-Done). A
+    /// glyph colour only; the word "Finished" beside it stays in `muted`/`cream`.
+    static var done:    Color { WidgetTheme.adaptive(light: "1C8E82", dark: "2FB6A8") }
 
     /// W8 (REVIEW_2026-09-04_UI.md Pass 4): the progress track's own adaptive pair —
     /// it used to be `cream.opacity(0.14)`, which in Light composited to ≈1.15:1
@@ -838,6 +841,24 @@ private struct PlayButton: View {
     }
 }
 
+/// Batch 505 (W6): stands where `PlayButton` would on a book listened to the end. Not a
+/// button: Play on a finished book would restart nothing useful (`TogglePlaybackIntent`
+/// resumes at the end), so the tile's own `widgetURL` (Now Playing) is the only action.
+/// `announces` is false where the layout's time line already says "Finished".
+private struct FinishedMark: View {
+    let diameter: CGFloat
+    var announces = false
+    var body: some View {
+        Image(systemName: "checkmark.circle.fill")
+            .font(.system(size: max(44, diameter) * 0.8, weight: .semibold))
+            .foregroundStyle(Retro.done)
+            .frame(width: max(44, diameter), height: max(44, diameter))
+            .widgetAccentable()
+            .accessibilityHidden(!announces)
+            .accessibilityLabel(Text("Finished"))
+    }
+}
+
 /// W1 (REVIEW_2026-09-04_UI.md Pass 4): the pinned-mode stand-in for `PlayButton`.
 ///
 /// A pinned entry is by construction "book B drawn while book A is the loaded session" —
@@ -963,6 +984,17 @@ struct ShelfHeadWidgetView: View {
         }
     }
 
+    /// Batch 505 (W6): a live book at its end (`SharedPlayback.isFinished`). Pinned tiles are
+    /// never finished here: their Play disc plays that book, which is the point of a pin.
+    private func isFinished(_ s: SharedPlayback.Snapshot) -> Bool {
+        entry.pinnedItemId == nil && s.isFinished
+    }
+
+    /// The remaining-time line, or "Finished" instead of "-0:00" at the end of a book.
+    private func remainingText(_ s: SharedPlayback.Snapshot) -> Text {
+        isFinished(s) ? Text("Finished") : Text("-\(timeString(s.duration - s.currentTime))")
+    }
+
     // MARK: - Lock Screen (accessory) families
 
     @ViewBuilder
@@ -992,16 +1024,26 @@ struct ShelfHeadWidgetView: View {
                         // the tile's only state cue and a pinned tile is not the live
                         // session. A pin reads as "a book I put here"; `recordingtape`
                         // (the live case, unchanged) reads as "the tape that's loaded".
-                        Image(systemName: entry.isPinned ? "pin.fill" : "recordingtape")
+                        Image(systemName: entry.isPinned ? "pin.fill" : (isFinished(s) ? "checkmark.circle" : "recordingtape"))
                     }
                     .widgetAccentable()
 
                     Gauge(value: s.progress) { EmptyView() }
                         .gaugeStyle(.accessoryLinearCapacity)
 
-                    Text(s.author.isEmpty
-                         ? "-\(timeString(s.duration - s.currentTime)) left"
-                         : "\(s.author) · -\(timeString(s.duration - s.currentTime))")
+                    Group {
+                        // Batch 505 (W6): "Finished" instead of "-0:00 left" at the end.
+                        if isFinished(s) {
+                            s.author.isEmpty
+                                ? Text("Finished")
+                                : Text("\(s.author) · Finished",
+                                       comment: "Lock Screen widget line for a finished book. %@ is the author.")
+                        } else {
+                            Text(s.author.isEmpty
+                                 ? "-\(timeString(s.duration - s.currentTime)) left"
+                                 : "\(s.author) · -\(timeString(s.duration - s.currentTime))")
+                        }
+                    }
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
@@ -1029,6 +1071,17 @@ struct ShelfHeadWidgetView: View {
         .contentShape(Rectangle())
     }
 
+    /// The circular gauge's glyph (moved out of the view body in Batch 505).
+    private var circularGlyph: String {
+        if entry.isPinned { return "pin.fill" }
+        guard let s = entry.snapshot else { return "recordingtape" }
+        // Batch 505 (W6): a book at its end shows done, not paused.
+        if isFinished(s) { return "checkmark" }
+        // Batch 490 (REVIEW 2026-11-11 Y6): `pause.fill` looked like a button but the
+        // widget isn't one; show state (waveform) instead of an action.
+        return s.isPlaying ? "waveform" : "headphones"
+    }
+
     @ViewBuilder
     private var accessoryCircular: some View {
         Gauge(value: entry.snapshot?.progress ?? 0) {
@@ -1044,13 +1097,7 @@ struct ShelfHeadWidgetView: View {
             // percent"). `recordingtape` for the true-empty case matches every other
             // empty state in this file (`accessoryRectangular`'s "No tape loaded",
             // `accessoryInline`'s "Not playing", `emptyState`'s icon).
-            Image(systemName: entry.isPinned
-                  ? "pin.fill"
-                  : (entry.snapshot == nil
-                     ? "recordingtape"
-                     // Batch 490 (REVIEW 2026-11-11 Y6): `pause.fill` looked like a button but the
-                     // widget isn't one; show state (waveform) instead of an action.
-                     : (entry.snapshot?.isPlaying == true ? "waveform" : "headphones")))
+            Image(systemName: circularGlyph)
         }
         .gaugeStyle(.accessoryCircularCapacity)
         // W7: dims the ring itself, not just the glyph, so the true-empty case reads as
@@ -1076,7 +1123,9 @@ struct ShelfHeadWidgetView: View {
             }
             let state = entry.isPinned
                 ? entry.eyebrow.lowercased()
-                : (s.isPlaying ? String(localized: "playing", comment: "VoiceOver widget state, lowercase") : String(localized: "paused", comment: "VoiceOver widget state, lowercase"))
+                : (s.isPlaying ? String(localized: "playing", comment: "VoiceOver widget state, lowercase")
+                   : (isFinished(s) ? String(localized: "finished", comment: "VoiceOver widget state, lowercase")   // Batch 505 (W6)
+                      : String(localized: "paused", comment: "VoiceOver widget state, lowercase")))
             return String(localized: "\(s.title), \(state), \(Int((s.progress * 100).rounded())) percent", comment: "VoiceOver label for a widget. %1$@ is the book title, %2$@ is the state (playing, paused, up next, pinned), %3$lld is the progress percentage.")
         // PL-9 (docs/design-review.md, Round 5): the glyph itself is unchanged (still
         // "recordingtape", dimmed) for this family — there's no room here to add a
@@ -1098,11 +1147,17 @@ struct ShelfHeadWidgetView: View {
             // PL-12 (docs/design-review.md, Round 5): the glyph follows the pinned state
             // like `accessoryCircular` and `accessoryRectangular` do, so the three Lock
             // Screen widgets agree about the same book.
-            Label("-\(timeString(s.duration - s.currentTime)) · \(s.title)",
-                  systemImage: entry.isPinned ? "pin.fill" : "recordingtape")
-                // W10 (REVIEW_2026-09-04_UI.md Pass 4): see `accessoryRectangular`'s
-                // title for why this is unconditional rather than gated on App Lock.
-                .privacySensitive()
+            if isFinished(s) {
+                // Batch 505 (W6): "-0:00 · title" at the end of a book read as paused.
+                Label("Finished · \(s.title)", systemImage: "checkmark.circle")
+                    .privacySensitive()
+            } else {
+                Label("-\(timeString(s.duration - s.currentTime)) · \(s.title)",
+                      systemImage: entry.isPinned ? "pin.fill" : "recordingtape")
+                    // W10 (REVIEW_2026-09-04_UI.md Pass 4): see `accessoryRectangular`'s
+                    // title for why this is unconditional rather than gated on App Lock.
+                    .privacySensitive()
+            }
         } else {
             // PL-9 (docs/design-review.md, Round 5): inline has room for one short line —
             // long enough to say "sign in" instead of the generic "Not playing".
@@ -1122,6 +1177,8 @@ struct ShelfHeadWidgetView: View {
                 // The live path is byte-for-byte what it was.
                 if let pinnedId = entry.pinnedItemId {
                     PinnedPlayButton(itemId: pinnedId, title: s.title, diameter: 38)
+                } else if isFinished(s) {
+                    FinishedMark(diameter: 38)   // Batch 505 (W6)
                 } else {
                     PlayButton(isPlaying: s.isPlaying, diameter: 38)
                 }
@@ -1169,7 +1226,7 @@ struct ShelfHeadWidgetView: View {
             }
             Spacer(minLength: 0)
             ProgressBar(progress: s.progress)
-            Text("-\(timeString(s.duration - s.currentTime))")
+            remainingText(s)
                 // Batch 490 (REVIEW 2026-11-11 A5): was 9pt; 11pt HIG widget floor.
                 .widgetScaledFont(11, weight: .semibold, design: .monospaced, relativeTo: .caption2)
                 .foregroundStyle(Retro.muted)
@@ -1213,7 +1270,7 @@ struct ShelfHeadWidgetView: View {
                 HStack {
                     Text(timeString(s.currentTime))
                     Spacer()
-                    Text("-\(timeString(s.duration - s.currentTime))")
+                    remainingText(s)
                 }
                 // Batch 490 (REVIEW 2026-11-11 A5): was 10pt; 11pt HIG widget floor.
                 .widgetScaledFont(11, weight: .semibold, design: .monospaced, relativeTo: .caption2)
@@ -1225,6 +1282,9 @@ struct ShelfHeadWidgetView: View {
                 // W1 (REVIEW_2026-09-04_UI.md Pass 4): the skip buttons skipped inside the
                 // *live* book, not the pinned one — see `PinnedPlayButton`. Not drawn.
                 PinnedPlayButton(itemId: pinnedId, title: s.title, diameter: 46)
+            } else if isFinished(s) {
+                // Batch 505 (W6): no Play or skips on a finished book; the tile opens the app.
+                FinishedMark(diameter: 46)
             } else {
                 VStack(spacing: 10) {
                     PlayButton(isPlaying: s.isPlaying, diameter: 46)
@@ -1309,7 +1369,7 @@ struct ShelfHeadWidgetView: View {
             HStack {
                 Text(timeString(s.currentTime))
                 Spacer()
-                Text("-\(timeString(s.duration - s.currentTime))")
+                remainingText(s)
             }
             .widgetScaledFont(11, weight: .semibold, design: .monospaced, relativeTo: .caption)
             .foregroundStyle(Retro.muted)
@@ -1321,6 +1381,15 @@ struct ShelfHeadWidgetView: View {
                 HStack {
                     Spacer()
                     PinnedPlayButton(itemId: pinnedId, title: s.title, diameter: 58)
+                    Spacer()
+                }
+                .padding(.top, 2)
+            } else if isFinished(s) {
+                // Batch 505 (W6): the transport and chapter rows act on a finished book;
+                // the mark replaces both and the tile's link opens Now Playing.
+                HStack {
+                    Spacer()
+                    FinishedMark(diameter: 58)
                     Spacer()
                 }
                 .padding(.top, 2)
@@ -1471,6 +1540,8 @@ private struct GlanceSmallView: View {
                     Spacer(minLength: 4)
                     if let pinnedId = entry.pinnedItemId {
                         PinnedPlayButton(itemId: pinnedId, title: s.title, diameter: 60)
+                    } else if s.isFinished {
+                        FinishedMark(diameter: 60, announces: true)   // Batch 505 (W6)
                     } else {
                         PlayButton(isPlaying: s.isPlaying, diameter: 60)
                     }

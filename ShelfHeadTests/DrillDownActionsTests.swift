@@ -123,9 +123,9 @@ final class DrillDownActionsTests: XCTestCase {
         XCTAssertEqual(BookCollectionDetailView.playInOrderCaption(startTitle: "Dune", queuedCount: 0, loadedTitle: nil),
                        "Starts with Dune.")
         XCTAssertEqual(BookCollectionDetailView.playInOrderCaption(startTitle: "Dune", queuedCount: 4, loadedTitle: nil),
-                       "Starts with Dune, then 4 more in Up Next.")
+                       "Starts with Dune, then 4 more at the top of Up Next.")
         XCTAssertEqual(BookCollectionDetailView.playInOrderCaption(startTitle: "Dune", queuedCount: 1, loadedTitle: "Emma"),
-                       "Starts with Dune, then 1 more in Up Next. Plays this book instead of Emma.")
+                       "Starts with Dune, then 1 more at the top of Up Next. Plays this book instead of Emma.")
     }
 
     func testCollectionSummary() {

@@ -19,7 +19,8 @@ import WidgetKit
 // - Minimal presentation: the icon. The HIG prefers live information there, but a
 //   countdown or percentage doesn't fit the minimal width legibly at larger text sizes;
 //   the compact trailing slot carries the figure instead. Named here as a deliberate
-//   departure.
+//   departure. (Batch 505, W4: the downloads activity's minimal now draws a progress
+//   ring, which needs no text, while it downloads.)
 // - Accent: VU Amber (the user's chosen accent) is the "live" signal — the countdown, the
 //   progress fill, the key line — per DESIGN.md's One Light Rule. Finished uses Finished
 //   Teal (Teal-Means-Done), a failure an orange glyph beside plain text (Fill-or-Text).
@@ -235,7 +236,13 @@ struct SleepTimerLiveActivity: Widget {
                 DynamicIslandExpandedRegion(.bottom) {
                     HStack {
                         Group {
-                            if state.isPaused {
+                            // Batch 505 (W5): paused kept the word and dropped the book, so the
+                            // expanded island no longer said which book the timer belongs to.
+                            // (The Lock Screen view already shows the title above its "Paused".)
+                            if state.isPaused && !state.bookTitle.isEmpty {
+                                Text("Paused · \(state.bookTitle)",
+                                     comment: "Sleep timer Live Activity while paused. %@ is the book title.")
+                            } else if state.isPaused {
                                 Text("Paused")
                             } else {
                                 Text(verbatim: state.bookTitle)
@@ -423,16 +430,45 @@ struct DownloadsLiveActivity: Widget {
                     .foregroundStyle(symbolColor)
                     .accessibilityLabel(state.headline)
             } compactTrailing: {
-                if state.phase == .downloading {
+                // Batch 505 (W4): finished and failed used to leave this slot empty for the
+                // few seconds the activity lingers; now a short word or mark says how it ended.
+                switch state.phase {
+                case .downloading:
                     state.percentText
                         .font(.caption.weight(.semibold))
                         .monospacedDigit()
                         .foregroundStyle(LiveTheme.islandAccent)
+                case .finished:
+                    Text("Done")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(LiveTheme.islandDone)
+                        .lineLimit(1)
+                case .failed:
+                    Image(systemName: "exclamationmark")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(LiveTheme.islandWarning)
+                        .accessibilityLabel(state.headline)
                 }
             } minimal: {
-                Image(systemName: state.symbolName)
-                    .foregroundStyle(symbolColor)
+                // Batch 505 (W4): a progress ring while downloading (the HIG's "live
+                // information" in the minimal slot; the header's departure note covers only
+                // the figures, which still don't fit). A circular `ProgressView` renders as
+                // a capacity gauge in widgets (SwiftUI `CircularProgressViewStyle`).
+                if state.phase == .downloading {
+                    ProgressView(value: min(max(state.fraction, 0), 1)) {
+                        Image(systemName: "arrow.down")
+                            .font(.caption2.weight(.bold))
+                    }
+                    .progressViewStyle(.circular)
+                    .tint(LiveTheme.islandAccent)
+                    .accessibilityElement(children: .ignore)
                     .accessibilityLabel(state.headline)
+                    .accessibilityValue(state.percentText)
+                } else {
+                    Image(systemName: state.symbolName)
+                        .foregroundStyle(symbolColor)
+                        .accessibilityLabel(state.headline)
+                }
             }
             .keylineTint(LiveTheme.accentFill)
             .widgetURL(URL(string: "shelfhead://downloads"))

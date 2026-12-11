@@ -31,6 +31,8 @@ struct HomeView: View {
     /// Critique 2026-10-05 (Home): "Show Downloads" in the load-failure state routes through
     /// the existing `shelfhead://downloads` deep link (handled by `MainTabView`).
     @Environment(\.openURL) private var openURL
+    /// Batch 504: the load-failure card follows the hero's width rule (`ContinueListeningSection.maxContentWidth`).
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var downloadManager = DownloadManager.shared
     @State private var otherServersStore = OtherServersStore.shared
     // Review 3 Low (Home kid hide): observe the kid-profile key so marking the account as a kid re-renders.
@@ -133,6 +135,19 @@ struct HomeView: View {
     /// matching button added to `LibraryView`'s empty state.
     static let bSideKey = "bSideShuffle"
 
+    /// Batch 507 (scan 2026-12-11 B11): Mixtapes and Want to Read used to sit in Library's "More"
+    /// scope chip, mixed in with Collections and Playlists, where nothing on screen said they lived.
+    /// Now two labelled rows in BROWSE beside B-Side, each its own shelf key so Customise Home can
+    /// hide or move them. Not server-driven; offered only in a book library, as the chip did.
+    static let mixtapesKey = "mixtapes"
+    static let wantToReadKey = "wantToRead"
+
+    /// Batch 507: the two rows are seeded to sit after these (latest one present wins), so they
+    /// land under B-Side. Used by `availableSectionKeys` (default order) and by `SettingsStore`'s
+    /// Home shelf seed step 3 (saved orders), through the same `seededHomeOrder` function.
+    static let mixtapesOrderAnchors = ["LabelContinueListening", "LabelContinueSeries", bSideKey]
+    static let wantToReadOrderAnchors = mixtapesOrderAnchors + [mixtapesKey]
+
     /// N-6 (REVIEW_2026-09-14_DESIGN.md): stable key for the Smart Filters shelf — also
     /// not server-driven. Referenced directly by `SettingsStore`'s Home-shelf seed
     /// (step 1) for the same reason `narratorShelfKey` is referenced by
@@ -192,7 +207,9 @@ struct HomeView: View {
     /// it, `SettingsStore.reconcileNewHomeBrowseSections` would treat it as just another
     /// newly-appeared BROWSE key on every existing install (this key has never existed
     /// before) and silently default it to hidden the first time it has anything to show.
-    static let defaultVisibleBrowseKeys: Set<String> = ["LabelContinueSeries", "LabelRecentlyAdded", downloadedShelfKey, bSideKey, otherServersKey, releaseRadarKey, householdKey, latestEpisodesKey]
+    /// Batch 507: `mixtapesKey` and `wantToReadKey` added — new keys on every existing install, so
+    /// without them the cap would hide both rows the first time they appear.
+    static let defaultVisibleBrowseKeys: Set<String> = ["LabelContinueSeries", "LabelRecentlyAdded", downloadedShelfKey, bSideKey, otherServersKey, releaseRadarKey, householdKey, latestEpisodesKey, mixtapesKey, wantToReadKey]
 
     /// Critique 2026-10-05 (Home): the key of the pinned NOW-zone shelf. It is no longer
     /// hideable (it was pinned first anyway, and hiding it produced a false "Nothing in
@@ -271,6 +288,11 @@ struct HomeView: View {
         if hasUnstartedBooks {
             out.append(Self.bSideKey)
         }
+        // Batch 507 (B11): placed under B-Side through the same function the seed uses, because
+        // `mergedHomeSectionOrder` appends newly available keys at the very end.
+        if HomeState.offersBrowseDestinations(isPodcastLibrary: libraryViewModel.isPodcastLibrary) {
+            out = SettingsStore.seededBrowseDestinationOrder(saved: out)
+        }
         if !isKidAccount,   // Review 2 Medium 11
            !otherServersStore.mergedItems.isEmpty || otherServersStore.shelves.contains(where: { $0.state == .needsSignIn }) {
             out.append(Self.otherServersKey)
@@ -343,6 +365,9 @@ struct HomeView: View {
         case Self.latestEpisodesKey: return String(localized: "Latest Episodes", comment: "Home shelf title: the newest unplayed episodes across a podcast library")
         case Self.householdKey: return String(localized: "Household", comment: "Home shelf title: what household members are listening to and recommend")
         case Self.smartFiltersKey: return String(localized: "Smart Filters", comment: "Home shelf title")
+        // Batch 507 (B11): same keys as the rows' own titles, so Customise Home matches Home.
+        case Self.mixtapesKey: return String(localized: "Mixtapes")
+        case Self.wantToReadKey: return String(localized: "Want to Read")
         default:
             if let shelf = libraryViewModel.personalizedShelves.first(where: { shelfKey($0) == key }) {
                 return shelfTitle(shelf)
@@ -386,6 +411,24 @@ struct HomeView: View {
             if hasUnstartedBooks {
                 HomeBSideCard()
                     .padding(.horizontal, Space.pageH)
+            }
+        } else if key == Self.mixtapesKey || key == Self.wantToReadKey {
+            // Batch 507 (B11): pushed on Home's own stack, like Your Week's link (iPhone and the
+            // iPad sidebar-adaptable tab alike: Home is a plain `NavigationStack` in both shells).
+            if HomeState.offersBrowseDestinations(isPodcastLibrary: libraryViewModel.isPodcastLibrary) {
+                if key == Self.mixtapesKey {
+                    HomeDestinationRow(icon: "music.note.list", title: "Mixtapes",
+                                       subtitle: "Your favourite moments, played in order") {
+                        MixtapesView()
+                    }
+                    .padding(.horizontal, Space.pageH)
+                } else {
+                    HomeDestinationRow(icon: "bookmark", title: "Want to Read",
+                                       subtitle: "Your reading list from Goodreads, StoryGraph or Hardcover") {
+                        HomeWantToReadDestination()
+                    }
+                    .padding(.horizontal, Space.pageH)
+                }
             }
         } else if key == Self.latestEpisodesKey {
             if !libraryViewModel.latestEpisodes.isEmpty {
@@ -699,23 +742,9 @@ struct HomeView: View {
                             .accessibilityHint("Choose who’s listening")
                         }
                         if libraryViewModel.libraries.count > 1 {
-                            Menu {
-                                ForEach(libraryViewModel.libraries) { library in
-                                    Button {
-                                        Task { await libraryViewModel.selectLibrary(library) }
-                                    } label: {
-                                        HStack {
-                                            Text(library.name)
-                                            if library.id == libraryViewModel.selectedLibrary?.id {
-                                                Image(systemName: "checkmark")
-                                            }
-                                        }
-                                    }
-                                }
-                            } label: {
-                                // iPhone Duo (§2): titled Label so the item can sit in the side bar.
-                                Label("Switch library", systemImage: "square.stack.fill")
-                            }
+                            // Batch 505 (scan 2026-12-11 B7): the same switcher as Library's, so
+                            // each library shows its icon here too (`LibrarySwitcherMenu`).
+                            LibrarySwitcherMenu()
                         }
                         Button {
                             showCustomize = true
@@ -976,8 +1005,8 @@ struct HomeView: View {
             case .serverUnreachable, .offline, .loadFailed:
                 EmptyStateView(
                     icon: kind == .offline ? "wifi.slash" : "exclamationmark.icloud",
-                    title: kind == .offline ? LocalizedStringResource("You're offline")
-                        : (kind == .loadFailed ? LocalizedStringResource("Couldn't load your shelves") : LocalizedStringResource("Can't reach your server")),
+                    title: kind == .offline ? LocalizedStringResource("You\u{2019}re offline")
+                        : (kind == .loadFailed ? LocalizedStringResource("Couldn\u{2019}t load your shelves") : LocalizedStringResource("Can\u{2019}t reach your server")),
                     subtitle: LocalizedStringResource("Check your connection and try again."),
                     actionTitle: LocalizedStringResource("Retry", comment: "Button: try loading again")
                 ) {
@@ -1009,7 +1038,7 @@ struct HomeView: View {
                     Typo.metadata(Text("Sign in again to refresh your shelves."))
                         .foregroundStyle(Color.shelfMuted)
                 } else {
-                    Typo.rowTitle(kind == .loadFailed ? Text("Couldn't refresh your shelves") : Text("Can't reach your server"))
+                    Typo.rowTitle(kind == .loadFailed ? Text("Couldn\u{2019}t refresh your shelves") : Text("Can\u{2019}t reach your server"))
                         .foregroundStyle(Color.shelfCream)
                     Typo.metadata(hasDownloads ? Text("Your downloads still play.") : Text("Check your connection and try again."))
                         .foregroundStyle(Color.shelfMuted)
@@ -1043,8 +1072,8 @@ struct HomeView: View {
             .clipShape(RoundedRectangle(cornerRadius: Radius.card))
             .padding(.horizontal, Space.pageH)
             .accessibilityElement(children: .contain)
-            // Same regular-width cap as the hero above.
-            .frame(maxWidth: 720, alignment: .leading)
+            // Same width rule as the hero above (Batch 504: full width at regular size class).
+            .frame(maxWidth: ContinueListeningSection.maxContentWidth(horizontalSizeClass), alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
@@ -1065,7 +1094,7 @@ struct HomeView: View {
         EmptyStateView(
             icon: "play.circle",
             title: LocalizedStringResource("Nothing in progress"),
-            subtitle: LocalizedStringResource("Start a book and it'll show up here, ready to resume in one tap."),
+            subtitle: LocalizedStringResource("Start a book and it\u{2019}ll show up here, ready to resume in one tap."),
             actionTitle: LocalizedStringResource("Browse Library")
         ) {
             Haptics.selection()
@@ -1152,6 +1181,15 @@ struct ContinueListeningSection: View {
     /// Batch 496 (N4): clearance for the pushed "Also in Progress" page on the legacy tab bar.
     var bottomInset: CGFloat = 0
     @Environment(LibraryViewModel.self) private var libraryViewModel
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+
+    /// Batch 504 (iPad screenshot 03-home): the 720pt cap left the hero's right edge well short
+    /// of the shelves below, whose "See all" sits at the page margin. At regular width the NOW
+    /// zone now spans the same content width as the shelves (both inset by `Space.pageH` only);
+    /// compact keeps the 720pt cap exactly as before (a no-op below 720pt, and iPhone landscape).
+    static func maxContentWidth(_ sizeClass: UserInterfaceSizeClass?) -> CGFloat {
+        sizeClass == .regular ? .infinity : 720
+    }
 
     var body: some View {
         // Stage 2 (REDESIGN_PROPOSAL_2026-08-26.md, §3.1b): the "Continue Listening"
@@ -1172,10 +1210,10 @@ struct ContinueListeningSection: View {
                 ContinueListeningQueue(items: Array(items.dropFirst()), bottomInset: bottomInset)
             }
         }
-        // Regular width (iPad): the hero and its queue stop at a readable 720pt instead of
-        // stretching across a 13" display; a no-op on any width below that. Shelves below
-        // scroll horizontally and keep the full width.
-        .frame(maxWidth: 720, alignment: .leading)
+        // Compact: the hero and its queue stop at 720pt (a no-op on any width below that).
+        // Batch 504: regular width (iPad) drops the cap so the card's right edge lines up with
+        // the full-width shelves below; the hero switches to its wide layout to fill it.
+        .frame(maxWidth: Self.maxContentWidth(horizontalSizeClass), alignment: .leading)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
@@ -1188,6 +1226,7 @@ struct ContinueListeningHeroCard: View {
     let serverProgress: MediaProgress?
     @Environment(PlayerViewModel.self) private var playerViewModel
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     /// Critique 2026-10-05 (Home): when this is the active book and the server has no
     /// progress record for it (the offline / restored-session case: the item is rebuilt
@@ -1270,124 +1309,162 @@ struct ContinueListeningHeroCard: View {
         )
     }
 
-    var body: some View {
-        // Critique 2026-10-05 (Home): the Resume button used to be nested inside the
-        // card's NavigationLink. It is now a sibling below the link so VoiceOver gets two
-        // clear stops (the card, which opens Book Detail, and the play button) and the
-        // card also offers the play action as a custom action.
-        VStack(alignment: .leading, spacing: 14) {
-            NavigationLink(destination: BookDetailView(item: item)) {
+    /// The card's NavigationLink (cover + title/author/time left). Batch 504: pulled out of
+    /// `body` unchanged for the compact layout; `wide` adds the regular-width text column that
+    /// fills the cover's height and ends in a hidden copy of the footer (see `body`).
+    @ViewBuilder
+    private func cardLink(wide: Bool) -> some View {
+        NavigationLink(destination: BookDetailView(item: item)) {
+            if wide {
+                HStack(alignment: .top, spacing: Self.coverGap) {
+                    heroCover
+                    VStack(alignment: .leading, spacing: 0) {
+                        heroText
+                        Spacer(minLength: 12)
+                        // Reserves the real footer's height (it varies with Dynamic Type), so
+                        // the text never runs under it and its bottom meets the cover's.
+                        footerRow(interactive: false)
+                            .hidden()
+                    }
+                    // Fills the row's height (the cover's 130pt unless the text is taller),
+                    // so the spacer pushes the footer slot down to the cover's bottom edge.
+                    .frame(maxHeight: .infinity, alignment: .top)
+                }
+                // The row takes its ideal height, which the column above then fills.
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            } else {
                 VStack(alignment: .leading, spacing: 14) {
                     // Critique 2026-10-05 (Home): stacks vertically at accessibility sizes.
                     let rowLayout = dynamicTypeSize.isAccessibilitySize
                         ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14))
                         : AnyLayout(HStackLayout(alignment: .top, spacing: 14))
                     rowLayout {
-                        // Design-direction pass (17 Aug 2026), point 3 / Stage 2: this is
-                        // the one cover on all of Home meant to visually dominate (130pt,
-                        // trade settled in the 26 August code review).
-                        // V3 / IC-1: `CoverImageView` picks `Radius.card` for a cover this
-                        // size (and draws the edge), so no second clip here.
-                        //
-                        // Critique 2026-10-05 (Home): the full scrim + centred amber disc
-                        // + equalizer are gone (three now-playing markers on one screen,
-                        // and DESIGN.md keeps covers clean). One small corner badge, and
-                        // only while audio is actually moving, like the tiles' reel band.
-                        CoverImageView(itemId: item.id, width: 130, height: 130)
-                            .overlay(alignment: .bottomTrailing) {
-                                if isNowPlaying && playerViewModel.isPlaying {
-                                    EqualizerBadge(animating: true, color: Color.onAccent)
-                                        .frame(width: 16, height: 14)
-                                        .padding(.horizontal, 7)
-                                        .padding(.vertical, 5)
-                                        .background(Color.shelfAmber, in: Capsule())
-                                        .padding(8)
-                                        .allowsHitTesting(false)
-                                }
-                            }
-
-                        VStack(alignment: .leading, spacing: 6) {
-                            Typo.heroTitle(Text(item.title))
-                                .foregroundStyle(Color.shelfCream)
-                                // G10 (REVIEW_2026-09-04_UI.md): a third line only at
-                                // accessibility sizes; default stays 2 (HL-6, settled).
-                                .lineLimit(dynamicTypeSize.isAccessibilitySize ? 3 : 2)
-                                .multilineTextAlignment(.leading)
-                                // Ask for the height two lines actually need rather than
-                                // depending on a sibling to supply it (F5).
-                                .fixedSize(horizontal: false, vertical: true)
-
-                            Typo.metadata(Text(item.authorName))
-                                .foregroundStyle(Color.shelfMuted)
-                                .lineLimit(1)
-
-                            // F5: the metadata lines stay together; the `.top` alignment
-                            // lets leftover height fall below them.
-                            if durationValue > 0 {
-                                let remaining = durationValue - currentTimeValue
-                                // Point 8: amber means action/current-state; "time left"
-                                // is descriptive metadata, so muted.
-                                Text("\(remaining.formattedDuration) left")
-                                    .scaledFont(12, weight: .semibold, relativeTo: .caption)
-                                    .foregroundStyle(Color.shelfMuted)
-                            }
-                        }
+                        heroCover
+                        heroText
                     }
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
-            // Critique 2026-10-05 (Home): one element, one composite label; the play
-            // action is also reachable from this element's actions rotor.
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(compositeA11yLabel)
-            .accessibilityHint("Opens book details")
-            // Critique 2026-10-05 (Home, 2nd): `.isLink` removed; a NavigationLink already
-            // carries the button trait, so VoiceOver announced it twice.
-            .accessibilityAction(named: Text(playLabel)) { performPlay() }
+        }
+        .buttonStyle(.plain)
+        // Critique 2026-10-05 (Home): one element, one composite label; the play
+        // action is also reachable from this element's actions rotor.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(compositeA11yLabel)
+        .accessibilityHint("Opens book details")
+        // Critique 2026-10-05 (Home, 2nd): `.isLink` removed; a NavigationLink already
+        // carries the button trait, so VoiceOver announced it twice.
+        .accessibilityAction(named: Text(playLabel)) { performPlay() }
+    }
 
-            // Batch 434 (user: make it less in your face, like Book Detail): progress on the left and
-            // a compact capsule on the right, in one row, instead of a full-width slab under the
-            // progress bar. Stacks at accessibility sizes. Still a sibling of the link (not nested),
-            // so VoiceOver keeps its two stops.
-            let footerLayout = dynamicTypeSize.isAccessibilitySize
-                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
-                : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
-            footerLayout {
-                // Progress bar + percentage — amber stays here deliberately (point 8
-                // allows amber for "progress"); this is real playback state.
-                HStack(spacing: 10) {
-                    GeometryReader { geo in
-                        ZStack(alignment: .leading) {
-                            Capsule()
-                                .fill(Color.shelfMuted.opacity(0.3))
-                                .frame(height: 6)
-                            Capsule()
-                                .fill(Color.shelfAmber)
-                                .frame(width: geo.size.width * min(progressValue, 1.0), height: 6)
-                        }
-                    }
-                    .frame(height: 6)
-
-                    Text("\(Int(progressValue * 100))%")
-                        // HIG audit 2026-09-17 M6: `minWidth` lets it grow with Dynamic Type.
-                        .scaledFont(12, weight: .bold, design: .monospaced, relativeTo: .caption)
-                        .foregroundStyle(Color.shelfAmberText)
-                        .frame(minWidth: 38, alignment: .trailing)
+    private var heroCover: some View {
+        // Design-direction pass (17 Aug 2026), point 3 / Stage 2: this is
+        // the one cover on all of Home meant to visually dominate (130pt,
+        // trade settled in the 26 August code review).
+        // V3 / IC-1: `CoverImageView` picks `Radius.card` for a cover this
+        // size (and draws the edge), so no second clip here.
+        //
+        // Critique 2026-10-05 (Home): the full scrim + centred amber disc
+        // + equalizer are gone (three now-playing markers on one screen,
+        // and DESIGN.md keeps covers clean). One small corner badge, and
+        // only while audio is actually moving, like the tiles' reel band.
+        CoverImageView(itemId: item.id, width: Self.coverSide, height: Self.coverSide)
+            .overlay(alignment: .bottomTrailing) {
+                if isNowPlaying && playerViewModel.isPlaying {
+                    EqualizerBadge(animating: true, color: Color.onAccent)
+                        .frame(width: 16, height: 14)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 5)
+                        .background(Color.shelfAmber, in: Capsule())
+                        .padding(8)
+                        .allowsHitTesting(false)
                 }
-                // Batch 434: decorative here; the card's composite label already says the percent.
-                .accessibilityHidden(true)
+            }
+    }
 
+    private var heroText: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Typo.heroTitle(Text(item.title))
+                .foregroundStyle(Color.shelfCream)
+                // G10 (REVIEW_2026-09-04_UI.md): a third line only at
+                // accessibility sizes; default stays 2 (HL-6, settled).
+                .lineLimit(dynamicTypeSize.isAccessibilitySize ? 3 : 2)
+                .multilineTextAlignment(.leading)
+                // Ask for the height two lines actually need rather than
+                // depending on a sibling to supply it (F5).
+                .fixedSize(horizontal: false, vertical: true)
+
+            Typo.metadata(Text(item.authorName))
+                .foregroundStyle(Color.shelfMuted)
+                .lineLimit(1)
+
+            // F5: the metadata lines stay together; the `.top` alignment
+            // lets leftover height fall below them.
+            if durationValue > 0 {
+                let remaining = durationValue - currentTimeValue
+                // Point 8: amber means action/current-state; "time left"
+                // is descriptive metadata, so muted.
+                Text("\(remaining.formattedDuration) left")
+                    .scaledFont(12, weight: .semibold, relativeTo: .caption)
+                    .foregroundStyle(Color.shelfMuted)
+            }
+        }
+    }
+
+    /// Batch 504: the Play / Open Player capsule's label, shared by the real button and the
+    /// wide layout's hidden placeholder (which has no Button, so nothing tappable hides there).
+    private var heroButtonLabel: some View {
+        // Critique 2026-10-06: "Open Player" for the loaded book (the mini player
+        // is its transport), "Play" for any other.
+        HStack(spacing: 6) {
+            Image(systemName: heroButton.glyph)
+            Text(heroButton.title)
+        }
+        .shelfCompactButtonStyle()
+    }
+
+    // Batch 434 (user: make it less in your face, like Book Detail): progress on the left and
+    // a compact capsule on the right, in one row, instead of a full-width slab under the
+    // progress bar. Stacks at accessibility sizes. Still a sibling of the link (not nested),
+    // so VoiceOver keeps its two stops.
+    // Batch 504: `interactive: false` is the wide layout's hidden placeholder copy.
+    @ViewBuilder
+    private func footerRow(interactive: Bool) -> some View {
+        let footerLayout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
+        footerLayout {
+            // Progress bar + percentage — amber stays here deliberately (point 8
+            // allows amber for "progress"); this is real playback state.
+            HStack(spacing: 10) {
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        Capsule()
+                            .fill(Color.shelfMuted.opacity(0.3))
+                            .frame(height: 6)
+                        Capsule()
+                            .fill(Color.shelfAmber)
+                            .frame(width: geo.size.width * min(progressValue, 1.0), height: 6)
+                    }
+                }
+                .frame(height: 6)
+
+                Text("\(Int(progressValue * 100))%")
+                    // HIG audit 2026-09-17 M6: `minWidth` lets it grow with Dynamic Type.
+                    .scaledFont(12, weight: .bold, design: .monospaced, relativeTo: .caption)
+                    .foregroundStyle(Color.shelfAmberText)
+                    .frame(minWidth: 38, alignment: .trailing)
+            }
+            // Batch 434: decorative here; the card's composite label already says the percent.
+            .accessibilityHidden(true)
+
+            if interactive {
                 Button {
                     performHeroButton()
                 } label: {
-                    // Critique 2026-10-06: "Open Player" for the loaded book (the mini player
-                    // is its transport), "Play" for any other.
-                    HStack(spacing: 6) {
-                        Image(systemName: heroButton.glyph)
-                        Text(heroButton.title)
-                    }
-                    .shelfCompactButtonStyle()
+                    heroButtonLabel
                 }
                 .buttonStyle(.plain)
                 .layoutPriority(1)
@@ -1396,6 +1473,43 @@ struct ContinueListeningHeroCard: View {
                 // Batch 490 (REVIEW 2026-11-11 A1): Play starts audio, so VoiceOver keeps quiet over
                 // it; Open Player only shows the player.
                 .accessibilityAddTraits(heroButton == .play ? .startsMediaSession : [])
+            } else {
+                heroButtonLabel
+                    .layoutPriority(1)
+                    .accessibilityHidden(true)
+            }
+        }
+    }
+
+    /// Batch 504: the hero cover's side, shared by the cover and the wide layout's footer inset.
+    private static let coverSide: CGFloat = 130
+    private static let coverGap: CGFloat = 14
+
+    /// Batch 504 (iPad screenshot 03-home): at regular width (and below accessibility text sizes)
+    /// the progress row and capsule move up beside the cover, bottom-aligned to it, instead of
+    /// sitting under it with an empty band to the right of the cover. Compact is unchanged.
+    private var usesWideLayout: Bool {
+        horizontalSizeClass == .regular && !dynamicTypeSize.isAccessibilitySize
+    }
+
+    var body: some View {
+        // Critique 2026-10-05 (Home): the Resume button used to be nested inside the
+        // card's NavigationLink. It is now a sibling below the link so VoiceOver gets two
+        // clear stops (the card, which opens Book Detail, and the play button) and the
+        // card also offers the play action as a custom action.
+        VStack(alignment: .leading, spacing: 14) {
+            if usesWideLayout {
+                // Batch 504: the link still holds only the cover and the text (VoiceOver keeps its
+                // two stops); the real footer is drawn over the bottom of the text column, where
+                // a hidden copy inside the link reserves exactly its height.
+                ZStack(alignment: .bottomLeading) {
+                    cardLink(wide: true)
+                    footerRow(interactive: true)
+                        .padding(.leading, Self.coverSide + Self.coverGap)
+                }
+            } else {
+                cardLink(wide: false)
+                footerRow(interactive: true)
             }
         }
         .padding(16)
@@ -2123,7 +2237,7 @@ struct HomeBSideCard: View {
                     // weight matches every other row title in the app.
                     Typo.rowTitle(Text("Flip to a B-side"))
                         .foregroundStyle(Color.shelfCream)
-                    Text("Play a random book you haven't started")
+                    Text("Play a random book you haven\u{2019}t started")
                         .scaledFont(12, relativeTo: .caption)
                         .foregroundStyle(Color.shelfMuted)
                     // Critique 2026-10-06 (harden): say, visibly, that this replaces the
@@ -2158,7 +2272,7 @@ struct HomeBSideCard: View {
 
     /// Shared with Library's B-side button.
     static func accessibilityHint(playsInstead: String?) -> String {
-        let base = String(localized: "Plays a random book you haven't started yet.")
+        let base = String(localized: "Plays a random book you haven\u{2019}t started yet.")
         guard let playsInstead else { return base }
         return String(localized: "\(base) \(playsInstead).", comment: "Accessibility hint: %1$@ is the sentence 'Plays a random book you haven't started yet.', %2$@ is a phrase naming the book that will be replaced")
     }
@@ -2184,6 +2298,62 @@ struct HomeBSideCard: View {
             isShuffling = false
         }
     }
+}
+
+/// Batch 507 (scan 2026-12-11 B11): a quiet BROWSE row that opens a screen — Mixtapes and Want to
+/// Read, which used to hide in Library's "More" scope chip. Same flat treatment as
+/// `HomeBSideCard` (glyph, row title, one-line caption, no card), plus a disclosure chevron because
+/// unlike B-Side it navigates (HIG Lists and tables: a chevron marks a row that drills in).
+struct HomeDestinationRow<Destination: View>: View {
+    let icon: String
+    let title: LocalizedStringResource
+    let subtitle: LocalizedStringResource
+    @ViewBuilder let destination: () -> Destination
+
+    // Same capped scaling as `HomeBSideCard`'s glyph, so the rows line up at every text size.
+    @ScaledMetric(relativeTo: .subheadline) private var iconSize: CGFloat = 15
+    private var cappedIconSize: CGFloat { min(iconSize, 15 * 1.3) }
+
+    var body: some View {
+        NavigationLink {
+            destination()
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: icon)
+                    .font(.system(size: cappedIconSize, weight: .semibold))
+                    .foregroundStyle(Color.shelfAmberText)
+                    .frame(width: 20, height: 20)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 1) {
+                    Typo.rowTitle(Text(title))
+                        .foregroundStyle(Color.shelfCream)
+                    Text(subtitle)
+                        .scaledFont(12, relativeTo: .caption)
+                        .foregroundStyle(Color.shelfMuted)
+                }
+                Spacer(minLength: 8)
+                Image(systemName: "chevron.right")
+                    .scaledFont(12, weight: .semibold, relativeTo: .caption)
+                    .foregroundStyle(Color.shelfMuted)
+                    .accessibilityHidden(true)
+            }
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        // One element: the link's title, with the caption as its hint (as `HomeBSideCard` does).
+        .accessibilityLabel(Text(title))
+        .accessibilityHint(Text(subtitle))
+    }
+}
+
+/// Batch 507 (B11): `WantToReadView` takes the Reading Sites model, which Settings owns as
+/// `@State`; this wrapper gives the Home entry point its own, loaded from the same store. Moved
+/// here from `LibraryView` (was `LibraryWantToReadDestination`, N1) with the entry point.
+struct HomeWantToReadDestination: View {
+    @State private var model = ReadingSitesViewModel()
+    var body: some View { WantToReadView(model: model) }
 }
 
 /// Compact "Your Week" glance for Home. Deliberately minimal — the full breakdown
@@ -2659,8 +2829,17 @@ enum HomeState {
 
     /// BROWSE gets its own caps header only when the first browse shelf has none of its
     /// own (the bare B-Side row); otherwise two caps labels would stack.
+    /// Batch 507 (scan 2026-12-11 B11): whether Home offers the Mixtapes and Want to Read rows —
+    /// the gate Library's "More" chip applied to them (not in a podcast library). No kid-profile
+    /// gate: the chip had none, and neither screen is social.
+    static func offersBrowseDestinations(isPodcastLibrary: Bool) -> Bool {
+        !isPodcastLibrary
+    }
+
+    /// Batch 507: the Mixtapes and Want to Read rows are bare rows too.
     static func browseNeedsOwnHeader(firstKey: String?) -> Bool {
-        firstKey == HomeView.bSideKey
+        guard let firstKey else { return false }
+        return [HomeView.bSideKey, HomeView.mixtapesKey, HomeView.wantToReadKey].contains(firstKey)
     }
 
     // MARK: Batch 496 (REVIEW 2026-11-11 N4): shelf caps and See all

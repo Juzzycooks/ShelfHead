@@ -101,6 +101,7 @@ struct LibraryDoctorView: View {
             }
         }
         .scrollContentBackground(.hidden)
+        .readableListColumn()   // Batch 504: 720pt column on iPad
         .sheet(item: $selected) { finding in
             LibraryDoctorFindingSheet(finding: finding, model: model)
         }
@@ -231,6 +232,7 @@ struct LibraryDoctorFindingSheet: View {
                 }
             }
             .scrollContentBackground(.hidden)
+            .readableListColumn()   // Batch 504: 720pt column on iPad
             .background(Color.shelfBackground.ignoresSafeArea())
             .navigationTitle(Text(LibraryDoctorView.title(finding.kind)))
             .navigationBarTitleDisplayMode(.inline)
@@ -421,6 +423,7 @@ struct LibraryDoctorMatchView: View {
             }
         }
         .scrollContentBackground(.hidden)
+        .readableListColumn()   // Batch 504: 720pt column on iPad
         .background(Color.shelfBackground.ignoresSafeArea())
         .navigationTitle("Match This Book")
         .navigationBarTitleDisplayMode(.inline)
@@ -530,6 +533,7 @@ struct LibraryDoctorChapterLookupView: View {
             }
         }
         .scrollContentBackground(.hidden)
+        .readableListColumn()   // Batch 504: 720pt column on iPad
         .background(Color.shelfBackground.ignoresSafeArea())
         .navigationTitle("Find Chapters")
         .navigationBarTitleDisplayMode(.inline)
@@ -583,6 +587,7 @@ struct ListeningLinkSheet: View {
                 }
             }
             .scrollContentBackground(.hidden)
+            .readableListColumn()   // Batch 504: 720pt column on iPad
             .background(Color.shelfBackground.ignoresSafeArea())
             .navigationTitle("Listening Link")
             .navigationBarTitleDisplayMode(.inline)

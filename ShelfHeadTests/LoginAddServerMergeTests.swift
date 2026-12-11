@@ -166,13 +166,13 @@ final class LoginAddServerMergeTests: XCTestCase {
     func testRememberPasswordFooterExplainsWhatOnMeans() {
         XCTAssertEqual(
             ServerConnectionRules.rememberPasswordFooter(isOn: true),
-            "Your password is stored in this device's Keychain and used to sign back in automatically if your session expires or you switch back to this server.")
+            "Your password is stored in this device\u{2019}s Keychain and used to sign back in automatically if your session expires or you switch back to this server.")
     }
 
     func testRememberPasswordFooterExplainsWhatOffMeans() {
         XCTAssertEqual(
             ServerConnectionRules.rememberPasswordFooter(isOn: false),
-            "Your password won't be saved on this device. You'll be asked to re-enter it if your session expires or you switch back to this server.")
+            "Your password won\u{2019}t be saved on this device. You\u{2019}ll be asked to re-enter it if your session expires or you switch back to this server.")
     }
 
     // MARK: - Step 2 gating (device feedback: hide credentials until the test passes)

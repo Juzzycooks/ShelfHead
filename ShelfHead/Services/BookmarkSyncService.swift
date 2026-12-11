@@ -51,31 +51,67 @@ final class BookmarkSyncService {
         }
     }
 
+    /// Batch 509: a plain sentence for a bookmark change the server refused for good (the book
+    /// or bookmark is gone, or this account lost permission), and so was not kept. Set by a
+    /// flush that dropped something (one message per flush, however many it dropped) and by a
+    /// live save from a caller that has no way to say so itself (the Lock Screen star,
+    /// CarPlay's bookmark button, Undo's re-create). Shown as a toast at the app root; the
+    /// toast clears it. `nil` when there is nothing to say.
+    var notice: String?
+
     // MARK: - Mutations
+
+    /// Batch 509: what a live bookmark write came to. `.rejected` is new: the server answered
+    /// and refused for good (404/403/400/410/422), so the change was not saved and not queued.
+    /// It used to be queued, report "will sync", and then be dropped silently by a later flush.
+    nonisolated enum Outcome: Equatable {
+        /// The server has it (or, for a delete, the bookmark is already gone).
+        case saved
+        /// Kept in `PendingBookmarkQueue` and replayed when the server is back.
+        case queued
+        /// Not saved and not queued. `message` says what wasn't saved, in plain words.
+        case rejected(message: String)
+    }
 
     /// Create a bookmark. Returns `true` if the server accepted it, `false` if it was
     /// queued for later. Never throws: a queued bookmark is a success from the user's point
     /// of view, and the one outcome this type exists to make impossible is losing it.
+    ///
+    /// Batch 509: also `false` when the server refused it for good; this type then posts
+    /// `notice` itself, since a `Bool` caller can't tell the user. Callers that can, use
+    /// `createReportingOutcome`.
     @discardableResult
     func create(itemId: String, time: Double, title: String) async -> Bool {
-        await perform(.create, itemId: itemId, time: time, title: title)
+        await perform(.create, itemId: itemId, time: time, title: title, callerReportsRejection: false) == .saved
     }
 
     /// Edit an existing bookmark's note.
     @discardableResult
     func update(itemId: String, time: Double, title: String) async -> Bool {
-        await perform(.update, itemId: itemId, time: time, title: title)
+        await perform(.update, itemId: itemId, time: time, title: title, callerReportsRejection: false) == .saved
     }
 
-    /// Delete a bookmark.
+    /// Delete a bookmark. `true` also when the server says it's already gone (Batch 509).
     @discardableResult
     func delete(itemId: String, time: Double) async -> Bool {
-        await perform(.delete, itemId: itemId, time: time, title: "")
+        await perform(.delete, itemId: itemId, time: time, title: "", callerReportsRejection: false) == .saved
+    }
+
+    /// Batch 509: `create` for a caller that shows the result itself (the player's bookmark
+    /// paths). A `.rejected` outcome does not also set `notice`.
+    func createReportingOutcome(itemId: String, time: Double, title: String) async -> Outcome {
+        await perform(.create, itemId: itemId, time: time, title: title, callerReportsRejection: true)
+    }
+
+    /// Batch 509: `update` for a caller that shows the result itself (Edit Bookmark).
+    func updateReportingOutcome(itemId: String, time: Double, title: String) async -> Outcome {
+        await perform(.update, itemId: itemId, time: time, title: title, callerReportsRejection: true)
     }
 
     private func perform(
-        _ operation: PendingBookmarkQueue.Operation, itemId: String, time: Double, title: String
-    ) async -> Bool {
+        _ operation: PendingBookmarkQueue.Operation, itemId: String, time: Double, title: String,
+        callerReportsRejection: Bool
+    ) async -> Outcome {
         // Captured synchronously, before the first `await` — the account must not be able
         // to change out from under an in-flight write and re-scope it. Same rule, same
         // reason, as `PendingProgressQueue.Entry.scope`.
@@ -89,14 +125,47 @@ final class BookmarkSyncService {
             await PendingBookmarkQueue.shared.clear(
                 itemId: itemId, time: time, scope: scope, ifNotNewerThan: now)
             await refreshPendingCount()
-            return true
+            return .saved
         } catch {
-            await PendingBookmarkQueue.shared.record(.init(
-                scope: scope, itemId: itemId, time: time, title: title,
-                operation: operation, updatedAt: now))
-            await refreshPendingCount()
-            ShelfLog.info(.sync, "Queued offline bookmark \(operation.rawValue) for \(ShelfLog.redact(itemId))")
-            return false
+            // Batch 509: this used to queue every failure, so a 404/403 said "will sync" and
+            // was then dropped by the next flush without a word. Classified now. The queued
+            // operation for the same bookmark matters: an edit or delete of a bookmark whose
+            // create is still queued gets a 404 only because the server hasn't seen it yet,
+            // and folding it into that create (`record`) is the right answer, not a refusal.
+            let pendingForItem = await PendingBookmarkQueue.shared.pending(forScope: scope, itemId: itemId)
+            let pendingOperation = pendingForItem.first(where: { $0.time.safeSeconds == time.safeSeconds })?.operation
+            let action = Self.failureAction(for: operation, error: error)
+            let accountUnchanged = Self.scopeIsUnchanged(captured: scope, current: PendingBookmarkQueue.currentScope())
+            switch Self.liveResolution(
+                operation: operation, action: action, pendingOperation: pendingOperation,
+                accountUnchanged: accountUnchanged) {
+            case .queue:
+                await PendingBookmarkQueue.shared.record(.init(
+                    scope: scope, itemId: itemId, time: time, title: title,
+                    operation: operation, updatedAt: now))
+                await refreshPendingCount()
+                ShelfLog.info(.sync, "Queued offline bookmark \(operation.rawValue) for \(ShelfLog.redact(itemId))")
+                return .queued
+            case .done:
+                // A delete of a bookmark the server no longer has: what was asked is true.
+                await PendingBookmarkQueue.shared.clear(
+                    itemId: itemId, time: time, scope: scope, ifNotNewerThan: now)
+                await refreshPendingCount()
+                ShelfLog.info(.sync, "Bookmark delete for \(ShelfLog.redact(itemId)): already gone on the server")
+                return .saved
+            case .reject:
+                // An older queued change to the same bookmark would fail the same way and
+                // tell the user a second time, so it goes too.
+                await PendingBookmarkQueue.shared.clear(
+                    itemId: itemId, time: time, scope: scope, ifNotNewerThan: now)
+                await refreshPendingCount()
+                ShelfLog.error(
+                    .sync,
+                    "Bookmark \(operation.rawValue) refused for \(ShelfLog.redact(itemId)): \(error.localizedDescription)")
+                let message = Self.rejectionMessage(for: [operation]) ?? ""
+                if !callerReportsRejection { notice = message }
+                return .rejected(message: message)
+            }
         }
     }
 
@@ -152,6 +221,13 @@ final class BookmarkSyncService {
     ///   dropped (with a log line) and the loop continues; transport failures, `5xx`
     ///   and a `401` that survived `send`'s own refresh-and-retry still stop the flush,
     ///   because for those the remaining entries really are better off staying queued.
+    ///
+    /// Batch 509: the policy is now `failureAction(for:statusCode:)`, per operation. A
+    /// delete that gets `404`/`410` is done and goes silently; a create or edit that gets
+    /// `404`/`410`/`403`/`400`/`422` goes and the user is told once per flush (`notice`). A
+    /// server-wide or connection failure still stops the flush; a `409`/`500`-style answer
+    /// only holds back the rest of that book. `isTerminalBookmarkSyncError` below is kept as
+    /// the status-level summary (terminal = either drop action), pinned by its own tests.
     func flush() async {
         // Set before *any* `await` — see the doc comment above; this ordering is the fix.
         guard !isFlushing else { return }
@@ -171,7 +247,14 @@ final class BookmarkSyncService {
             return
         }
 
+        // Batch 509: the loop's bookkeeping (which books to skip, when to stop, what to tell
+        // the user) is the pure `FlushPlan`, pinned by `BookmarkSyncFlushPlanTests`.
+        var plan = FlushPlan()
         for entry in queued {
+            guard !plan.isStopped else { break }
+            // A transient failure on this book earlier in the flush: its later entries wait
+            // too, so they stay in the order they were made. Other books carry on.
+            guard plan.shouldSend(itemId: entry.itemId) else { continue }
             // Review Medium 18 (30 October 2026): the account can switch while an earlier
             // send was suspended. Re-checked before every send so a bookmark queued for the
             // old account is never sent to (or 404-deleted on) the new server.
@@ -188,26 +271,172 @@ final class BookmarkSyncService {
                 await PendingBookmarkQueue.shared.clear(
                     itemId: entry.itemId, time: entry.time,
                     scope: entry.scope, ifNotNewerThan: entry.updatedAt)
-            } catch let error where Self.isTerminalBookmarkSyncError(error)
-                        && Self.scopeIsUnchanged(captured: scope, current: PendingBookmarkQueue.currentScope()) {
-                // Unreplayable. Log it — this is the one path that discards something the
-                // user asked for, so it must not be silent — and clear it so the entries
-                // behind it get their turn. `ifNotNewerThan` still applies: if the user
-                // re-made this bookmark while the failing write was in flight, the newer
-                // entry survives and is replayed on the next flush.
-                ShelfLog.error(
-                    .sync,
-                    "Dropping unreplayable bookmark \(entry.operation.rawValue) for "
-                        + "\(ShelfLog.redact(entry.itemId)): \(error.localizedDescription)")
-                await PendingBookmarkQueue.shared.clear(
-                    itemId: entry.itemId, time: entry.time,
-                    scope: entry.scope, ifNotNewerThan: entry.updatedAt)
             } catch {
-                ShelfLog.error(.sync, "Bookmark flush stopped: \(error.localizedDescription)")
-                break
+                // A terminal answer from a server we're no longer signed in to says nothing
+                // about this bookmark, so a mid-send account switch stops the flush instead.
+                let action = Self.scopeIsUnchanged(captured: scope, current: PendingBookmarkQueue.currentScope())
+                    ? Self.failureAction(for: entry.operation, error: error)
+                    : .retryLaterStopFlush
+                let shouldClear = plan.record(action, operation: entry.operation, itemId: entry.itemId)
+                if shouldClear {
+                    // Unreplayable. Log it — this is the path that discards something the
+                    // user asked for, so it must not be silent — and clear it so the entries
+                    // behind it get their turn. `ifNotNewerThan` still applies: if the user
+                    // re-made this bookmark while the failing write was in flight, the newer
+                    // entry survives and is replayed on the next flush.
+                    ShelfLog.error(
+                        .sync,
+                        "Dropping unreplayable bookmark \(entry.operation.rawValue) for "
+                            + "\(ShelfLog.redact(entry.itemId)): \(error.localizedDescription)")
+                    await PendingBookmarkQueue.shared.clear(
+                        itemId: entry.itemId, time: entry.time,
+                        scope: entry.scope, ifNotNewerThan: entry.updatedAt)
+                } else if plan.isStopped {
+                    ShelfLog.error(.sync, "Bookmark flush stopped: \(error.localizedDescription)")
+                } else {
+                    ShelfLog.error(
+                        .sync,
+                        "Bookmark flush skipping the rest of \(ShelfLog.redact(entry.itemId)) for now: "
+                            + "\(error.localizedDescription)")
+                }
             }
         }
+        // One message per flush, however many entries were dropped.
+        if let message = Self.rejectionMessage(for: plan.rejectedOperations) {
+            notice = message
+        }
         await refreshPendingCount()
+    }
+
+    // MARK: - Failure policy (Batch 509)
+
+    /// What to do with a bookmark write the server didn't take. Pure, pinned by
+    /// `BookmarkSyncFlushPlanTests`.
+    nonisolated enum FailureAction: Equatable {
+        /// No answer at all (offline, timeout, TLS), a dead session (`401` after `send`'s own
+        /// refresh-and-retry), or the whole server saying "later" (`408`, `429`, `502`–`504`).
+        /// Every other entry would fail the same way, so the flush stops and all stay queued.
+        case retryLaterStopFlush
+        /// The server answered with a failure that may pass (`409`, `500`, other codes we
+        /// don't know to be permanent). This entry stays queued, and so do the rest of the
+        /// same book's (order matters within a book); other books keep flushing.
+        case retryLaterSkipItem
+        /// Already true on the server: a delete of a bookmark or book that is gone
+        /// (`404`/`410`). Cleared without a word.
+        case dropSilently
+        /// Can never succeed: a create or edit against a book or bookmark that is gone
+        /// (`404`/`410`), anything this account may no longer do (`403`), or a request the
+        /// server rejected as malformed (`400`/`422`). Cleared, and the user is told once.
+        case dropAndTell
+    }
+
+    /// The policy, in status codes. `statusCode == nil` means no HTTP answer.
+    nonisolated static func failureAction(
+        for operation: PendingBookmarkQueue.Operation, statusCode: Int?
+    ) -> FailureAction {
+        guard let statusCode else { return .retryLaterStopFlush }
+        switch statusCode {
+        case 404, 410:
+            return operation == .delete ? .dropSilently : .dropAndTell
+        case 400, 403, 422:
+            return .dropAndTell
+        case 401, 408, 429, 502, 503, 504:
+            return .retryLaterStopFlush
+        default:
+            return .retryLaterSkipItem
+        }
+    }
+
+    /// `failureAction(for:statusCode:)` from an error. `AccountChangedError` and transport
+    /// errors carry no status, so they stop the flush and stay queued.
+    nonisolated static func failureAction(
+        for operation: PendingBookmarkQueue.Operation, error: Error
+    ) -> FailureAction {
+        failureAction(for: operation, statusCode: bookmarkSyncStatusCode(for: error))
+    }
+
+    /// What a live write (`perform`) does with a failure.
+    nonisolated enum LiveResolution: Equatable {
+        /// Keep it in the queue and say "will sync".
+        case queue
+        /// What was asked is already true (deleting a bookmark the server doesn't have).
+        case done
+        /// Not saved, not queued; tell the user.
+        case reject
+    }
+
+    /// Pure, pinned by `BookmarkSyncFlushPlanTests`.
+    ///
+    /// - A retryable failure queues, as before.
+    /// - An edit or delete of a bookmark whose *create* is still queued gets a 404 only
+    ///   because the server hasn't seen the bookmark yet: it queues, and `record` folds it
+    ///   into that create (create + edit = create with the new title; create + delete =
+    ///   nothing). Without this, an edit made just after an offline bookmark would be refused.
+    /// - A terminal answer from a server the account has since switched away from says
+    ///   nothing about this bookmark: queue it under its own scope, as before.
+    nonisolated static func liveResolution(
+        operation: PendingBookmarkQueue.Operation, action: FailureAction,
+        pendingOperation: PendingBookmarkQueue.Operation?, accountUnchanged: Bool
+    ) -> LiveResolution {
+        switch action {
+        case .retryLaterStopFlush, .retryLaterSkipItem:
+            return .queue
+        case .dropSilently, .dropAndTell:
+            if !accountUnchanged { return .queue }
+            if pendingOperation == .create && operation != .create { return .queue }
+            return action == .dropSilently ? .done : .reject
+        }
+    }
+
+    /// The flush loop's bookkeeping, kept pure so its order rules can be tested without a
+    /// server: which books to skip after a transient failure, when to stop, and which
+    /// refused operations to tell the user about.
+    nonisolated struct FlushPlan: Equatable {
+        private(set) var isStopped = false
+        private(set) var skippedItemIds: Set<String> = []
+        /// Operations dropped with `.dropAndTell`, in the order they failed.
+        private(set) var rejectedOperations: [PendingBookmarkQueue.Operation] = []
+
+        /// Whether the next entry for `itemId` should be sent.
+        func shouldSend(itemId: String) -> Bool {
+            !isStopped && !skippedItemIds.contains(itemId)
+        }
+
+        /// Records a failed entry. Returns whether to clear it from the queue.
+        mutating func record(
+            _ action: FailureAction, operation: PendingBookmarkQueue.Operation, itemId: String
+        ) -> Bool {
+            switch action {
+            case .retryLaterStopFlush:
+                isStopped = true
+                return false
+            case .retryLaterSkipItem:
+                skippedItemIds.insert(itemId)
+                return false
+            case .dropSilently:
+                return true
+            case .dropAndTell:
+                rejectedOperations.append(operation)
+                return true
+            }
+        }
+    }
+
+    /// The one sentence for refused bookmark changes, or `nil` for none. One change names
+    /// what it was; several share one sentence, so a flush never stacks toasts.
+    nonisolated static func rejectionMessage(for operations: [PendingBookmarkQueue.Operation]) -> String? {
+        guard let first = operations.first else { return nil }
+        guard operations.count == 1 else {
+            return String(localized: "Some bookmark changes couldn\u{2019}t be saved. Your server no longer has those books or bookmarks, or your account can\u{2019}t change them.", comment: "Toast when several queued bookmark changes were refused by the server and removed from the sync queue")
+        }
+        switch first {
+        case .create:
+            return String(localized: "Couldn\u{2019}t save a bookmark. Your server no longer has this book, or your account can\u{2019}t change it.", comment: "Shown when the server refused a new bookmark for good (book deleted or no permission)")
+        case .update:
+            return String(localized: "Couldn\u{2019}t save a bookmark note. Your server no longer has this bookmark, or your account can\u{2019}t change it.", comment: "Shown when the server refused a bookmark note edit for good (bookmark deleted or no permission)")
+        case .delete:
+            return String(localized: "Couldn\u{2019}t delete a bookmark. Your server didn\u{2019}t allow it.", comment: "Shown when the server refused a bookmark delete for good (no permission)")
+        }
     }
 
     /// Review Medium 18: pure scope comparison for the flush's account-switch guard.

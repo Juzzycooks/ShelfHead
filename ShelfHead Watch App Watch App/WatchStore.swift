@@ -279,23 +279,23 @@ final class WatchStore {
         var message: String {
             switch self {
             case .notReachable:
-                return String(localized: "Your iPhone isn't nearby. Open ShelfHead on your iPhone and try again.")
+                return String(localized: "Your iPhone isn\u{2019}t nearby. Open ShelfHead on your iPhone and try again.")
             case .phoneNotSignedIn:
-                return String(localized: "You're not signed in on your iPhone. Sign in there, then try again.")
+                return String(localized: "You\u{2019}re not signed in on your iPhone. Sign in there, then try again.")
             case .sessionExpired:
                 return String(localized: "Your ShelfHead session has expired. Reconnect via iPhone or sign in again.")
             case .needsPhoneNearby:
-                return String(localized: "Bring your iPhone nearby to keep listening — this Watch is using your iPhone's session and can't renew it on its own.")
+                return String(localized: "Bring your iPhone nearby to keep listening — this Watch is using your iPhone\u{2019}s session and can\u{2019}t renew it on its own.")
             case .reconnectingViaPhone:
                 return String(localized: "Reconnecting through your iPhone…")
             case .invalidCredentials:
-                return String(localized: "That server, username, or password wasn't right.")
+                return String(localized: "That server, username, or password wasn\u{2019}t right.")
             case .invalidServerURL:
                 return String(localized: "Enter a valid server address, like https://abs.example.com.")
             case .insecureConnectionNotAcknowledged:
                 return String(localized: "This server uses an unencrypted connection.")
             case .network:
-                return String(localized: "Couldn't reach the server. Check your connection and try again.")
+                return String(localized: "Couldn\u{2019}t reach the server. Check your connection and try again.")
             case .unknown:
                 return String(localized: "Something went wrong. Please try again.")
             }
@@ -649,7 +649,7 @@ final class WatchStore {
         case .dedicated, .durable:
             return nil
         case .shared:
-            return String(localized: "This Watch is borrowing your iPhone's session, so it can't renew on its own. Keep your iPhone nearby now and then, or sign in on the Watch to listen away from it.")
+            return String(localized: "This Watch is borrowing your iPhone\u{2019}s session, so it can\u{2019}t renew on its own. Keep your iPhone nearby now and then, or sign in on the Watch to listen away from it.")
         }
     }
 
@@ -774,7 +774,7 @@ final class WatchStore {
             // still warrants saying the session can't be renewed automatically, and
             // this path — unlike a handoff — has no phone to fall back on.
             noRefreshTokenWarning = response.user.refreshToken == nil
-                ? String(localized: "Your server is too old for the Watch to keep its own session — you'll need to sign in again whenever your session expires.")
+                ? String(localized: "Your server is too old for the Watch to keep its own session — you\u{2019}ll need to sign in again whenever your session expires.")
                 : nil
             await probeServerCapabilities()
             // UI polish pass round 2 (29 August 2026): same reasoning as

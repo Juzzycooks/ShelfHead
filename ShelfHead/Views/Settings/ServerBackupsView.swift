@@ -99,6 +99,7 @@ struct ServerBackupsView: View {
             .listRowBackground(Color.shelfCard)
         }
         .scrollContentBackground(.hidden)
+        .readableListColumn()   // Batch 504: 720pt column on iPad
     }
 
     private func backupRow(_ backup: ServerBackup) -> some View {

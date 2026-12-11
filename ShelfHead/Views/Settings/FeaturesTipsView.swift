@@ -216,6 +216,11 @@ struct FeaturesTipsView: View {
                     // `DrivingModeTip`'s own rule permanently unsatisfiable after "Show
                     // tips again."
                     DrivingModeTip.drivingModeOpened = false
+                    // Batch 505: the two player tips added with the bookmark and rail hints.
+                    QuickBookmarkTip.sheetBookmarkCount = 0
+                    QuickBookmarkTip.quickBookmarkUsed = false
+                    WholeBookScrubTip.chapterScrubCount = 0
+                    WholeBookScrubTip.railScrubbed = false
                     try? Tips.resetDatastore()
                     didResetTips = true
                     Haptics.success()
@@ -302,27 +307,27 @@ struct WhatsNewSheet: View {
     }
 
     /// The version these notes describe. Update at each release cut, with `items`.
-    private let version = "8.0"
+    private let version = "8.1"
 
     // Update this list at each release cut, from that release's `WhatsNew-<version>.txt`
-    // (plain user-facing language; no file names). Currently WhatsNew-7.8.txt.
+    // (plain user-facing language; no file names). Currently WhatsNew-8.1.txt.
     private let items: [Item] = [
-        Item(id: 1, title: "iPad",
-             detail: "ShelfHead runs on iPad, with the Library beside your book, a sidebar, and the player side by side in landscape."),
-        Item(id: 2, title: "Send to Nearby Device",
-             detail: "Send a finished download straight to your other iPhone or iPad, signed in to the same account, instead of downloading it again."),
-        Item(id: 3, title: "Podcast downloads",
-             detail: "Download episodes and play them offline. Home has a Latest Episodes shelf."),
-        Item(id: 4, title: "Library",
-             detail: "Filter by genre, tag or language, sort more ways, and see changes on your server without refreshing."),
-        Item(id: 5, title: "Player",
-             detail: "Skip times for a single book, a hold-and-drag bar for the whole book, and the full transcript as it plays."),
-        Item(id: 6, title: "Shortcuts and widgets",
-             detail: "New Shortcuts for chapters, bookmarks, speed and profiles, plus Continue Listening and Daily Goal widgets."),
-        Item(id: 7, title: "CarPlay",
-             detail: "Collections, Playlists and Up Next, and an optional Resume when CarPlay connects."),
-        Item(id: 8, title: "Apple Watch",
-             detail: "Download a book to the Watch from your iPhone, and keep the current book there automatically while it charges.")
+        Item(id: 1, title: "Send to Nearby Device",
+             detail: "Fixed: devices signed in to the same account now find each other."),
+        Item(id: 2, title: "Bookmarks",
+             detail: "Bookmark this moment saves straight away, and you can add a title afterwards."),
+        Item(id: 3, title: "Up Next",
+             detail: "Tapping a queued book keeps the one you were playing, with Undo. Play in Order plays the rest next."),
+        Item(id: 4, title: "Player",
+             detail: "Listening Profiles say what they changed and can be undone. Touch and hold Speed for presets."),
+        Item(id: 5, title: "Home",
+             detail: "Mixtapes and Want to Read have their own rows on Home."),
+        Item(id: 6, title: "Library",
+             detail: "Create playlists in the app, see covers on collections and playlists, and start from recent searches on the Search tab."),
+        Item(id: 7, title: "Transcripts",
+             detail: "Off until you turn them on. If you already use them, nothing changes."),
+        Item(id: 8, title: "Notifications and widgets",
+             detail: "Quieter download notifications, a daily reminder that knows you listened, and a sleep timer that shows when it ends.")
     ]
 
     var body: some View {
@@ -346,6 +351,7 @@ struct WhatsNewSheet: View {
                 .listRowBackground(Color.shelfCard)
             }
             .scrollContentBackground(.hidden)
+            .readableListColumn()   // Batch 504: 720pt column on iPad
             .background(Color.shelfBackground.ignoresSafeArea())
             .navigationTitle("What’s New")
             .navigationBarTitleDisplayMode(.inline)

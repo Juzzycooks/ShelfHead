@@ -91,7 +91,6 @@ final class PlaybackReplaceUndoTests: XCTestCase {
     // MARK: Wording
 
     func testBookmarkVocabulary() {
-        XCTAssertEqual(BookmarksSheet.addFieldPlaceholder, "Title (optional)")
         XCTAssertEqual(BookDetailView.editBookmarkTitle, "Edit Bookmark")
         XCTAssertEqual(BookDetailView.bookmarksLoadFailedText, "Couldn\u{2019}t load bookmarks")
         XCTAssertFalse(BookDetailView.bookmarksEmptyMessage.isEmpty)

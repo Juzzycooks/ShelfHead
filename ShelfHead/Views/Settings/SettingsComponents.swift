@@ -286,6 +286,8 @@ struct SettingsAnchoredList<Content: View>: View {
                 content
             }
             .scrollContentBackground(.hidden)
+            // Batch 504: a 720pt column on iPad; the List (and scrolling) still fills the pane.
+            .readableListColumn()
             .environment(\.settingsHighlightedRow, highlightedRow)
             .task {
                 // Once per push: coming back from a sub-page shouldn't replay it.

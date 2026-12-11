@@ -163,7 +163,7 @@ final class LibraryDoctorViewModel {
         coverCandidates = Array(found.prefix(24))
         if found.isEmpty {
             coverSearchNote = failedProviders == 2
-                ? String(localized: "Cover search failed. Check the server's connection to Audible and Google.")
+                ? String(localized: "Cover search failed. Check the server\u{2019}s connection to Audible and Google.")
                 : String(localized: "No covers found for this title.")
         }
     }

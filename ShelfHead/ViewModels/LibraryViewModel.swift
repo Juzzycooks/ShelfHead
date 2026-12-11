@@ -1644,6 +1644,14 @@ final class LibraryViewModel {
         await loadPlaylists()
     }
 
+    /// Batch 505 (scan B1): an empty playlist in the selected library, from the Playlists list.
+    /// `POST /api/playlists` takes an empty `items` array (see `AudiobookshelfAPI+Collections`).
+    func createEmptyPlaylist(name: String) async throws {
+        guard let libraryId = selectedLibrary?.id else { throw URLError(.badURL) }
+        _ = try await AudiobookshelfAPI.shared.createPlaylist(libraryId: libraryId, name: name, items: [])
+        await loadPlaylists()
+    }
+
     func renamePlaylist(id: String, name: String) async throws {
         try await AudiobookshelfAPI.shared.renamePlaylist(id: id, name: name)
         await loadPlaylists()
@@ -1915,7 +1923,7 @@ final class LibraryViewModel {
             // malformed payload doesn't re-prompt on every refresh.
             if error is DecodingError, !hasReportedProgressDecodeFailure {
                 hasReportedProgressDecodeFailure = true
-                errorMessage = String(localized: "Couldn't read your listening progress from the server. Your saved positions on this device are unchanged.", comment: "Error alert when the server's progress data could not be decoded")
+                errorMessage = String(localized: "Couldn\u{2019}t read your listening progress from the server. Your saved positions on this device are unchanged.", comment: "Error alert when the server's progress data could not be decoded")
             }
         }
     }

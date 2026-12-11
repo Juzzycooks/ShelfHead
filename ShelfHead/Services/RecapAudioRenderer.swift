@@ -102,17 +102,17 @@ nonisolated enum RecapRenderError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .nothingToPlay:
-            return String(localized: "There's nothing to play for this recap yet.",
+            return String(localized: "There\u{2019}s nothing to play for this recap yet.",
                           comment: "Previously On… montage error: the program had no usable audio or text")
         case .speechFailed:
-            return String(localized: "The recap's voice couldn't be prepared.",
+            return String(localized: "The recap\u{2019}s voice couldn\u{2019}t be prepared.",
                           comment: "Previously On… montage error: speech synthesis produced no audio")
         case .exportFailed(let detail):
             if let detail, !detail.isEmpty {
-                return String(localized: "The recap couldn't be prepared: \(detail)",
+                return String(localized: "The recap couldn\u{2019}t be prepared: \(detail)",
                               comment: "Previously On… montage error; %@ is the system's reason")
             }
-            return String(localized: "The recap couldn't be prepared.",
+            return String(localized: "The recap couldn\u{2019}t be prepared.",
                           comment: "Previously On… montage error with no further detail")
         }
     }

@@ -91,6 +91,9 @@ struct SeriesBrowseView: View {
     var search: String = ""
     /// Critique 2026-10-05 (Library): tab re-tap scroll-to-top, as in Books.
     var scrollToTopSignal: Int = 0
+    /// Batch 505 (scan B8): clears the Library search field; the no-match state offers it
+    /// as Clear Search, as Books does. Nil hides the button.
+    var onClearSearch: (() -> Void)? = nil
     private static let topAnchorID = "series-top"
     @Environment(LibraryViewModel.self) private var libraryViewModel
 
@@ -134,11 +137,16 @@ struct SeriesBrowseView: View {
                     subtitle: LocalizedStringResource("This library has no series yet")
                 )
             } else if filteredSeries.isEmpty && search.isEmpty && libraryViewModel.seriesHideFinished {
+                // Batch 505 (scan B8): the way out as a button, not only an instruction.
                 EmptyStateView(icon: "checkmark.circle", title: "No unfinished series",
-                               subtitle: "Every series here is finished. Turn off Hide finished to see them.")
+                               subtitle: "Every series here is finished. Turn off Hide finished to see them.",
+                               actionTitle: "Show Finished",
+                               action: { libraryViewModel.seriesHideFinished = false })
             } else if filteredSeries.isEmpty {
                 EmptyStateView(icon: "magnifyingglass", title: "No matches",
-                               subtitle: "No series match “\(search)”")
+                               subtitle: "No series match “\(search)”",
+                               actionTitle: onClearSearch == nil ? nil : "Clear Search",
+                               action: onClearSearch)
             } else {
                 // A grid of series "posters" (cascaded book covers). Tapping a series
                 // opens its own page rather than expanding an inline list.

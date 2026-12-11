@@ -76,9 +76,9 @@ enum RemoveAllDownloadsCopy {
         if let storageUsed {
             frees = String(localized: "This frees \(storageUsed) for the current account.", comment: "%@ is a size such as 1.2 GB")
         } else {
-            frees = String(localized: "This removes the current account's downloaded files.")
+            frees = String(localized: "This removes the current account\u{2019}s downloaded files.")
         }
-        return String(localized: "\(frees) Books stay in your library and can be re-downloaded; your listening progress isn't affected.", comment: "%@ is the preceding sentence about what is freed or removed")
+        return String(localized: "\(frees) Books stay in your library and can be re-downloaded; your listening progress isn\u{2019}t affected.", comment: "%@ is the preceding sentence about what is freed or removed")
     }
 }
 
@@ -87,6 +87,14 @@ enum RemoveAllDownloadsCopy {
 enum DownloadCountCopy {
     static func books(_ count: Int) -> String {
         count == 1 ? String(localized: "1 book") : String(localized: "\(count) books")
+    }
+
+    /// Batch 507: the Downloads page's episode line read "1 podcast episodes". Same split as
+    /// `books(_:)`; pinned by `Batch507EpisodeCountCopyTests`.
+    static func podcastEpisodes(_ count: Int) -> String {
+        count == 1
+            ? String(localized: "1 podcast episode", comment: "Downloads page: exactly one downloaded podcast episode")
+            : String(localized: "\(count) podcast episodes", comment: "Downloads page: several downloaded podcast episodes; %lld is the count")
     }
 }
 
@@ -275,7 +283,7 @@ struct DownloadsSettingsView: View {
     var bottomInset: CGFloat = 0
     /// Critique 2026-10-06 (clarify): the `SettingsRow` a search result opened, if any.
     var focusRow: String? = nil
-    /// False when reached from the Downloads page's own gear, so the link back to that
+    /// False when reached from the Downloads page's own More menu, so the link back to that
     /// page doesn't stack a second copy of it.
     var showsDownloadedBooksLink: Bool = true
     @State private var downloadManager = DownloadManager.shared
@@ -368,8 +376,8 @@ struct DownloadsSettingsView: View {
 /// The dedicated Downloads page (16 September 2026, user request) — reached from the
 /// Downloads button at the top-left of Library. Books first: what's downloading, what's
 /// failed, and every downloaded book, playable from here. Preferences and storage live
-/// on `DownloadsSettingsView` (Settings > Downloads), one tap away via the gear, so this
-/// screen stays a browse surface rather than a settings form.
+/// on `DownloadsSettingsView` (Settings > Downloads), reached from the toolbar's More menu
+/// (Batch 505; it was a gear), so this screen stays a browse surface rather than a settings form.
 struct DownloadsView: View {
     var bottomInset: CGFloat = 0
     @State private var downloadManager = DownloadManager.shared
@@ -386,6 +394,8 @@ struct DownloadsView: View {
     @State private var confirmingRemoval = false
     /// Batch 500: "Receive From Nearby Device" sheet.
     @State private var showReceiveNearby = false
+    /// Batch 505 (S5): the More menu's Download settings item.
+    @State private var showDownloadSettings = false
 
     private var isSelecting: Bool { editMode.isEditing }
 
@@ -426,6 +436,8 @@ struct DownloadsView: View {
                 }
                 .environment(\.editMode, $editMode)
                 .scrollContentBackground(.hidden)
+                // Batch 504: a 720pt column on iPad; the List (selection, swipes) still fills the pane.
+                .readableListColumn()
             }
         }
         .safeAreaInset(edge: .bottom) {
@@ -494,28 +506,43 @@ struct DownloadsView: View {
                     .accessibilityValue(sortOrder.label)
                 }
             }
-            // Batch 500: receive a finished download from another of your devices, no server needed.
+            // Batch 505 (scan 2026-12-11 S5): Receive From Nearby Device (Batch 500, a bare
+            // antenna glyph) and the settings gear are one titled More menu, so the bar holds
+            // at most Select, Sort and More (HIG Toolbars: put secondary actions in a More
+            // menu). Hidden while selecting, when the bar is about the selection.
             if !isSelecting {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        showReceiveNearby = true
+                    Menu {
+                        // Batch 500: receive a finished download from another of your devices.
+                        Button {
+                            showReceiveNearby = true
+                        } label: {
+                            Label("Receive From Nearby Device", systemImage: "antenna.radiowaves.left.and.right")
+                        }
+                        .accessibilityHint("Receives a downloaded book from another device on this network")
+                        Button {
+                            showDownloadSettings = true
+                        } label: {
+                            Label("Download settings", systemImage: "gearshape")
+                        }
+                        .accessibilityHint("Preferences and storage")
                     } label: {
-                        Label("Receive From Nearby Device", systemImage: "antenna.radiowaves.left.and.right")
+                        // Plain `ellipsis`, as on Mixtapes and Book Detail: the glass toolbar
+                        // container draws the ring.
+                        Label("More", systemImage: "ellipsis")
                     }
                     .monochromeToolbarItem()
-                    .accessibilityHint("Receives a downloaded book from another device on this network")
                 }
-            }
-            ToolbarItem(placement: .topBarTrailing) {
-                LibraryRouteLink(.downloadsSettings(showsDownloadedBooksLink: false), bottomInset: bottomInset) {
-                    Label("Download settings", systemImage: "gearshape")
-                }
-                .monochromeToolbarItem()
-                .accessibilityHint("Preferences and storage")
             }
         }
         .reexpandsTabBarOnAppear()
         .sheet(isPresented: $showReceiveNearby) { NearbyReceiveSheet() }
+        // Batch 505 (S5): a `NavigationLink` doesn't work inside a `Menu`, so the settings item
+        // pushes through a destination (a flag plus `navigationDestination(isPresented:)`). It
+        // lands in whichever stack holds this screen (the split view's sidebar on iPad).
+        .navigationDestination(isPresented: $showDownloadSettings) {
+            DownloadsSettingsView(bottomInset: bottomInset, showsDownloadedBooksLink: false)
+        }
     }
 
     private func endSelecting() {
@@ -541,13 +568,17 @@ struct DownloadsView: View {
         .tint(Color.shelfOrange)
         .disabled(ids.isEmpty)
         .padding(.horizontal, Space.pageH)
+        // Batch 504: on iPad the button lines up with the list's 720pt column; the bar's
+        // background still spans the pane. No change on narrower widths.
+        .frame(maxWidth: ReadableListColumn.maxWidth)
+        .frame(maxWidth: .infinity)
         .padding(.vertical, Space.s)
         .background(Color.shelfBackground)
     }
 }
 
 /// Critique 2026-10-06 (distill): the Downloads page's storage summary — how many books
-/// and how much space, at the top, with the full storage controls behind the gear.
+/// and how much space, at the top, with the full storage controls behind the More menu.
 private struct DownloadsStorageSummarySection: View {
     @State private var downloadManager = DownloadManager.shared
 
@@ -563,9 +594,9 @@ private struct DownloadsStorageSummarySection: View {
                         Text("\(DownloadCountCopy.books(downloadManager.downloadedBookCount)) on this device")
                             .foregroundStyle(Color.shelfCream)
                         // Batch 499 (F4c): episodes are counted on their own line.
+                        // Batch 507: "1 podcast episodes" → `DownloadCountCopy.podcastEpisodes`.
                         if downloadManager.downloadedEpisodeCount > 0 {
-                            let count = downloadManager.downloadedEpisodeCount.formatted()
-                            Text("\(count) podcast episodes")
+                            Text(verbatim: DownloadCountCopy.podcastEpisodes(downloadManager.downloadedEpisodeCount))
                                 .foregroundStyle(Color.shelfCream)
                         }
                         Typo.figure(Text("\(downloadManager.formattedStorageUsed) used"))
@@ -782,7 +813,7 @@ private struct DownloadsInFlightSections: View {
                     .listRowBackground(Color.clear)
                 }
             } header: {
-                RetroSectionHeader(title: LocalizedStringResource("Couldn't Download", comment: "Downloads section header for failed downloads"))
+                RetroSectionHeader(title: LocalizedStringResource("Couldn\u{2019}t Download", comment: "Downloads section header for failed downloads"))
             }
         }
     }
@@ -1104,9 +1135,12 @@ private struct DownloadedBooksSection: View {
                 RetroSectionHeader(title: LocalizedStringResource("Downloaded Books", comment: "Downloads section header"))
             } footer: {
                 // Critique 2026-10-06 (distill): one line.
+                // Batch 505 (scan 2026-12-11 S5): names every trailing swipe action, Send only
+                // when at least one listed book can be sent (`canSendNearby`).
                 Typo.supporting(isSelecting
                                 ? Text("Select the books to remove.")
-                                : Text("Swipe right to play, or left to remove. Works offline."))
+                                : Text(verbatim: DownloadedBooksSwipeHint.text(
+                                    canSendAny: items.contains { downloadManager.canSendNearby(itemId: $0.id) })))
                     .foregroundStyle(Color.shelfMuted)
             }
             .listRowBackground(Color.shelfCard)
@@ -1131,6 +1165,19 @@ private struct DownloadedBooksSection: View {
     }
 }
 
+/// Batch 505 (scan 2026-12-11 S5): the Downloaded Books footer. It used to mention only Remove,
+/// while the trailing swipe also holds Keep Downloaded and, for a complete download, Send to
+/// Nearby Device. Pure so the wording choice is pinned by a test.
+enum DownloadedBooksSwipeHint {
+    static func text(canSendAny: Bool) -> String {
+        canSendAny
+            ? String(localized: "Swipe right to play. Swipe left to remove, keep downloaded or send to a nearby device. Works offline.",
+                     comment: "Downloads footer; names the swipe actions on a downloaded book")
+            : String(localized: "Swipe right to play. Swipe left to remove or keep downloaded. Works offline.",
+                     comment: "Downloads footer; names the swipe actions on a downloaded book when none can be sent to a nearby device")
+    }
+}
+
 /// Preferences — formerly `DownloadsNotificationsSettingsView`, one screen's worth of
 /// toggles. Extracted so `DownloadsSettingsView` doesn't carry this whole section inline.
 ///
@@ -1146,9 +1193,6 @@ private struct DownloadPreferencesSection: View {
     /// Batch 499 (REVIEW 2026-11-11 F21): "Keep downloads under N GB"; 0 is off (the default).
     @AppStorage(SettingsKeys.downloadStorageCapGB) private var storageCapGB = 0
 
-    /// Only used on this section, computed here (`.task` below) rather than in the
-    /// root `SettingsView`, which doesn't need to know it exists.
-    @State private var cacheSizeText = ""
     /// Batch 495 (D6): how many series have auto-download on; re-read when this list reappears.
     @State private var seriesAutoDownloadCount = 0
 
@@ -1227,56 +1271,16 @@ private struct DownloadPreferencesSection: View {
             }
             .settingsRowAnchor(SettingsRow.seriesAutoDownload)
 
-            Button {
-                CoverImageCache.shared.removeAllObjects()
-                URLCache.shared.removeAllCachedResponses()
-                // T9 (REVIEW_2026-09-04_UI.md): was hardcoded to "0 KB", which is
-                // wrong as soon as anything repopulates the cache before the view
-                // reappears (`.task` only runs once per view lifetime). Re-measure
-                // instead of assuming.
-                // Batch 490 (REVIEW 2026-11-11 D3): the on-disk cover tier
-                // (`Caches/covers/`, up to 200 MB) was never cleared here and never
-                // counted, so the row showed a few KB and freed almost nothing. It is
-                // cleared off the main thread, then the total is re-measured.
-                // `CoverVersions.reset()` (which sign-out pairs with this) is left out on
-                // purpose: it only matters across accounts, and resetting it within one
-                // account would drop the `?ts=` stamp and fetch each cover twice.
-                Task {
-                    await Task.detached(priority: .userInitiated) { DiskCoverCache.clear() }.value
-                    await refreshCacheSize()
-                    // Batch 497: the Storage section's cover-cache row, bar and free space follow.
-                    DownloadManager.shared.noteCoverCacheCleared()
-                }
-            } label: {
-                HStack {
-                    settingRow("photo.stack", "Clear cover cache")
-                    Spacer()
-                    Typo.supporting(Text(cacheSizeText)).foregroundStyle(Color.shelfMuted)
-                }
-            }
-            .settingsRowAnchor(SettingsRow.imageCache)
+            // Batch 505 (scan 2026-12-11 S6): "Clear cover cache" moved to the Storage
+            // section, where its size is shown (`DownloadStorageSection.coverCacheRow`).
         } header: {
             RetroSectionHeader(title: LocalizedStringResource("Preferences", comment: "Settings > Downloads section header"))
         }
         .listRowBackground(Color.shelfCard)
-        .task {
-            await refreshCacheSize()
-        }
         .onAppear {
             seriesAutoDownloadCount = SeriesAutoDownloadList.names(from: SeriesAutoDownloadList.stored()).count
         }
         .tint(Color.shelfAmberText) // CO-7: see systemChromeTint()
-    }
-
-    // T9 (REVIEW_2026-09-04_UI.md): extracted from `.task` so the "Clear image cache"
-    // action can re-measure afterward instead of hardcoding "0 KB".
-    // Batch 490 (REVIEW 2026-11-11 D3): counts the cover folder as well as `URLCache`,
-    // walked off the main thread (it lists up to a few thousand files).
-    private func refreshCacheSize() async {
-        let bytes = await Task.detached(priority: .utility) {
-            DiskCoverCache.totalBytes() + Int64(URLCache.shared.currentDiskUsage)
-        }.value
-        cacheSizeText = ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
     }
 }
 
@@ -1330,6 +1334,7 @@ private struct SeriesAutoDownloadListView: View {
                 .listRowBackground(Color.shelfCard)
             }
             .scrollContentBackground(.hidden)
+            .readableListColumn()   // Batch 504: 720pt column on iPad
             .tint(Color.shelfAmberText) // CO-7: see systemChromeTint()
         }
         .navigationTitle("Auto-download Series")
@@ -1401,6 +1406,8 @@ private struct DownloadStorageSection: View {
     @State private var transcriptBytes: Int64?
     @State private var coverCacheBytes: Int64?
     @State private var freeBytes: Int64?
+    /// Batch 505 (S6): true while the cover cache is being cleared off the main thread.
+    @State private var isClearingCoverCache = false
 
     private struct StorageMeasureKey: Hashable {
         let total: Int64
@@ -1465,9 +1472,54 @@ private struct DownloadStorageSection: View {
         .accessibilityElement(children: .combine)
     }
 
+    /// Batch 505 (scan 2026-12-11 S6): the cover-cache row is the action. It used to be a
+    /// figure captioned "Clear it under Preferences", with the button up in Preferences.
+    /// No confirmation, as before: covers download again when they're next shown.
+    private var coverCacheRow: some View {
+        Button {
+            clearCoverCache()
+        } label: {
+            HStack {
+                swatch(.covers)
+                Text("Clear Cover Cache")
+                Spacer()
+                if isClearingCoverCache {
+                    ProgressView()
+                } else {
+                    Typo.figure(Text(sizeText(coverCacheBytes)))
+                        .foregroundStyle(Color.shelfMuted)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .disabled(isClearingCoverCache)
+        .accessibilityLabel(Text("Clear Cover Cache"))
+        .accessibilityValue(Text(sizeText(coverCacheBytes)))
+        .accessibilityHint(Text("Covers download again when they\u{2019}re next shown"))
+        .settingsRowAnchor(SettingsRow.imageCache)
+    }
+
+    /// Moved here from the Preferences section's button (Batch 490 D3 / Batch 497 history):
+    /// clears the in-memory covers and `URLCache` at once and the on-disk cover tier
+    /// (`Caches/covers/`) off the main thread. `CoverVersions.reset()` stays out on purpose:
+    /// it only matters across accounts, and resetting it within one account would drop the
+    /// `?ts=` stamp and fetch each cover twice. Bumping `coverCacheRevision` re-runs
+    /// `measureOtherFigures`, so this row, the bar and free space follow.
+    private func clearCoverCache() {
+        isClearingCoverCache = true
+        CoverImageCache.shared.removeAllObjects()
+        URLCache.shared.removeAllCachedResponses()
+        Task {
+            await Task.detached(priority: .userInitiated) { DiskCoverCache.clear() }.value
+            downloadManager.noteCoverCacheCleared()
+            isClearingCoverCache = false
+            Haptics.success()
+        }
+    }
+
     /// Transcripts and ebooks, the cover cache and free space, measured off the main thread.
-    /// The two cache walks are the same ones Settings already ran (`TranscriptStore`, the
-    /// Preferences section's cover-cache figure); free space is one volume query.
+    /// The two cache walks are the same ones Settings already ran (`TranscriptStore`, and
+    /// the cover cache's disk tier plus `URLCache`); free space is one volume query.
     private func measureOtherFigures() async {
         let manager = downloadManager
         let figures = await Task.detached(priority: .utility) {
@@ -1537,7 +1589,7 @@ private struct DownloadStorageSection: View {
             }
 
             breakdownRow(.transcripts, value: sizeText(transcriptBytes))
-            breakdownRow(.covers, caption: "Clear it under Preferences", value: sizeText(coverCacheBytes))
+            coverCacheRow
             breakdownRow(.free, value: sizeText(freeBytes))
 
             if let signedOutRemovalOutcome {

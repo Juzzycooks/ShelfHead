@@ -130,7 +130,7 @@ final class OtherServersStore {
             // never did. Refuse unless that account was already acknowledged.
             if Self.shouldRefusePlainHTTP(serverURL: account.serverURL, acknowledged: account.hasAcknowledgedInsecureConnection) {
                 result.append(ServerShelf(account: account, state: .failed(
-                    String(localized: "This server uses an unencrypted connection that hasn't been approved. Switch to it once to review the warning."))))
+                    String(localized: "This server uses an unencrypted connection that hasn\u{2019}t been approved. Switch to it once to review the warning."))))
                 continue
             }
             do {

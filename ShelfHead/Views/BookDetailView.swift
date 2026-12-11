@@ -60,6 +60,8 @@ struct BookDetailView: View {
     @State private var episodeOrder: PodcastEpisodeList.Order = .newestFirst
     /// Played state just set from an episode's context menu, until the progress map catches up.
     @State private var episodePlayedOverride: [String: Bool] = [:]
+    /// Batch 505 (scan 2026-12-11 B4): the episode whose full notes sheet is open.
+    @State private var episodeDetails: PodcastEpisode?
     @State private var detailedItem: LibraryItem?
     // Design review (14 Aug 2026), item 4: chapters/bookmarks used to expand inline in
     // the scroll body — replaced with a compact row that opens a sheet (see
@@ -99,7 +101,6 @@ struct BookDetailView: View {
     /// there was nothing to do ("no next book", "nothing to download").
     @State private var menuNotice: String?
     /// Batch 450: read here too so the Transcript row's place in `bookToolsList` follows the setting.
-    @AppStorage(SettingsKeys.transcriptsEnabled) private var transcriptsEnabled = true
     /// Batch 490 (REVIEW 2026-11-11 F19): the Siri tip's own close button turns this off for good.
     @AppStorage("bookDetail.siriTipVisible") private var siriTipVisible = true
     @State private var exportPayload: SharePayload?
@@ -204,12 +205,32 @@ struct BookDetailView: View {
 
     /// Nav-bar miscellany menu contents; shared by the legacy Menu and the iOS 27 system
     /// overflow menu (iPhone Duo §2).
+    ///
+    /// Batch 505 (scan 2026-12-11 B5): the menu had grown back to about eleven flat rows. It is
+    /// now four groups, each a `Section` (a menu draws a separator between sections): queue,
+    /// send and share, lists, progress. The send-and-share rows fold into one "Send & Share"
+    /// submenu when there are two or more of them (`BookDetailSendShareRows`); a lone row stays
+    /// at the top level, since a submenu of one only adds a tap. Every row keeps its own
+    /// condition and label. Reset Progress (destructive) stays last. Batch 449's icon row is
+    /// unchanged.
     @ViewBuilder private var moreOptionsMenuContent: some View {
+        Section { queueMenuRows }
+        sendShareMenuSection
+        Section { listMenuRows }
+        Section { progressMenuRows }
+    }
+
+    /// Another book is loaded: Batch 449's icon row (Play Next, Up Next, Share) shows.
+    private var showsQueueIconRow: Bool {
+        playerViewModel.currentBook != nil && playerViewModel.currentBook?.id != displayItem.id
+    }
+
+    @ViewBuilder private var queueMenuRows: some View {
         // Batch 449: the menu had grown to seven rows. When another book is playing, the two Up
         // Next actions and Share sit in one row of icons at the top (`ControlGroup` inside a menu,
         // iOS 15+), so the list itself is three rows. Download Series left the menu: the series
         // page (the series link in the header) has Download All.
-        if playerViewModel.currentBook != nil, playerViewModel.currentBook?.id != displayItem.id {
+        if showsQueueIconRow {
             ControlGroup {
                 Button {
                     playerViewModel.playNext(displayItem)
@@ -241,12 +262,43 @@ struct BookDetailView: View {
             } label: {
                 Label("Queue Next in Series", systemImage: "books.vertical")
             }
-            Divider()
         }
+    }
 
+    /// Batch 505 (B5): which send-and-share rows this book offers, from the same conditions
+    /// each row had before.
+    private var sendShareRows: BookDetailSendShareRows {
+        BookDetailSendShareRows.make(
+            hasEbookFile: displayItem.media?.ebookFile != nil,
+            hasEReaderDevices: !eReaderDevices.isEmpty,
+            isSocialAvailable: householdStore.isSocialAvailable,
+            isPodcast: displayItem.isPodcast,
+            isEbookOnly: displayItem.isEbookOnly,
+            canCreateListeningLink: ListeningLink.canCreate(user: authViewModel.currentUser),
+            canSendToWatch: WatchSessionManager.shared.canSendDownloadToWatch,
+            shareProgressInIconRow: showsQueueIconRow)
+    }
+
+    @ViewBuilder private var sendShareMenuSection: some View {
+        let rows = sendShareRows
+        if rows.usesSubmenu {
+            Section {
+                Menu {
+                    sendShareMenuRows(rows)
+                } label: {
+                    Label(String(localized: "Send & Share", comment: "Book Detail menu: submenu holding Send to E-reader, Recommend, Listening Link, Download to Apple Watch and Share Progress"),
+                          systemImage: "square.and.arrow.up.on.square")
+                }
+            }
+        } else if rows.count > 0 {
+            Section { sendShareMenuRows(rows) }
+        }
+    }
+
+    @ViewBuilder private func sendShareMenuRows(_ rows: BookDetailSendShareRows) -> some View {
         // Batch 490 (REVIEW 2026-11-11 F11a): email the ebook to an e-reader the server's admin has set up.
         // Only with an ebook file here and at least one device the server offers this user.
-        if displayItem.media?.ebookFile != nil, !eReaderDevices.isEmpty {
+        if rows.eReader {
             Button {
                 showEReaderDialog = true
             } label: {
@@ -255,7 +307,7 @@ struct BookDetailView: View {
         }
 
         // Batch 454: send this book to people in your household.
-        if householdStore.isSocialAvailable && !displayItem.isPodcast {
+        if rows.recommend {
             Button {
                 showRecommend = true
             } label: {
@@ -265,7 +317,7 @@ struct BookDetailView: View {
 
         // Batch 499 (REVIEW 2026-11-11 F9): a public link a friend can listen through without an account.
         // Admins only (the server refuses anyone else), so it is hidden for everyone else.
-        if ListeningLink.canCreate(user: authViewModel.currentUser), !displayItem.isPodcast, !displayItem.isEbookOnly {
+        if rows.listeningLink {
             Button {
                 showListeningLink = true
             } label: {
@@ -274,7 +326,7 @@ struct BookDetailView: View {
         }
 
         // Batch 499 (REVIEW 2026-11-11 F28b): ask a paired Watch with the app to download this book itself.
-        if !displayItem.isPodcast, !displayItem.isEbookOnly, WatchSessionManager.shared.canSendDownloadToWatch {
+        if rows.watch {
             Button {
                 let sent = WatchSessionManager.shared.sendDownloadRequestToWatch(
                     itemId: displayItem.id, title: displayItem.title, author: displayItem.authorName)
@@ -287,6 +339,13 @@ struct BookDetailView: View {
             }
         }
 
+        // Nothing else playing: no icon row, so Share Progress is a row of its own here.
+        if rows.shareProgress {
+            shareProgressButton(title: String(localized: "Share Progress"))
+        }
+    }
+
+    @ViewBuilder private var listMenuRows: some View {
         // REVIEW 2026-11-11 F2: playlists are the user's own; collections need the server's update permission.
         if ListEditing.offersAddToPlaylist(isPodcast: displayItem.isPodcast) {
             Button {
@@ -302,7 +361,9 @@ struct BookDetailView: View {
                 Label("Add to Collection…", systemImage: "rectangle.stack.badge.plus")
             }
         }
+    }
 
+    @ViewBuilder private var progressMenuRows: some View {
         if resolvedFinished {
             Button {
                 runProgressAction { await libraryViewModel.markUnfinished(item: displayItem) }
@@ -323,12 +384,6 @@ struct BookDetailView: View {
             } label: {
                 Label("Reset Progress", systemImage: "arrow.counterclockwise")
             }
-        }
-
-        // Nothing else playing: no icon row, so Share stays a row of its own at the end.
-        if playerViewModel.currentBook == nil || playerViewModel.currentBook?.id == displayItem.id {
-            Divider()
-            shareProgressButton(title: String(localized: "Share Progress"))
         }
     }
 
@@ -482,6 +537,9 @@ struct BookDetailView: View {
                 .frame(maxWidth: 700)
                 .frame(maxWidth: .infinity)
             }
+            // Batch 504: a nearly opaque bottom edge under the pinned bar on iOS 26+, so body
+            // text never shows through its caption (pushed page and split-view detail alike).
+            .modifier(PinnedBarScrollEdge())
         }
         // Design review (14 Aug 2026), item 4: pins Play/Resume (+ a compact progress
         // readout) to the bottom of the screen for the standard audiobook case, so it's
@@ -1590,7 +1648,7 @@ struct BookDetailView: View {
         // ABS reports the extension with a leading dot (".epub").
         guard let ext = ext?.lowercased().drop(while: { $0 == "." }).description, !ext.isEmpty else { return nil }
         guard !["pdf", "epub", "cbz"].contains(ext) else { return nil }
-        return String(localized: "\(ext.uppercased()) files aren't rendered in-app yet — you'll see a message when you tap Read.", comment: "%@ is a file extension such as MOBI")
+        return String(localized: "\(ext.uppercased()) files aren’t rendered in-app yet — you’ll see a message when you tap Read.", comment: "%@ is a file extension such as MOBI")
     }
 
     // MARK: - Details Section
@@ -1926,7 +1984,8 @@ struct BookDetailView: View {
                             // Undo"; the pinned bar already names what it replaces.
                             Task { await playerViewModel.startPlaybackOfferingUndo(for: displayItem, episode: episode) }
                             },
-                            downloadItem: displayItem   // Batch 499 (F4c)
+                            downloadItem: displayItem,   // Batch 499 (F4c)
+                            onShowDetails: { episodeDetails = episode }   // Batch 505 (B4)
                         )
                         // L3: mark played/unplayed. Play Next / Add to Up Next queue this episode
                         // (an Up Next entry can carry one, so two episodes of a show can be queued).
@@ -1953,6 +2012,13 @@ struct BookDetailView: View {
                                     Label("Mark as Played", systemImage: "checkmark.circle")
                                 }
                             }
+                            // Batch 505 (scan 2026-12-11 B4): the row shows two lines of notes and
+                            // a tap plays, so the full notes open from here (and the row's ⓘ).
+                            Button {
+                                episodeDetails = episode
+                            } label: {
+                                Label("Details", systemImage: "info.circle")
+                            }
                         }
                         if episode.id != episodes.last?.id {
                             Divider().background(Color.shelfSurface)
@@ -1963,6 +2029,11 @@ struct BookDetailView: View {
         }
         .padding(16)
         .shelfCardStyle()
+        .sheet(item: $episodeDetails) { episode in
+            PodcastEpisodeDetailsSheet(episode: episode, showTitle: displayItem.title)
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+        }
     }
 
     /// Server progress, overridden locally right after a mark so the row updates at once.
@@ -2025,7 +2096,7 @@ struct BookDetailView: View {
             chapterCount: displayChapters.count,
             bookmarkCount: bookmarks.count,
             bookmarksLoadFailed: bookmarksLoadFailed,
-            showsTranscript: BookTranscriptRow.isVisible(itemId: displayItem.id, transcriptsEnabled: transcriptsEnabled),
+            showsTranscript: BookTranscriptRow.isVisible(itemId: displayItem.id),
             hasSearchableTranscript: hasSearchable,
             hasCompanionEbook: !displayItem.isEbookOnly && displayItem.media?.ebookFile != nil,
             inHousehold: householdStore.isSocialAvailable)
@@ -2425,10 +2496,12 @@ struct BookDetailView: View {
                 await reloadBookmarks()
             } else {
                 Haptics.error()   // Batch 495 (V7)
-                editSaveError = BookmarkEditFeedback.failureMessage
+                // Batch 509: the server's refusal, when that's why, rather than "check you're signed in".
+                let failure = playerViewModel.bookmarkEditRejectionMessage ?? BookmarkEditFeedback.failureMessage
+                editSaveError = failure
                 // Critique 2026-10-06 (polish): the message appears below the editor, out
                 // of VoiceOver focus (the Save button keeps it), so it's announced too.
-                AccessibilityNotification.Announcement(BookmarkEditFeedback.failureMessage).post()
+                AccessibilityNotification.Announcement(failure).post()
             }
         }
     }
@@ -2471,6 +2544,31 @@ private struct PinnedBottomBar<Bar: View>: ViewModifier {
             content.safeAreaBar(edge: .bottom) { bar() }
         } else {
             content.safeAreaInset(edge: .bottom) { bar() }
+        }
+    }
+}
+
+/// Batch 504 (iPad screenshot 02-library, Book Detail in the Library split view): the bar on
+/// iOS 26+ has no background of its own (LG-1) and relied on the automatic bottom edge effect,
+/// which rendered as the soft blur here, so the About paragraph still read straight through the
+/// "Plays this book instead of …" caption. The bar carries text outside a control, which is the
+/// case Apple's HIG (Scroll views, "scroll edge effect") names for adjusting a custom bar's
+/// effect away from automatic; `.hard` is documented as "a linear, nearly opaque boundary
+/// between pinned controls and scrolling content" (`ScrollEdgeEffectStyle/hard`, iOS 26.0;
+/// `View/scrollEdgeEffectStyle(_:for:)`, iOS 26.0). Bottom edge only, so the nav bar's top
+/// edge keeps the system default. iOS 17–25 keep `LegacyPinnedBarChrome`'s own material.
+///
+/// Regular width only (iPad, where the fault was seen). On iPhone the floating tab bar regrows
+/// over this edge, and a solid bottom band there was reverted on Home on the owner's report
+/// (4 September 2026, "buggy when it regrows"), so compact width keeps the automatic effect.
+private struct PinnedBarScrollEdge: ViewModifier {
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content.scrollEdgeEffectStyle(horizontalSizeClass == .regular ? .hard : .automatic, for: .bottom)
+        } else {
+            content
         }
     }
 }
@@ -3012,6 +3110,32 @@ struct ChapterRow: View {
     }
 }
 
+/// Batch 505 (scan 2026-12-11 B5): the send-and-share rows Book Detail's ⋯ menu offers, from
+/// the same conditions each row had when the menu was flat. Pure; pinned by `Batch505BrowsingTests`.
+struct BookDetailSendShareRows: Equatable {
+    var eReader = false
+    var recommend = false
+    var listeningLink = false
+    var watch = false
+    /// Share Progress, when it isn't already in Batch 449's icon row.
+    var shareProgress = false
+
+    var count: Int { [eReader, recommend, listeningLink, watch, shareProgress].filter { $0 }.count }
+    /// Two or more rows fold into the "Send & Share" submenu; one stays at the top level.
+    var usesSubmenu: Bool { count >= 2 }
+
+    static func make(hasEbookFile: Bool, hasEReaderDevices: Bool, isSocialAvailable: Bool,
+                     isPodcast: Bool, isEbookOnly: Bool, canCreateListeningLink: Bool,
+                     canSendToWatch: Bool, shareProgressInIconRow: Bool) -> BookDetailSendShareRows {
+        BookDetailSendShareRows(
+            eReader: hasEbookFile && hasEReaderDevices,
+            recommend: isSocialAvailable && !isPodcast,
+            listeningLink: canCreateListeningLink && !isPodcast && !isEbookOnly,
+            watch: !isPodcast && !isEbookOnly && canSendToWatch,
+            shareProgress: !shareProgressInIconRow)
+    }
+}
+
 /// L3: pure decisions for a show's episode list, pinned by `Top10PodcastShowTests`.
 enum PodcastEpisodeList {
     enum Filter: Hashable { case unplayed, all }
@@ -3026,6 +3150,12 @@ enum PodcastEpisodeList {
             if a != b { return order == .newestFirst ? a > b : a < b }
             return l.offset < r.offset
         }.map(\.element)
+    }
+
+    /// Batch 505 (scan 2026-12-11 B4): the row's ⓘ shows only when there are notes to open and
+    /// the host can open them. Pure; pinned by `Batch505BrowsingTests`.
+    static func offersDetailsButton(notes: String?, canShowDetails: Bool) -> Bool {
+        canShowDetails && !(notes ?? "").isEmpty
     }
 
     /// Show notes are HTML; the row wants plain text. Nil when nothing is left.
@@ -3056,6 +3186,9 @@ struct PodcastEpisodeRow: View {
     let onTap: () -> Void
     /// Batch 499 (REVIEW 2026-11-11 F4c): the show, so the row can offer this episode's download.
     var downloadItem: LibraryItem? = nil
+    /// Batch 505 (scan 2026-12-11 B4): opens the episode's full notes. The row shows an ⓘ
+    /// button (44 pt, never plays) when the episode has notes, and VoiceOver gets a Details action.
+    var onShowDetails: (() -> Void)? = nil
 
     private var finished: Bool { isFinishedOverride ?? progress?.isFinished ?? false }
 
@@ -3067,17 +3200,45 @@ struct PodcastEpisodeRow: View {
     }()
 
     var body: some View {
-        if let downloadItem {
+        let notes = PodcastEpisodeList.plainDescription(episode.description ?? episode.subtitle)
+        let showsDetails = PodcastEpisodeList.offersDetailsButton(notes: notes, canShowDetails: onShowDetails != nil)
+        if downloadItem != nil || showsDetails {
             HStack(alignment: .top, spacing: 0) {
-                rowButton
-                EpisodeDownloadButton(item: downloadItem, episode: episode, progress: progress)
+                rowButton(notes: notes)
+                // Batch 505 (B4): the download control and the ⓘ share the trailing column, one
+                // above the other, so the title keeps its width on a narrow phone.
+                VStack(spacing: 0) {
+                    if let downloadItem {
+                        EpisodeDownloadButton(item: downloadItem, episode: episode, progress: progress)
+                    }
+                    if showsDetails {
+                        detailsButton
+                    }
+                }
             }
         } else {
-            rowButton
+            rowButton(notes: notes)
         }
     }
 
-    private var rowButton: some View {
+    /// Batch 505 (B4): opens the full notes; a separate target from the row, so it never plays.
+    private var detailsButton: some View {
+        Button {
+            onShowDetails?()
+        } label: {
+            Image(systemName: "info.circle")
+                .font(.title3)
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                .foregroundStyle(Color.shelfMuted)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text("Episode Details", comment: "Button on a podcast episode row that opens its full notes"))
+        .accessibilityHint(Text("Shows the full episode notes", comment: "VoiceOver hint on a podcast episode's details button"))
+    }
+
+    private func rowButton(notes: String?) -> some View {
         Button(action: onTap) {
             HStack(alignment: .top, spacing: 12) {
                 if isNowPlaying {
@@ -3103,7 +3264,7 @@ struct PodcastEpisodeRow: View {
                         }
                     })
                     .foregroundStyle(Color.shelfMuted)
-                    if let blurb = PodcastEpisodeList.plainDescription(episode.description ?? episode.subtitle) {
+                    if let blurb = notes {
                         Typo.metadata(Text(verbatim: blurb))
                             .foregroundStyle(Color.shelfMuted)
                             .lineLimit(2)
@@ -3124,6 +3285,12 @@ struct PodcastEpisodeRow: View {
             title: episode.title, date: episode.publishedDate.map { Self.dateFormatter.string(from: $0) },
             duration: episode.duration, progress: progress?.progress, isFinished: finished))
         .accessibilityHint("Plays this episode")
+        // Batch 505 (B4): the full notes without hunting for the ⓘ or the context menu.
+        .accessibilityActions {
+            if let onShowDetails {
+                Button(action: onShowDetails) { Text("Details") }
+            }
+        }
     }
 
     /// "Title, 3 Oct 2026, 42 minutes, 30 percent played" / "…, Finished". Pure, pinned by
@@ -3151,6 +3318,98 @@ struct PodcastEpisodeRow: View {
         if hours > 0 { parts.append(hours == 1 ? String(localized: "1 hour") : String(localized: "\(hours) hours")) }
         if minutes > 0 { parts.append(minutes == 1 ? String(localized: "1 minute") : String(localized: "\(minutes) minutes")) }
         return parts.isEmpty ? String(localized: "less than a minute") : parts.joined(separator: " ")
+    }
+}
+
+/// Batch 505 (scan 2026-12-11 B4): one episode's full notes, opened from the row's ⓘ, its
+/// context menu's Details or the VoiceOver Details action. The row cuts the notes at two lines
+/// and a tap there plays, so this is the only place to read them whole. Read-only: nothing
+/// here plays. Links in the notes are plain text (there's no link helper to reuse), selectable
+/// so they can be copied.
+struct PodcastEpisodeDetailsSheet: View {
+    let episode: PodcastEpisode
+    let showTitle: String
+
+    @Environment(\.dismiss) private var dismiss
+    /// The notes with the HTML parsed once (`strippingHTML` builds an `NSAttributedString`, so it
+    /// runs in `.task`, not in body). Nil until then.
+    @State private var notes: String?
+
+    /// The text to show: the description, else the subtitle; blank counts as missing. Pure,
+    /// pinned by `Batch505BrowsingTests`.
+    static func notesSource(description: String?, subtitle: String?) -> String? {
+        for candidate in [description, subtitle] {
+            if let candidate, !candidate.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                return candidate
+            }
+        }
+        return nil
+    }
+
+    private var metadataLine: String {
+        var parts: [String] = []
+        if let date = episode.publishedDate {
+            parts.append(date.formatted(date: .abbreviated, time: .omitted))
+        }
+        if let duration = episode.duration, duration.isFinite, duration > 0 {
+            parts.append(duration.formattedDuration)
+        }
+        return parts.joined(separator: " \u{00B7} ")
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    Typo.supporting(Text(verbatim: showTitle))
+                        .foregroundStyle(Color.shelfMuted)
+                    Typo.cardTitle(episode.title.map { Text(verbatim: $0) } ?? Text("Untitled episode"))
+                        .foregroundStyle(Color.shelfCream)
+                        .accessibilityAddTraits(.isHeader)
+                    if !metadataLine.isEmpty {
+                        Typo.fine(Text(verbatim: metadataLine))
+                            .foregroundStyle(Color.shelfMuted)
+                    }
+                    notesBody
+                }
+                .frame(maxWidth: 700, alignment: .leading)
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, Space.pageH)
+                .padding(.vertical, 16)
+            }
+            .background(Color.shelfBackground.ignoresSafeArea())
+            .navigationTitle(Text("Episode Details", comment: "Title of the sheet showing a podcast episode's full notes"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    SheetCloseButton { dismiss() }
+                        .monochromeToolbarItem()
+                }
+                .shelfVisibilityPriority(.high)   // iPhone Duo (§2)
+            }
+        }
+        .systemChromeTint()
+        .task(id: episode.id) {
+            notes = Self.notesSource(description: episode.description, subtitle: episode.subtitle)?.strippingHTML ?? ""
+        }
+    }
+
+    @ViewBuilder
+    private var notesBody: some View {
+        if let notes {
+            if notes.isEmpty {
+                Typo.metadata(Text("No notes for this episode.", comment: "Episode Details sheet when the episode has no description"))
+                    .foregroundStyle(Color.shelfMuted)
+                    .padding(.top, 4)
+            } else {
+                Text(verbatim: notes)
+                    .font(.body)
+                    .foregroundStyle(Color.shelfCream)
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 4)
+            }
+        }
     }
 }
 

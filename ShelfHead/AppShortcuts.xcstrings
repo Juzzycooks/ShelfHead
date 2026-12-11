@@ -218,6 +218,31 @@
           }
         }
       }
+    },
+    "What am I listening to in ${applicationName}" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringSet" : {
+            "state" : "new",
+            "values" : [
+              "What am I listening to in ${applicationName}",
+              "What's playing in ${applicationName}",
+              "Where am I in my book in ${applicationName}"
+            ]
+          }
+        },
+        "zh-Hans" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "我在 ${applicationName} 中听的是什么",
+              "${applicationName} 正在播放什么",
+              "我在 ${applicationName} 中听到哪里了"
+            ]
+          }
+        }
+      }
     }
   },
   "version" : "1.3"

@@ -4,9 +4,10 @@ import CoreImage
 import CoreImage.CIFilterBuiltins
 import UIKit
 
-/// Account & Security page — servers, saved accounts, connection import/export,
-/// reverse-proxy headers, and the two security trade-off toggles ("Stay signed in",
-/// "Token in stream URL") plus Face ID and Sign Out.
+/// Account & Security page — the current account, saved servers, Security (App Lock and
+/// "Remember password on this device"), Advanced (the stream-URL token and Custom HTTP
+/// Headers), connection export/import, and Sign Out. Batch 505 (scan 2026-12-11 S2) set
+/// this order.
 ///
 /// Extracted out of `SettingsView` (previously the private `accountPage` computed
 /// property) as part of UI-12's "Split SettingsView.swift into Views/Settings/"
@@ -266,67 +267,96 @@ struct AccountSecuritySettingsView: View {
             }
             .listRowBackground(Color.shelfCard)
 
-            // Export/import connection *settings* only — server URL + username, never
-            // the password (that stays in the Keychain, never leaves the device). For
-            // a self-hosted app where onboarding means typing a URL and credentials
-            // into every family member's phone, this removes the URL-typing part;
-            // whoever imports it still enters their own password once.
+            // Security: App Lock and Remember password, the two "how much does ShelfHead
+            // trust this device" choices. Batch 505 (scan 2026-12-11 S2): this section now
+            // comes straight after Servers (App Lock used to sit fifth, below import/export
+            // and the proxy headers), and the stream-URL token toggle moved to Advanced.
             Section {
-                Button {
-                    exportPayload = ConnectionExport.writeExportFile(accounts: authViewModel.accounts)
-                        .map { SharePayload(url: $0) }
-                } label: {
-                    HStack {
-                        Image(systemName: "square.and.arrow.up")
-                            .foregroundStyle(Color.shelfAmberText)
-                            .frame(width: 24)
-                        Text("Export Connections")
-                            .foregroundStyle(Color.shelfCream)
+                // T8 (REVIEW_2026-09-04_UI.md): each toggle now explains itself with an
+                // inline caption directly underneath, matching the pattern used elsewhere
+                // in this screen, instead of stacking all three explanations into one
+                // dense section footer below.
+                VStack(alignment: .leading, spacing: 4) {
+                    // AX-13 (docs/design-review.md): label, glyph and caption follow the
+                    // device's real biometry through AX-12's shared helpers, so a Touch ID
+                    // or passcode-only device isn't told it will be asked for Face ID.
+                    Toggle(isOn: $appLockEnabled) {
+                        settingRow(appLock.biometrySymbolName, "Require \(appLock.biometryDisplayName) to open ShelfHead")
+                    }
+                    .settingsRowAnchor(SettingsRow.appLock)
+                    Typo.supporting(Text(appLockCaption))
+                        .foregroundStyle(Color.shelfMuted)
+
+                    if appLockEnabled && appLock.deviceHasNoProtection {
+                        Typo.supporting(Label {
+                            Text("Your device has no passcode set, so this won’t actually protect anything — anyone can open it.")
+                        } icon: {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                                .foregroundStyle(Color.shelfOrange)
+                        })
+                        // DESIGN.md (orange rule): orange glyph, cream sentence.
+                        .foregroundStyle(Color.shelfCream)
                     }
                 }
-                .disabled(authViewModel.accounts.isEmpty)
-                .settingsRowAnchor(SettingsRow.importExport)
 
-                // Batch 499 (REVIEW 2026-11-11 F26): a link or QR that opens Add Server prefilled.
-                Button {
-                    showShareServer = true
-                } label: {
-                    HStack {
-                        Image(systemName: "qrcode")
-                            .foregroundStyle(Color.shelfAmberText)
-                            .frame(width: 24)
-                        Text("Share Server…")
-                            .foregroundStyle(Color.shelfCream)
+                VStack(alignment: .leading, spacing: 4) {
+                    Toggle(isOn: $storePassword) {
+                        settingRow("key.fill", "Remember password on this device")
                     }
-                }
-                .disabled(authViewModel.accounts.isEmpty)
-
-                Button {
-                    showImportPicker = true
-                } label: {
-                    HStack {
-                        Image(systemName: "square.and.arrow.down")
-                            .foregroundStyle(Color.shelfAmberText)
-                            .frame(width: 24)
-                        Text("Import Connections")
-                            .foregroundStyle(Color.shelfCream)
+                    .settingsRowAnchor(SettingsRow.staySignedIn)
+                    .onChange(of: storePassword) { _, on in
+                        // Turning it off drops the stored password immediately — both the
+                        // primary `.password` entry AND every saved server's password
+                        // (`AccountStore`), which is otherwise a separate copy that this
+                        // toggle didn't used to touch. Turning it back on re-saves on the
+                        // next successful login/switch.
+                        if !on {
+                            Task {
+                                try? await KeychainService.shared.save("", for: .password)
+                                await AccountStore.deleteAllPasswords()
+                            }
+                        }
                     }
+                    // Batch 505 (scan 2026-12-11 S1): one name for this setting everywhere (it was
+                    // "Stay signed in (save password)" here), and a caption that says what it does.
+                    Typo.supporting(Text("Keeps your password in this device\u{2019}s Keychain, so ShelfHead can sign you in again when a session expires or you switch servers. When off, no password is kept and you\u{2019}re asked for it each time."))
+                        .foregroundStyle(Color.shelfMuted)
                 }
             } header: {
-                RetroSectionHeader(title: "Import & Export")
-            } footer: {
-                // Batch 492 (N2): Export/Import Settings now lives on System & Privacy.
-                Typo.supporting(Text("Exports server addresses and usernames only — never passwords or custom HTTP headers. Importing prefills the Add Server form; you’ll still need to enter that account’s password, and re-add any reverse-proxy header by hand if that server needs one."))
-                    .foregroundStyle(Color.shelfMuted)
+                RetroSectionHeader(title: "Security")
             }
             .listRowBackground(Color.shelfCard)
+            .task { appLock.refreshDeviceProtectionStatus() }
 
             // Custom headers for a reverse proxy in front of the *current* server
             // (Cloudflare Access, Authelia forward-auth, an nginx auth_request gate).
             // Editing here applies immediately (AuthStore + Keychain mirror) and updates
             // the saved account entry, without a full re-login — see
             // `AuthViewModel.updateCustomHeaders`.
+            //
+            // Batch 505 (scan 2026-12-11 S2): "Advanced" holds the two connection settings
+            // most people never touch: the stream-URL token (moved from Security) and the
+            // headers, which now go by one name, "Custom HTTP Headers" (the section used to
+            // be "Reverse Proxy Headers"). The token row comes first so the footer about
+            // headers sits directly under the headers.
             Section {
+                VStack(alignment: .leading, spacing: 4) {
+                    Toggle(isOn: $streamWithURLToken) {
+                        settingRow("link.badge.plus", "Add token to stream URL (compatibility)")
+                    }
+                    .settingsRowAnchor(SettingsRow.streamToken)
+                    // Item 29 (REVIEW-2026-09-09.md): this footer used to describe the
+                    // URL-token mode as what "most servers need," with the header-only
+                    // path (the actual default — `streamWithURLToken` starts `false`,
+                    // see `AudioPlayerService.assetURL`) framed as the exception that
+                    // "can break playback." That's inverted from both the real default
+                    // and the intent: header-only is the normal, private path for
+                    // everyone; this toggle is a narrow opt-in escape hatch for the
+                    // specific proxy/AVPlayer setups where it's needed.
+                    Typo.supporting(Text("Off by default: your auth token goes in a request header, never in the URL — safer if your server or a reverse proxy logs full request URLs. Turn this on only if playback stalls or fails partway through a book on your setup — some proxy/AVPlayer combinations drop the header on the range requests AVPlayer makes mid-stream, and adding the token to the URL as well works around that."))
+                        .foregroundStyle(Color.shelfMuted)
+                }
+
                 DisclosureGroup("Custom HTTP Headers", isExpanded: $showCurrentHeadersSection) {
                     ForEach($currentHeaderPairs) { $pair in
                         VStack(alignment: .leading, spacing: 4) {
@@ -435,89 +465,69 @@ struct AccountSecuritySettingsView: View {
                 .accessibilityHint("Headers for a reverse proxy in front of this server, such as Cloudflare Access or Authelia. Most servers don\u{2019}t need these.")
                 .settingsRowAnchor(SettingsRow.customHeaders)
             } header: {
-                RetroSectionHeader(title: "Reverse Proxy Headers")
+                RetroSectionHeader(title: "Advanced")
             } footer: {
-                Typo.supporting(Text("For a server behind a proxy that needs its own header — most people can leave this empty."))
+                Typo.supporting(Text("Custom HTTP Headers are for a server behind a proxy that needs its own header, such as Cloudflare Access or Authelia. Most people can leave them empty."))
                     .foregroundStyle(Color.shelfMuted)
             }
             .listRowBackground(Color.shelfCard)
 
-            // Security: both of these are the same kind of decision (convenience vs.
-            // exposure) even though one used to live on the Downloads page and the
-            // other on a separate Privacy page — grouped here since they're both
-            // "how much does ShelfHead trust this device/network" choices, not
-            // downloads or diagnostics settings.
+            // Export/import connection *settings* only — server URL + username, never
+            // the password (that stays in the Keychain, never leaves the device). For
+            // a self-hosted app where onboarding means typing a URL and credentials
+            // into every family member's phone, this removes the URL-typing part;
+            // whoever imports it still enters their own password once.
             Section {
-                // T8 (REVIEW_2026-09-04_UI.md): each toggle now explains itself with an
-                // inline caption directly underneath, matching the pattern used elsewhere
-                // in this screen, instead of stacking all three explanations into one
-                // dense section footer below.
-                VStack(alignment: .leading, spacing: 4) {
-                    Toggle(isOn: $storePassword) {
-                        settingRow("key.fill", "Stay signed in (save password)")
+                Button {
+                    exportPayload = ConnectionExport.writeExportFile(accounts: authViewModel.accounts)
+                        .map { SharePayload(url: $0) }
+                } label: {
+                    HStack {
+                        Image(systemName: "square.and.arrow.up")
+                            .foregroundStyle(Color.shelfAmberText)
+                            .frame(width: 24)
+                        Text("Export Connections")
+                            .foregroundStyle(Color.shelfCream)
                     }
-                    .settingsRowAnchor(SettingsRow.staySignedIn)
-                    .onChange(of: storePassword) { _, on in
-                        // Turning it off drops the stored password immediately — both the
-                        // primary `.password` entry AND every saved server's password
-                        // (`AccountStore`), which is otherwise a separate copy that this
-                        // toggle didn't used to touch. Turning it back on re-saves on the
-                        // next successful login/switch.
-                        if !on {
-                            Task {
-                                try? await KeychainService.shared.save("", for: .password)
-                                await AccountStore.deleteAllPasswords()
-                            }
-                        }
-                    }
-                    Typo.supporting(Text("When off, no password is kept for automatic re-login — for this server or any other saved server. Switching between saved servers, or a session that expires, will ask you to re-enter it."))
-                        .foregroundStyle(Color.shelfMuted)
                 }
+                .disabled(authViewModel.accounts.isEmpty)
+                .settingsRowAnchor(SettingsRow.importExport)
 
-                VStack(alignment: .leading, spacing: 4) {
-                    Toggle(isOn: $streamWithURLToken) {
-                        settingRow("link.badge.plus", "Add token to stream URL (compatibility)")
+                // Batch 499 (REVIEW 2026-11-11 F26): a link or QR that opens Add Server prefilled.
+                Button {
+                    showShareServer = true
+                } label: {
+                    HStack {
+                        Image(systemName: "qrcode")
+                            .foregroundStyle(Color.shelfAmberText)
+                            .frame(width: 24)
+                        Text("Share Server…")
+                            .foregroundStyle(Color.shelfCream)
                     }
-                    .settingsRowAnchor(SettingsRow.streamToken)
-                    // Item 29 (REVIEW-2026-09-09.md): this footer used to describe the
-                    // URL-token mode as what "most servers need," with the header-only
-                    // path (the actual default — `streamWithURLToken` starts `false`,
-                    // see `AudioPlayerService.assetURL`) framed as the exception that
-                    // "can break playback." That's inverted from both the real default
-                    // and the intent: header-only is the normal, private path for
-                    // everyone; this toggle is a narrow opt-in escape hatch for the
-                    // specific proxy/AVPlayer setups where it's needed.
-                    Typo.supporting(Text("Off by default: your auth token goes in a request header, never in the URL — safer if your server or a reverse proxy logs full request URLs. Turn this on only if playback stalls or fails partway through a book on your setup — some proxy/AVPlayer combinations drop the header on the range requests AVPlayer makes mid-stream, and adding the token to the URL as well works around that."))
-                        .foregroundStyle(Color.shelfMuted)
                 }
+                .disabled(authViewModel.accounts.isEmpty)
 
-                VStack(alignment: .leading, spacing: 4) {
-                    // AX-13 (docs/design-review.md): label, glyph and caption follow the
-                    // device's real biometry through AX-12's shared helpers, so a Touch ID
-                    // or passcode-only device isn't told it will be asked for Face ID.
-                    Toggle(isOn: $appLockEnabled) {
-                        settingRow(appLock.biometrySymbolName, "Require \(appLock.biometryDisplayName) to open ShelfHead")
-                    }
-                    .settingsRowAnchor(SettingsRow.appLock)
-                    Typo.supporting(Text(appLockCaption))
-                        .foregroundStyle(Color.shelfMuted)
-
-                    if appLockEnabled && appLock.deviceHasNoProtection {
-                        Typo.supporting(Label {
-                            Text("Your device has no passcode set, so this won’t actually protect anything — anyone can open it.")
-                        } icon: {
-                            Image(systemName: "exclamationmark.triangle.fill")
-                                .foregroundStyle(Color.shelfOrange)
-                        })
-                        // DESIGN.md (orange rule): orange glyph, cream sentence.
-                        .foregroundStyle(Color.shelfCream)
+                Button {
+                    showImportPicker = true
+                } label: {
+                    HStack {
+                        Image(systemName: "square.and.arrow.down")
+                            .foregroundStyle(Color.shelfAmberText)
+                            .frame(width: 24)
+                        Text("Import Connections")
+                            .foregroundStyle(Color.shelfCream)
                     }
                 }
             } header: {
-                RetroSectionHeader(title: "Security")
+                // Batch 505 (scan 2026-12-11 S2): named for what it moves, so it can't be
+                // mistaken for System & Privacy's Export & Import of the app's settings.
+                RetroSectionHeader(title: "Export & Import Connections")
+            } footer: {
+                // Batch 492 (N2): Export/Import Settings now lives on System & Privacy.
+                Typo.supporting(Text("Exports server addresses and usernames only, never passwords or Custom HTTP Headers. Importing fills in the Add Server form; you still enter that account’s password, and add any Custom HTTP Headers again if that server needs them."))
+                    .foregroundStyle(Color.shelfMuted)
             }
             .listRowBackground(Color.shelfCard)
-            .task { appLock.refreshDeviceProtectionStatus() }
 
             Section {
                 // Critique 2026-10-06 (colour): `role: .destructive` draws the system's
@@ -625,6 +635,15 @@ struct AccountSecuritySettingsView: View {
                                            isCurrent: account.id == authViewModel.currentAccountId))
         }
         .systemChromeTint()
+        // Batch 509: a removal that failed used to say nothing here.
+        .alert(Text("Couldn\u{2019}t Remove Server"),
+               isPresented: Binding(get: { authViewModel.accountRemovalFailure != nil },
+                                    set: { if !$0 { authViewModel.accountRemovalFailure = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(verbatim: authViewModel.accountRemovalFailure ?? "")
+        }
+        .systemChromeTint()
         // Export: hand the freshly-written temp JSON to the system share sheet.
         .sheet(item: $exportPayload) { payload in
             ActivityView(items: [payload.url])
@@ -675,6 +694,7 @@ struct AccountSecuritySettingsView: View {
                     }
                 }
                 .scrollContentBackground(.hidden)
+                .readableListColumn()   // Batch 504: 720pt column on iPad
                 .background(Color.shelfBackground.ignoresSafeArea())
                 .navigationTitle("Choose a Connection")
                 .navigationBarTitleDisplayMode(.inline)
@@ -968,7 +988,7 @@ struct ShareServerSheet: View {
                             Label("Share Link", systemImage: "square.and.arrow.up")
                         }
                     } else {
-                        Text("This server's address can't be shared as a link.")
+                        Text("This server\u{2019}s address can\u{2019}t be shared as a link.")
                             .foregroundStyle(Color.shelfMuted)
                     }
                 } footer: {
@@ -978,6 +998,7 @@ struct ShareServerSheet: View {
                 .listRowBackground(Color.shelfCard)
             }
             .scrollContentBackground(.hidden)
+            .readableListColumn()   // Batch 504: 720pt column on iPad
             .background(Color.shelfBackground.ignoresSafeArea())
             .navigationTitle("Share Server")
             .navigationBarTitleDisplayMode(.inline)

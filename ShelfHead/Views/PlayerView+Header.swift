@@ -41,6 +41,47 @@ extension PlayerView {
         }
     }
 
+    /// Batch 504: what the ⋯ menu shows in the Explore the Story slot.
+    enum ExploreStoryMenuRow: Equatable {
+        /// Nothing: a podcast, or no transcript and none can be made here.
+        case hidden
+        /// Transcript text exists: the Explore the Story submenu and Show Captions.
+        case tools
+        /// A transcription is queued (nil) or running (its percent).
+        case transcribing(percent: Int?)
+        /// No transcript yet, but one can be made: "Explore the Story…" opens the explainer.
+        case offer
+    }
+
+    /// Batch 504: the transcript features were hidden until a transcript existed, so nobody
+    /// could learn about them from the player. Without text, the slot offers the explainer only
+    /// where Book Detail's Transcribe control would show (`BookTranscriptRow.isVisible` plus Book
+    /// Detail's non-podcast rule): the device can transcribe and the book is downloaded.
+    /// Batch 507: Transcripts now defaults to off, so the slot no longer needs it on; with it
+    /// off, the explainer says so and its button turns it on for this book
+    /// (`ExploreStorySheet`). Book Detail's row still needs it on. Pure, for tests.
+    static func exploreStoryMenuRow(isPodcast: Bool, state: TranscriptionCenter.ItemState,
+                                    canTranscribe: Bool, isDownloaded: Bool) -> ExploreStoryMenuRow {
+        guard !isPodcast else { return .hidden }
+        // Unchanged from Batch 424: any transcript text shows the tools.
+        if hasSearchableTranscript(state) { return .tools }
+        guard canTranscribe, isDownloaded else { return .hidden }
+        switch state {
+        case .queued:
+            return .transcribing(percent: nil)
+        case .running(let fraction):
+            return .transcribing(percent: Int((min(max(fraction, 0), 1) * 100).rounded()))
+        case .notStarted, .failed, .paused, .complete:
+            return .offer
+        }
+    }
+
+    /// Batch 504: opens the explainer for `book` (hosted by `ExploreStorySheetHost`).
+    func requestExploreStory(_ book: LibraryItem) {
+        ExploreStoryPrompt.shared.request = ExploreStoryRequest(
+            itemId: book.id, title: book.title, language: book.media?.metadata?.language)
+    }
+
     var playerHeaderMenu: some View {
         Menu {
             // Batch 492 (REVIEW 2026-11-11 P1): the menu was 15 undivided rows. It is now short
@@ -65,60 +106,38 @@ extension PlayerView {
             }
 
             // Section 2: everything that needs the book's transcript. Same condition the rows
-            // had before (Batch 424); the whole group stays hidden without transcript text.
-            if let book = playerViewModel.currentBook, !book.isPodcast,
-               Self.hasSearchableTranscript(TranscriptionCenter.shared.state(for: book.id)) {
-                Section {
-                    Menu {
-                        // Batch 424: only when the book has transcript text to search.
+            // had before (Batch 424). Batch 504: without transcript text, one row in its place
+            // says what a transcript unlocks (or how far one has got), when one can be made.
+            if let book = playerViewModel.currentBook {
+                switch Self.exploreStoryMenuRow(
+                    isPodcast: book.isPodcast,
+                    state: TranscriptionCenter.shared.state(for: book.id),
+                    canTranscribe: TranscriptionCenter.shared.canTranscribe,
+                    isDownloaded: DownloadManager.shared.isDownloaded(itemId: book.id)) {
+                case .tools:
+                    exploreStoryTools(book)
+                case .transcribing(let percent):
+                    Section {
                         Button {
                             Haptics.selection()
-                            showTranscriptSearch = true
-                        } label: { Label("Search in Book\u{2026}", systemImage: "text.magnifyingglass") }
-                        // Batch 499 (REVIEW 2026-11-11 F24): the whole transcript, following playback.
-                        Button {
-                            Haptics.selection()
-                            showFullTranscript = true
-                        } label: { Label("Read Transcript\u{2026}", systemImage: "text.alignleft") }
-                        // Batch 428: on-device recap and "I zoned out" (iOS 26+). Shown even when Apple
-                        // Intelligence is off; the sheet then says why (HIG: explain, don't hide).
-                        if #available(iOS 26.0, *) {
-                            Button {
-                                Haptics.selection()
-                                showRecap = true
-                            } label: { Label("Previously On\u{2026}", systemImage: "sparkles") }
-                            Button {
-                                Haptics.selection()
-                                showZonedOut = true
-                            } label: { Label("I Zoned Out", systemImage: "arrow.counterclockwise") }
-                            // Batch 429: X-Ray (people, places, terms) and Ask the Book.
-                            Button {
-                                Haptics.selection()
-                                showXRay = true
-                            } label: { Label("X-Ray", systemImage: "person.2") }
-                            Button {
-                                Haptics.selection()
-                                showAskBook = true
-                            } label: { Label("Ask the Book\u{2026}", systemImage: "questionmark.circle") }
-                            // Batch 431: the ebook, highlighting the sentence being spoken.
-                            if book.media?.ebookFile?.metadata?.normalizedExtension == "epub" {
-                                Button {
-                                    Haptics.selection()
-                                    showReadAlong = true
-                                } label: { Label("Read Along", systemImage: "book") }
+                            requestExploreStory(book)
+                        } label: {
+                            if let percent {
+                                Label("Transcribing\u{2026} \(percent)%", systemImage: "text.quote")
+                            } else {
+                                Label("Waiting to transcribe", systemImage: "text.quote")
                             }
                         }
-                    } label: { Label("Explore the Story", systemImage: "sparkles") }
-                    // Batch 425: live captions in place of the cover.
-                    Toggle(isOn: Binding(
-                        get: { showsCaptions },
-                        set: { newValue in
-                            Haptics.selection()
-                            showsCaptions = newValue
-                        }
-                    )) {
-                        Label("Show Captions", systemImage: showsCaptions ? "captions.bubble.fill" : "captions.bubble")
                     }
+                case .offer:
+                    Section {
+                        Button {
+                            Haptics.selection()
+                            requestExploreStory(book)
+                        } label: { Label("Explore the Story\u{2026}", systemImage: "sparkles") }
+                    }
+                case .hidden:
+                    EmptyView()
                 }
             }
 
@@ -150,7 +169,11 @@ extension PlayerView {
                     set: { profile in
                         guard profile != listeningProfileManager.activeProfile else { return }
                         Haptics.selection()
-                        listeningProfileManager.activate(profile)
+                        // Batch 505 (scan 2026-12-11 P3): the switch changed speed, timer and
+                        // boost silently. The shared info toast now names what changed, e.g.
+                        // "Sleep: 0.75×, timer 30 min, fade-out on". Batch 506: the root view
+                        // shows it for 6 s with Undo (`ListeningProfileManager.switchConfirmation`).
+                        listeningProfileManager.activateConfirmingChanges(profile)
                         // Critique 2026-10-05 (adapt): picking Commute here means "I'm about
                         // to drive", and Driving Mode is the screen for that — it used to be a
                         // separate trip back into this same menu, in its hardest-to-reach
@@ -163,8 +186,15 @@ extension PlayerView {
                         Label(profile.label, systemImage: profile.icon).tag(profile)
                     }
                 } label: {
+                    // Batch 505 (scan 2026-12-11 P3): the active profile as the row's subtitle
+                    // (Picker docs: a second `Text` in the label is the subtitle), so the
+                    // menu says which one is on without opening the submenu.
                     Label("Listening Profile", systemImage: listeningProfileManager.activeProfile.icon)
+                    Text(verbatim: listeningProfileManager.activeProfile.label)
                 }
+                // Explicit, so it is a submenu as the comment above says (MenuPickerStyle docs:
+                // "as a submenu when nested within a larger menu").
+                .pickerStyle(.menu)
             }
 
             // Section 4: sound and skipping.
@@ -180,7 +210,7 @@ extension PlayerView {
                 Button {
                     Haptics.selection()
                     showChapterSkip = true
-                } label: { Label("Chapter Skip\u{2026}", systemImage: "forward.end") }
+                } label: { Label("Skipping\u{2026}", systemImage: "forward.end") }   // Batch 505 (P4): was "Chapter Skip…"
             }
 
             // Section 5: sharing with other people. Rows keep their own conditions.
@@ -233,10 +263,69 @@ extension PlayerView {
         .accessibilityLabel("More options")
         // Batch 439/496: hosts the Sound sheet without new state in PlayerView.swift.
         .background(AmbientSheetHost())
+        // Batch 504: hosts the Explore the Story explainer the same way.
+        .background(ExploreStorySheetHost())
         // Stage 6 (REDESIGN_PROPOSAL_2026-08-26.md §10, §5.3): Driving Mode's only
         // entry point is inside this menu — see `DrivingModeTip`'s own doc comment
         // for its trigger (~20 real minutes of playback in one open session).
         .popoverTip(DrivingModeTip())
+    }
+
+    /// Batch 504: the transcript tools (the Explore the Story submenu and Show Captions),
+    /// moved verbatim out of `playerHeaderMenu` so its slot can switch on `exploreStoryMenuRow`.
+    @ViewBuilder func exploreStoryTools(_ book: LibraryItem) -> some View {
+        Section {
+            Menu {
+                // Batch 424: only when the book has transcript text to search.
+                Button {
+                    Haptics.selection()
+                    showTranscriptSearch = true
+                } label: { Label("Search in Book\u{2026}", systemImage: "text.magnifyingglass") }
+                // Batch 499 (REVIEW 2026-11-11 F24): the whole transcript, following playback.
+                Button {
+                    Haptics.selection()
+                    showFullTranscript = true
+                } label: { Label("Read Transcript\u{2026}", systemImage: "text.alignleft") }
+                // Batch 428: on-device recap and "I zoned out" (iOS 26+). Shown even when Apple
+                // Intelligence is off; the sheet then says why (HIG: explain, don't hide).
+                if #available(iOS 26.0, *) {
+                    Button {
+                        Haptics.selection()
+                        showRecap = true
+                    } label: { Label("Previously On\u{2026}", systemImage: "sparkles") }
+                    Button {
+                        Haptics.selection()
+                        showZonedOut = true
+                    } label: { Label("I Zoned Out", systemImage: "arrow.counterclockwise") }
+                    // Batch 429: X-Ray (people, places, terms) and Ask the Book.
+                    Button {
+                        Haptics.selection()
+                        showXRay = true
+                    } label: { Label("X-Ray", systemImage: "person.2") }
+                    Button {
+                        Haptics.selection()
+                        showAskBook = true
+                    } label: { Label("Ask the Book\u{2026}", systemImage: "questionmark.circle") }
+                    // Batch 431: the ebook, highlighting the sentence being spoken.
+                    if book.media?.ebookFile?.metadata?.normalizedExtension == "epub" {
+                        Button {
+                            Haptics.selection()
+                            showReadAlong = true
+                        } label: { Label("Read Along", systemImage: "book") }
+                    }
+                }
+            } label: { Label("Explore the Story", systemImage: "sparkles") }
+            // Batch 425: live captions in place of the cover.
+            Toggle(isOn: Binding(
+                get: { showsCaptions },
+                set: { newValue in
+                    Haptics.selection()
+                    showsCaptions = newValue
+                }
+            )) {
+                Label("Show Captions", systemImage: showsCaptions ? "captions.bubble.fill" : "captions.bubble")
+            }
+        }
     }
 
     /// Loads the cover, builds the card data for the current book, and opens the
@@ -468,6 +557,42 @@ private struct PlayerHeaderStatusLabel: View {
                 if stalled, status == .waitingForServer {
                     AccessibilityNotification.Announcement(status.spokenText).post()
                 }
+            }
+    }
+}
+
+// MARK: - Explore the Story explainer (Batch 504)
+
+/// Batch 504: the book the Explore the Story explainer is about.
+struct ExploreStoryRequest: Identifiable, Equatable {
+    let itemId: String
+    let title: String
+    /// `metadata.language`, noted before transcribing as Book Detail notes it on load.
+    let language: String?
+    var id: String { itemId }
+}
+
+/// Batch 504: the ⋯ menu sets `request`; `ExploreStorySheetHost` presents it. The same shape
+/// as the Sound sheet (`AmbientBedEngine.pickerRequested` + `AmbientSheetHost`), so the
+/// explainer needs no new state in PlayerView.swift.
+@MainActor
+@Observable
+final class ExploreStoryPrompt {
+    static let shared = ExploreStoryPrompt()
+    var request: ExploreStoryRequest?
+    private init() {}
+}
+
+/// Batch 504: presents `ExploreStorySheet` when the ⋯ menu asks for it.
+struct ExploreStorySheetHost: View {
+    @State private var prompt = ExploreStoryPrompt.shared
+
+    var body: some View {
+        Color.clear
+            .sheet(item: $prompt.request) { request in
+                ExploreStorySheet(request: request)
+                    .presentationDetents([.medium, .large])
+                    .presentationDragIndicator(.visible)
             }
     }
 }

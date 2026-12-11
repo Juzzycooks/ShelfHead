@@ -140,9 +140,9 @@ struct SleepTimerSettingsSection: View {
                                 detail: "\u{201C}Reset sleep timer\u{201D} restarts the countdown. \u{201C}Extend +15 min\u{201D} adds time to a running timer. \u{201C}Off\u{201D} turns the gesture off.")
             }
             .settingsRowAnchor(SettingsRow.shakeGesture)
-        } header: {
-            RetroSectionHeader(title: "Sleep Timer")
         }
+        // Batch 505 (scan 2026-12-11 S9): no "Sleep Timer" section header; it repeated the
+        // page title directly above it.
         .listRowBackground(Color.shelfCard)
         // AN-6 (docs/design-review.md, Round 6): animate the Window start/end/Timer
         // length rows sliding in and out when "Scheduled sleep timer" is toggled,

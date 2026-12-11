@@ -1,6 +1,7 @@
 import SwiftUI
 import AVKit
 import UIKit
+import TipKit
 
 /// Wraps `AVRoutePickerView` so AirPlay/output device selection works from the player.
 struct RoutePickerView: UIViewRepresentable {
@@ -69,6 +70,13 @@ extension PlayerView {
         max(44, min(66, 44 * iconSize / 17))
     }
 
+    /// Batch 505 (scan 2026-12-11 P7): whether a toolbar column draws its text line. From AX3
+    /// (`usesAccessibilityLayout`) columns drop their words (H2), except one that keeps a short
+    /// value, which is the speed column's "1.5×". Pure, pinned by `Batch505PlayerTests`.
+    static func toolbarShowsLabel(usesAccessibilityLayout: Bool, keepsLabelInAccessibilityLayout: Bool) -> Bool {
+        !usesAccessibilityLayout || keepsLabelInAccessibilityLayout
+    }
+
     // MARK: - Bottom Glass Region (iOS 26/27 Liquid Glass polish pass, 26 August 2026)
 
     /// The sleep-timer/Up Next status chips plus `bottomToolbar`, grouped into one
@@ -112,24 +120,42 @@ extension PlayerView {
         // this row so a future icon added here can't silently drift to a `.fill` variant
         // the way the sleep and bookmark icons did (fixed below).
         HStack(alignment: .top, spacing: 0) {
+            // Batch 505 (scan 2026-12-11 P7): `keepsLabelInAccessibilityLayout` keeps the short
+            // "1.5×" readout under the glyph at AX3+, where the other columns drop their words.
             toolbarButton(icon: "speedometer", label: LocalizedStringResource(stringLiteral: speedLabel), active: playerViewModel.playbackRate != 1.0,
                           accessibilityLabel: "Playback speed, \(speedLabel)",
-                          accessibilityHint: "Opens the speed picker") {
+                          accessibilityHint: "Opens the speed picker",
+                          keepsLabelInAccessibilityLayout: true) {
                 showSpeedPicker = true
             }
-            .sheet(isPresented: $showSpeedPicker) {
-                SpeedSheet()
-                    .environment(playerViewModel)
-                    // Code review fix (26 August 2026): added `.large` as an escape
-                    // valve for large accessibility Dynamic Type sizes, where the now-
-                    // scrollable content (see `SpeedSheet.body`) may not fully fit at
-                    // the fixed 340pt height. [device check] on the exact size this
-                    // first becomes necessary at.
-                    // Batch 490 (REVIEW 2026-11-11 P7): `.medium` instead of a fixed 340pt,
-                    // which clipped the ×/WPM controls once they moved to the top.
-                    .presentationDetents([.medium, .large])
-                    .presentationDragIndicator(.visible)
+            // Batch 505 (scan 2026-12-11 P7): Sleep is a menu, Speed always cost a sheet. A
+            // long press now offers the sheet's presets (the current one checked, as the Sleep
+            // menu marks its armed option) and "Fine Adjust…" for the stepper and WPM. A tap
+            // still opens the sheet. Same secondary-action pattern as Bookmarks' long press.
+            .contextMenu {
+                Section {
+                    ForEach(SpeedSheet.presets, id: \.self) { value in
+                        Toggle(PlayerView.speedLabel(value), isOn: Binding(
+                            get: { SpeedSheet.isSelectedPreset(value, rate: Double(playerViewModel.playbackRate)) },
+                            set: { isOn in
+                                guard isOn else { return }
+                                Haptics.selection()
+                                SpeedSheet.applyPreset(value, to: playerViewModel)
+                            }
+                        ))
+                        .accessibilityLabel("\(PlayerView.speedLabel(value)) speed")
+                    }
+                }
+                Button {
+                    showSpeedPicker = true
+                } label: {
+                    Label("Fine Adjust\u{2026}", systemImage: "slider.horizontal.3")
+                }
             }
+            // CO-7: menu text and checkmarks in the label colour, like the Sleep menu. The
+            // speed sheet is presented from the row below (after `.symbolVariant`), not
+            // from here, so this neutral tint doesn't reach the sheet's own controls.
+            .systemChromeTint()
 
             // Item 13 (REVIEW-2026-09-09.md): was `toolbarButton(... label: sleepTimerText ...)`
             // right here — `sleepTimerText` reads `playerViewModel.sleepTimerRemaining`,
@@ -185,6 +211,11 @@ extension PlayerView {
             // CO-7: the menu row's glyph in the label colour, like every other menu here.
             .systemChromeTint()
             .accessibilityAction(named: "Add bookmark here") { addQuickBookmark() }
+            // Batch 505 (scan 2026-12-11 P1): the long press above was never taught. The tip
+            // waits until a bookmark has been added the slow way, from the sheet, and shows
+            // once (rules in `QuickBookmarkTip`). After `systemChromeTint`, so the tip keeps
+            // the root tint, as `DrivingModeTip` does on the header menu.
+            .popoverTip(QuickBookmarkTip())
 
             VStack(spacing: 3) {
                 // UI-12: `RoutePickerView` wraps a real `UIView` (`AVRoutePickerView`),
@@ -226,6 +257,22 @@ extension PlayerView {
         // IC-4 (docs/visual-design-review.md, Round V1): on the container, not each
         // glyph, so it can't be missed on a future column added to this HStack.
         .symbolVariant(.none)
+        // Batch 505 (P7): moved here from the speed column, unchanged, so the column's
+        // context-menu tint (`systemChromeTint`) stays out of the sheet's environment. The
+        // sheet still inherits `.symbolVariant(.none)`, exactly as it did on the column.
+        .sheet(isPresented: $showSpeedPicker) {
+            SpeedSheet()
+                .environment(playerViewModel)
+                // Code review fix (26 August 2026): added `.large` as an escape
+                // valve for large accessibility Dynamic Type sizes, where the now-
+                // scrollable content (see `SpeedSheet.body`) may not fully fit at
+                // the fixed 340pt height. [device check] on the exact size this
+                // first becomes necessary at.
+                // Batch 490 (REVIEW 2026-11-11 P7): `.medium` instead of a fixed 340pt,
+                // which clipped the ×/WPM controls once they moved to the top.
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+        }
         // Feeds `toolbarLabelPointSize`'s width cap (critique 2026-10-05, fourth run).
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { toolbarRowWidth = $0 }
         // Design-direction pass (17 Aug 2026), points 2 & 5: this row used to sit
@@ -247,6 +294,7 @@ extension PlayerView {
     private func toolbarButton(icon: String, label: LocalizedStringResource, active: Bool,
                                 accessibilityLabel: LocalizedStringResource? = nil, accessibilityHint: LocalizedStringResource? = nil,
                                 enabled: Bool = true,
+                                keepsLabelInAccessibilityLayout: Bool = false,
                                 action: @escaping () -> Void) -> some View {
         // Item 13 (REVIEW-2026-09-09.md): the actual button/pill rendering used to live
         // right in this method's body. Pulled out into `ToolbarButtonContent` so
@@ -258,7 +306,8 @@ extension PlayerView {
                              accessibilityLabel: accessibilityLabel, accessibilityHint: accessibilityHint,
                              toolbarIconSize: toolbarIconSize, toolbarIconSlot: toolbarIconSlot,
                              toolbarLabelPointSize: toolbarLabelPointSize,
-                             usesAccessibilityLayout: usesAccessibilityLayout, enabled: enabled, action: action)
+                             usesAccessibilityLayout: usesAccessibilityLayout, enabled: enabled,
+                             keepsLabelInAccessibilityLayout: keepsLabelInAccessibilityLayout, action: action)
     }
 
     // MARK: - Helpers
@@ -272,6 +321,9 @@ extension PlayerView {
             // No book → no save → no false confirmation (critique 2026-10-05, second run).
             guard let result = await playerViewModel.addBookmark(at: time) else { return }
             Haptics.success()
+            // Batch 505 (P1): they know the long press now; retire its tip for good.
+            QuickBookmarkTip.quickBookmarkUsed = true
+            QuickBookmarkTip().invalidate(reason: .actionPerformed)
             // `.queued` already posted its own "will sync" message. The moment is said in
             // the chapter-relative form the counters and the bookmark list use.
             if result == .synced {
@@ -322,6 +374,8 @@ private struct ToolbarButtonContent: View {
     let toolbarLabelPointSize: CGFloat
     let usesAccessibilityLayout: Bool
     var enabled: Bool = true
+    /// Batch 505 (P7): see `ToolbarColumnLabel.keepsLabelInAccessibilityLayout`.
+    var keepsLabelInAccessibilityLayout: Bool = false
     let action: () -> Void
 
     var body: some View {
@@ -332,7 +386,8 @@ private struct ToolbarButtonContent: View {
             ToolbarColumnLabel(icon: icon, label: label, active: active,
                                toolbarIconSize: toolbarIconSize, toolbarIconSlot: toolbarIconSlot,
                                toolbarLabelPointSize: toolbarLabelPointSize,
-                               usesAccessibilityLayout: usesAccessibilityLayout, enabled: enabled)
+                               usesAccessibilityLayout: usesAccessibilityLayout, enabled: enabled,
+                               keepsLabelInAccessibilityLayout: keepsLabelInAccessibilityLayout)
         }
         .disabled(!enabled)
         // Custom label/hint override the default icon+visible-text reading when the
@@ -355,6 +410,10 @@ private struct ToolbarColumnLabel: View {
     let toolbarLabelPointSize: CGFloat
     let usesAccessibilityLayout: Bool
     var enabled: Bool = true
+    /// Batch 505 (scan 2026-12-11 P7): the speed column's label is its value ("1.5×"), four
+    /// characters at most, so it stays at AX3+ where the other columns drop their words (H2).
+    /// Without it the current speed was nowhere on screen at those sizes.
+    var keepsLabelInAccessibilityLayout: Bool = false
 
     // CO-3 (docs/visual-design-review.md, Round V1): the active pill behind this label is
     // tinted Liquid Glass on iOS 26+ (`Color.shelfAmber`, see `ToolbarActivePill`), which
@@ -400,7 +459,10 @@ private struct ToolbarColumnLabel: View {
             // it. The amber active pill still says the setting is on, and the value is
             // one tap away in the speed sheet. The sleep column's countdown is not
             // lost — `SleepStatusChip` above shows it in full whenever a timer is armed.
-            if !usesAccessibilityLayout {
+            // Batch 505 (P7): the speed column now keeps its "1.5×" here after all
+            // (`keepsLabelInAccessibilityLayout`); the pill alone didn't say which speed.
+            if PlayerView.toolbarShowsLabel(usesAccessibilityLayout: usesAccessibilityLayout,
+                               keepsLabelInAccessibilityLayout: keepsLabelInAccessibilityLayout) {
                 Text(label)
                     .font(.system(size: toolbarLabelPointSize, weight: .medium))
                     // Critique 2026-10-05 (third run): with the column held at its natural

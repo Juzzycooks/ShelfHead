@@ -263,6 +263,31 @@ extension PlayerView {
     static func playerCoverRadius(_ side: CGFloat) -> CGFloat {
         side > 80 ? Radius.panel : Radius.cover(side: side)
     }
+
+    /// Batch 504: where the full-player dismiss drag listens on the artwork slot. `.all` (the
+    /// modifier's own default) on the fixed layout's cover; `.subviews` — the drag itself off,
+    /// the slot's own gestures (tap-to-flip, a caption list's scroll) still on — whenever the
+    /// slot's content scrolls: the scrolling column (H1 / Batch 490 G1), or live captions,
+    /// whose line list is a vertical `ScrollView` (`LiveCaptionsView`), so scrolling back
+    /// through it used to slide and even dismiss the player too. The drag-handle strip keeps
+    /// its exclusive drag either way, so swipe-to-dismiss is never lost, only scoped. Pure,
+    /// pinned by `PlayerArtworkLayoutTests`.
+    nonisolated static func artworkDismissDragMask(scrollingColumn: Bool, showsCaptions: Bool) -> GestureMask {
+        scrollingColumn || showsCaptions ? .subviews : .all
+    }
+
+    /// Batch 504: the flat column's largest cover, and whether it centres in its slot. At
+    /// regular width (an upright iPad, a wide window) the column is up to 600pt (552pt inside
+    /// its padding), so the phone's 306pt cover sat small at the top of a tall slot; there it
+    /// may grow to 520pt — the side-by-side layout's cap (`PlayerFold.maxCoverSide`) — and
+    /// centres when the slot is taller than it. The slot's own width still bounds it, so this
+    /// is min(column width, 520) in effect. Compact width returns the values the flat column
+    /// always used (306, top-aligned), so every iPhone layout is unchanged. Pure, pinned by
+    /// `PlayerArtworkLayoutTests`.
+    nonisolated static func flatColumnCoverLayout(horizontalSizeClass: UserInterfaceSizeClass?)
+        -> (maxSide: CGFloat, centred: Bool) {
+        horizontalSizeClass == .regular ? (520, true) : (306, false)
+    }
 }
 
 // MARK: - iPhone Duo fold

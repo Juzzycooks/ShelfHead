@@ -25,7 +25,7 @@ nonisolated enum EbookStore {
             switch self {
             case .noFile: return String(localized: "No ebook file found for this item.")
             case .missingInfo: return String(localized: "This ebook file is missing required information.")
-            case .badURL: return String(localized: "Couldn't build a download URL for this file.")
+            case .badURL: return String(localized: "Couldn\u{2019}t build a download URL for this file.")
             }
         }
     }

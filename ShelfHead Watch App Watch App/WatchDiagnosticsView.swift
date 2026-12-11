@@ -49,7 +49,7 @@ struct WatchDiagnosticsView: View {
 
                 WatchRow(
                     systemImage: "key",
-                    title: "This Watch's Session",
+                    title: "This Watch\u{2019}s Session",
                     subtitle: sessionSubtitle,
                     tintColor: store.authState == .sessionExpired ? WatchTheme.danger : nil)
             }

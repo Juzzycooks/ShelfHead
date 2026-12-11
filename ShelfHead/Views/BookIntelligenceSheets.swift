@@ -219,7 +219,7 @@ struct RecapSheet: View {
             Typo.supporting(Text(verbatim: fraction.formatted(.percent.precision(.fractionLength(0)))))
                 .foregroundStyle(Color.shelfMuted)
                 .monospacedDigit()
-            Typo.rowTitle(Text("Reading what you've heard\u{2026}"))
+            Typo.rowTitle(Text("Reading what you\u{2019}ve heard\u{2026}"))
                 .foregroundStyle(Color.shelfCream)
                 .multilineTextAlignment(.center)
             Typo.supporting(Text("The first time can take a few minutes for a long book. It happens on this iPhone."))
@@ -267,16 +267,16 @@ struct RecapSheet: View {
                     // "Create a seamless speech experience in your apps").
                     Typo.supporting(Group {
                         if #available(iOS 26, *) {
-                            Text("For a more natural voice, go to Settings \u{203A} Accessibility \u{203A} Read & Speak \u{203A} Voices, choose the book's language and download a voice marked Enhanced or Premium.")
+                            Text("For a more natural voice, go to Settings \u{203A} Accessibility \u{203A} Read & Speak \u{203A} Voices, choose the book\u{2019}s language and download a voice marked Enhanced or Premium.")
                         } else {
-                            Text("For a more natural voice, go to Settings \u{203A} Accessibility \u{203A} Spoken Content \u{203A} Voices, choose the book's language and download a voice marked Enhanced or Premium.")
+                            Text("For a more natural voice, go to Settings \u{203A} Accessibility \u{203A} Spoken Content \u{203A} Voices, choose the book\u{2019}s language and download a voice marked Enhanced or Premium.")
                         }
                     })
                     .foregroundStyle(Color.shelfMuted)
                     .fixedSize(horizontal: false, vertical: true)
                 }
 
-                GeneratedFooter(text: String(localized: "Written on this iPhone from the parts you've heard.",
+                GeneratedFooter(text: String(localized: "Written on this iPhone from the parts you\u{2019}ve heard.",
                                              comment: "Footer under a generated 'previously on' recap"))
             }
             .padding(.horizontal, 20)
@@ -316,7 +316,7 @@ struct RecapSheet: View {
                         .tint(Color.shelfAmber)
                     Typo.supporting(Text("Preparing the recap\u{2026}"))
                         .foregroundStyle(Color.shelfMuted)
-                    Typo.fine(Text("It's put together on this iPhone."))
+                    Typo.fine(Text("It\u{2019}s put together on this iPhone."))
                         .foregroundStyle(Color.shelfMuted)
                 }
                 .accessibilityElement(children: .combine)
@@ -329,7 +329,7 @@ struct RecapSheet: View {
                 montageTransport(isPlaying: phase == .playing)
                 montageMoments
                 if let manifest = montage.manifest, !manifest.hasNarratorAudio {
-                    Typo.supporting(Text("The narrator's audio couldn't be reached, so this recap is spoken only. Download the book to hear the narrator offline."))
+                    Typo.supporting(Text("The narrator\u{2019}s audio couldn\u{2019}t be reached, so this recap is spoken only. Download the book to hear the narrator offline."))
                         .foregroundStyle(Color.shelfMuted)
                         .fixedSize(horizontal: false, vertical: true)
                 }

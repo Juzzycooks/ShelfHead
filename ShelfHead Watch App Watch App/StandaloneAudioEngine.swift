@@ -701,6 +701,11 @@ final class StandaloneAudioEngine {
             currentTime = resumeTarget
             pendingResumeTarget = resumeTarget
             hasReachedResumePosition = (resumeTarget <= 0)
+            // Batch 509: seed the chapter-skip tracker as the iPhone does, so a fresh start
+            // at the top of the book trims the first chapter's start. When a resume seek
+            // follows instead, `seekInQueue(to:)` re-seeds it with the target.
+            chapterSkipLastTickTime = WatchChapterSkipRule.initialTickTime(
+                firstChapterStart: chapters.first?.start, startOffset: resumeTarget)
             // Critique 2026-10-06 (harden): when the server's reading won, it becomes
             // this Watch's baseline, so the run's own progress pushes without a
             // conflict prompt (`WatchProgressSyncCoordinator.adoptServerBaseline`).

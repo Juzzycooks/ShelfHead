@@ -19,7 +19,7 @@ final class SettingsClarityTests: XCTestCase {
     func testNotAudiobookshelfHasAdvice() {
         let advice = ServerDiagnosticsView.notAudiobookshelfAdvice
         XCTAssertTrue(advice.contains("Audiobookshelf"))
-        XCTAssertTrue(advice.contains("Reverse Proxy Headers"), "Should point at where to fix a proxy gate.")
+        XCTAssertTrue(advice.contains("Custom HTTP Headers"), "Should point at where to fix a proxy gate.")
     }
 
     // MARK: - Server Backups

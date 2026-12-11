@@ -807,9 +807,9 @@ struct Chapter: Codable, Identifiable {
     static func droppedChapterNote(count: Int) -> String? {
         guard count > 0 else { return nil }
         if count == 1 {
-            return String(localized: "1 chapter couldn't be read from the server and was skipped.")
+            return String(localized: "1 chapter couldn\u{2019}t be read from the server and was skipped.")
         }
-        return String(localized: "\(count) chapters couldn't be read from the server and were skipped.", comment: "Warning shown when several chapters could not be decoded. %lld is the number of skipped chapters (2 or more).")
+        return String(localized: "\(count) chapters couldn\u{2019}t be read from the server and were skipped.", comment: "Warning shown when several chapters could not be decoded. %lld is the number of skipped chapters (2 or more).")
     }
 
     /// Best-effort detection of a publisher intro/outro chapter by its title —

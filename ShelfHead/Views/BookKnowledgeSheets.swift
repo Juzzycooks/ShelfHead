@@ -87,7 +87,7 @@ struct XRaySheet: View {
             Typo.supporting(Text(verbatim: fraction.formatted(.percent.precision(.fractionLength(0)))))
                 .foregroundStyle(Color.shelfMuted)
                 .monospacedDigit()
-            Typo.rowTitle(Text("Reading what you've heard\u{2026}"))
+            Typo.rowTitle(Text("Reading what you\u{2019}ve heard\u{2026}"))
                 .foregroundStyle(Color.shelfCream)
                 .multilineTextAlignment(.center)
             Typo.supporting(Text("The first time can take a few minutes for a long book. It happens on this iPhone."))
@@ -149,7 +149,7 @@ struct XRaySheet: View {
                         ForEach(shown) { entry in row(entry) }
                     }
                 }
-                GeneratedFooter(text: String(localized: "From notes written on this iPhone about the parts you've heard.",
+                GeneratedFooter(text: String(localized: "From notes written on this iPhone about the parts you\u{2019}ve heard.",
                                              comment: "Footer under the X-Ray list of people, places and terms"))
             }
             .padding(.horizontal, 20)
@@ -330,7 +330,7 @@ struct XRayDetailView: View {
                     .foregroundStyle(Color.shelfCream)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .fixedSize(horizontal: false, vertical: true)
-                GeneratedFooter(text: String(localized: "Written on this iPhone from the parts you've heard. It can be wrong.",
+                GeneratedFooter(text: String(localized: "Written on this iPhone from the parts you\u{2019}ve heard. It can be wrong.",
                                              comment: "Footer on the Ask the Book sheet: answers are generated on device and may be wrong"))
             }
             .padding(16)
@@ -349,7 +349,7 @@ struct XRayDetailView: View {
                     .foregroundStyle(Color.shelfCream)
                     .accessibilityAddTraits(.isHeader)
                 if shown.count < mentions.count {
-                    Typo.supporting(Text("Showing \(shown.count) of \(mentions.count), spread across what you've heard"))
+                    Typo.supporting(Text("Showing \(shown.count) of \(mentions.count), spread across what you\u{2019}ve heard"))
                         .foregroundStyle(Color.shelfMuted)
                 }
                 ForEach(shown) { mention in mentionRow(mention) }
@@ -471,7 +471,7 @@ struct AskBookSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     if history.isEmpty && inFlight == nil {
-                        Typo.supporting(Text("Ask about the people, places or events you've heard so far. It won't spoil what's ahead."))
+                        Typo.supporting(Text("Ask about the people, places or events you\u{2019}ve heard so far. It won\u{2019}t spoil what\u{2019}s ahead."))
                             .foregroundStyle(Color.shelfMuted)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
@@ -479,7 +479,7 @@ struct AskBookSheet: View {
                         exchangeView(exchange)
                     }
                     if let inFlight { inFlightView(inFlight) }
-                    GeneratedFooter(text: String(localized: "Written on this iPhone from the parts you've heard. It can be wrong.",
+                    GeneratedFooter(text: String(localized: "Written on this iPhone from the parts you\u{2019}ve heard. It can be wrong.",
                                                  comment: "Footer on the Ask the Book sheet: answers are generated on device and may be wrong"))
                     Color.clear.frame(height: 1).id("bottom")
                 }
@@ -561,7 +561,7 @@ struct AskBookSheet: View {
             } else if state.partial.isEmpty {
                 HStack(spacing: 10) {
                     ProgressView()
-                    Typo.supporting(Text("Looking through what you've heard\u{2026}"))
+                    Typo.supporting(Text("Looking through what you\u{2019}ve heard\u{2026}"))
                         .foregroundStyle(Color.shelfMuted)
                 }
                 .frame(minHeight: 44)

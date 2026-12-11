@@ -752,6 +752,9 @@ struct BookPositionRail: View {
                                     if case .second(true, let drag?) = value {
                                         onCommit?(Self.fraction(x: Double(drag.location.x), width: width))
                                         Haptics.impact(.medium)
+                                        // Batch 505 (P2): they found it; retire the tip.
+                                        WholeBookScrubTip.railScrubbed = true
+                                        WholeBookScrubTip().invalidate(reason: .actionPerformed)
                                     }
                                 }
                         )
@@ -789,6 +792,10 @@ struct BookPositionRail: View {
             }
         }
         .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: scrub != nil)
+        // Batch 505 (scan 2026-12-11 P2): the hold-then-drag has no visible hint, so a one-time
+        // tip teaches it (rules in `WholeBookScrubTip`). Only on a rail that can scrub; `nil`
+        // shows nothing. The gesture itself is unchanged.
+        .modifier(WholeBookScrubTipAttachment(isOn: interactive))
         .modifier(BookRailAccessibility(
             interactive: interactive, valueText: accessibilityValueText, progress: progress,
             step: Self.accessibilityStep(duration: duration), onCommit: onCommit))
@@ -1726,6 +1733,22 @@ extension View {
                     BufferingRing(diameter: diameter, lineWidth: lineWidth)
                 }
             }
+        }
+    }
+}
+
+/// Batch 505: attaches `WholeBookScrubTip` only to a rail that can scrub. A modifier with a
+/// branch rather than an optional tip: with this SDK an optional `(any Tip)?` argument resolves
+/// to the iOS 26-only `popoverTip(_:isPresented:attachmentAnchor:arrowEdge:action:)`, while the
+/// plain form used by the app's other tips is iOS 17.
+private struct WholeBookScrubTipAttachment: ViewModifier {
+    let isOn: Bool
+
+    func body(content: Content) -> some View {
+        if isOn {
+            content.popoverTip(WholeBookScrubTip())
+        } else {
+            content
         }
     }
 }

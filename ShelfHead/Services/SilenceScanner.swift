@@ -9,7 +9,7 @@ enum SilenceScanError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .notDownloaded:
-            return String(localized: "This book isn't downloaded, so its audio can't be scanned for pauses.", comment: "Chapter suggestions error: the book has no local audio files to scan")
+            return String(localized: "This book isn\u{2019}t downloaded, so its audio can\u{2019}t be scanned for pauses.", comment: "Chapter suggestions error: the book has no local audio files to scan")
         }
     }
 }

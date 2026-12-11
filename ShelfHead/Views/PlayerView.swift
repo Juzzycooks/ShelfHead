@@ -413,7 +413,13 @@ struct PlayerView: View {
                     // every non-accessibility size and wrong at the accessibility ones —
                     // see `artworkSlot(in:)` and `AccessibilityScrollColumn` for where the
                     // invariant is gated instead of abandoned.
-                    artworkSlot(in: geometry)
+                    //
+                    // Batch 504: at regular width (an upright iPad) the cover may grow to
+                    // 520pt and centres in its slot; compact width passes the defaults
+                    // (306, top-aligned), so iPhone is unchanged (`flatColumnCoverLayout`).
+                    artworkSlot(in: geometry,
+                                maxSide: Self.flatColumnCoverLayout(horizontalSizeClass: horizontalSizeClass).maxSide,
+                                centresCover: Self.flatColumnCoverLayout(horizontalSizeClass: horizontalSizeClass).centred)
                         .contentShape(Rectangle())
                         // H1: at accessibility sizes the column scrolls, and a
                         // `.simultaneousGesture` drag is by definition recognised
@@ -424,8 +430,15 @@ struct PlayerView: View {
                         // leaving swipe-to-dismiss scoped to the drag handle above, which
                         // stays put at the top of the screen. `.all` is the modifier's
                         // own default, so the fixed layout is bit-for-bit unaffected.
+                        //
+                        // Batch 504: live captions put a scrolling line list in this slot,
+                        // so the same `.subviews` mask applies while they show — scrolling
+                        // back through the lines no longer slides or dismisses the player.
+                        // The handle strip above is still the way to swipe it away.
                         .simultaneousGesture(dismissDrag,
-                                             including: usesScrollingColumnLayout ? .subviews : .all)
+                                             including: Self.artworkDismissDragMask(
+                                                scrollingColumn: usesScrollingColumnLayout,
+                                                showsCaptions: captionsItemId != nil))
 
                     // Book Info — likewise draggable to dismiss. `.simultaneousGesture`
                     // (not `.gesture`) here and above so a drag starting on the cover
@@ -747,7 +760,8 @@ extension PlayerView {
     ///
     /// - Folded like a book (the fold runs top to bottom): the cover alone on the leading
     ///   side, centred; the drag handle, title, scrubber, transport and the status/tool rows
-    ///   on the trailing side, bottom-anchored as in the flat column. The ••• menu overlay
+    ///   on the trailing side, bottom-anchored as in the flat column (iPad side by side:
+    ///   centred under the handle instead, Batch 504). The ••• menu overlay
     ///   (top trailing, outside this) lands above that pane, beside the handle, as it does
     ///   on a flat screen.
     /// - Folded like a laptop (the fold runs across): the flat column cut after the title —
@@ -776,7 +790,12 @@ extension PlayerView {
                     .frame(width: panes.first)
                     .frame(maxHeight: .infinity)
                     .contentShape(Rectangle())
-                    .simultaneousGesture(dismissDrag)
+                    // Batch 504: off while captions (a scrolling list) fill the slot, as in
+                    // the flat column; the controls pane's handle strip still dismisses.
+                    .simultaneousGesture(dismissDrag,
+                                         including: Self.artworkDismissDragMask(
+                                            scrollingColumn: false,
+                                            showsCaptions: captionsItemId != nil))
 
                 // The fold itself: kept clear.
                 Color.clear
@@ -788,7 +807,8 @@ extension PlayerView {
                 foldedControlsPane(columnWidth: min(panes.second - 48, 552),
                                    bottomInset: geometry.safeAreaInsets.bottom,
                                    paneHeight: size.height,
-                                   includesHeader: true)
+                                   includesHeader: true,
+                                   centresContent: fold.isSideBySide)
                     .frame(maxWidth: 600)
                     .frame(width: panes.second)
             }
@@ -800,7 +820,11 @@ extension PlayerView {
 
                     artworkSlot(in: geometry, alwaysFlexible: true)
                         .contentShape(Rectangle())
-                        .simultaneousGesture(dismissDrag)
+                        // Batch 504: off while captions fill the slot (see the book posture).
+                        .simultaneousGesture(dismissDrag,
+                                             including: Self.artworkDismissDragMask(
+                                                scrollingColumn: false,
+                                                showsCaptions: captionsItemId != nil))
 
                     bookInfoView
                         .padding(.top, 14)
@@ -832,10 +856,18 @@ extension PlayerView {
     /// it carries the drag handle and title too, bottom-anchored under the handle the way
     /// the flat column's flexible cover pushes them down; without it (laptop posture) it is
     /// the scrubber, transport and status/tool rows, centred in the room below the fold.
+    ///
+    /// Batch 504: `centresContent` is the iPad side-by-side layout (`PlayerFold.isSideBySide`).
+    /// There the pane is as tall as the screen and the cover beside it is centred, so the
+    /// bottom-anchored block left the pane's top half empty but for the handle; with it the
+    /// handle strip stays at the top and the title, scrubber, transport and status/tool rows
+    /// centre in the room under it, level with the cover. The iPhone Duo's book posture
+    /// passes false and keeps the bottom-anchored block, which matches its flat column.
     private func foldedControlsPane(columnWidth: CGFloat,
                                     bottomInset: CGFloat,
                                     paneHeight: CGFloat,
-                                    includesHeader: Bool) -> some View {
+                                    includesHeader: Bool,
+                                    centresContent: Bool = false) -> some View {
         VStack(spacing: 0) {
             if includesHeader {
                 foldedDragHandleStrip
@@ -855,6 +887,10 @@ extension PlayerView {
             }
 
             bottomGlassRegion
+
+            if centresContent {
+                Spacer(minLength: 0)
+            }
         }
         .padding(.horizontal, 24)
         // The flat column's home-indicator clearance applies to whichever pane reaches the

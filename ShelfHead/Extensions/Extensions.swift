@@ -1380,6 +1380,52 @@ func bottomBarClearance(bottomInset: CGFloat, hasMiniPlayer: Bool) -> CGFloat {
     return bottomInset > 0 ? bottomInset + 16 : (hasMiniPlayer ? 152 : 88)
 }
 
+// MARK: - Readable list column (Batch 504)
+
+/// Batch 504: on iPad, Home's hero (`HomeView`), Stats (`StatsView`) and the profile picker stop at a
+/// 720pt column, centred, with `.frame(maxWidth: 720).frame(maxWidth: .infinity)`. A `List` can't
+/// take that frame without shrinking its scroll view, which leaves dead, non-scrolling margins and
+/// a background that stops at the column. So a List widens its own horizontal content margins
+/// instead: the scroll view, its background and pull-to-refresh keep the whole pane, and only the
+/// rows (and their section cards) sit in the 720pt column.
+enum ReadableListColumn {
+    /// The column, margins included — the same 720pt Home, Stats and the profile picker use.
+    static let maxWidth: CGFloat = 720
+    /// The side margin an inset-grouped List draws at regular width. Starting from it keeps the
+    /// cards from jumping as a pane grows past `maxWidth`.
+    static let baseMargin: CGFloat = 20
+
+    /// `nil` (the List's own margins, untouched) until the pane is wider than the column — every
+    /// iPhone in portrait, a narrow split-view column, Slide Over. Past it, the extra width goes
+    /// equally to both sides.
+    static func horizontalMargin(forWidth width: CGFloat) -> CGFloat? {
+        guard width > maxWidth else { return nil }
+        return baseMargin + (width - maxWidth) / 2
+    }
+}
+
+private struct ReadableListColumnModifier: ViewModifier {
+    @State private var width: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        content
+            // `contentMargins(_:_:for:)` with an optional length is iOS 17.0 (Apple docs,
+            // View/contentMargins(_:_:for:)); `.scrollContent` leaves the scroll indicators at
+            // the pane's edge. `onGeometryChange` is iOS 16.0 (Apple docs).
+            .contentMargins(.horizontal, ReadableListColumn.horizontalMargin(forWidth: width), for: .scrollContent)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+    }
+}
+
+extension View {
+    /// Batch 504: keeps a `List`'s rows in a centred 720pt column on a wide pane (iPad) while the
+    /// List itself still fills it. Apply to the `List`, inside any `.background`. No change below
+    /// 720pt.
+    func readableListColumn() -> some View {
+        modifier(ReadableListColumnModifier())
+    }
+}
+
 // MARK: - Tab bar minimize coordinator (iOS 26)
 
 /// Drives the value `MainTabView.modernTabs` passes to `.tabBarMinimizeBehavior(...)`

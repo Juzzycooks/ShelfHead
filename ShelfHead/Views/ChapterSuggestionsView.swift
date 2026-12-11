@@ -255,7 +255,7 @@ struct ChapterSuggestionsView: View {
                         .listRowBackground(Color.shelfCard)
                 }
             } header: {
-                Typo.supporting(Text("Keep the ones that look right, rename them, and move any that are off. They're saved on this iPhone only."))
+                Typo.supporting(Text("Keep the ones that look right, rename them, and move any that are off. They\u{2019}re saved on this iPhone only."))
                     .foregroundStyle(Color.shelfMuted)
                     .textCase(nil)
             }
@@ -264,7 +264,7 @@ struct ChapterSuggestionsView: View {
                     Image(systemName: "exclamationmark.triangle.fill")
                         .foregroundStyle(Color.shelfOrange)
                         .accessibilityHidden(true)
-                    Typo.supporting(Text("Couldn't save the chapters"))
+                    Typo.supporting(Text("Couldn\u{2019}t save the chapters"))
                         .foregroundStyle(Color.shelfCream)
                 }
                 .listRowBackground(Color.clear)

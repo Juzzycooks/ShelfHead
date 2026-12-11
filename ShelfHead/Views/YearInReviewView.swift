@@ -701,16 +701,13 @@ struct YearInReviewView: View {
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Space.s))
         return VStack(spacing: Space.s) {
             figureLayout {
-                Text(figure.value)
-                    // A scaled display size (relative to Large Title, so it still grows
-                    // with Dynamic Type); there is no Typo role this large.
-                    .scaledFont(76, weight: .bold, design: .monospaced, relativeTo: .largeTitle)
+                // Batch 509: `Typo.display`, the role this size now has.
+                Typo.display(Text(figure.value))
                     .foregroundStyle(Color.shelfCream)
                     .lineLimit(1)
                     .minimumScaleFactor(0.4)
                     .contentTransition(.numericText())
-                Text(figure.unit)
-                    .scaledFont(24, weight: .semibold, design: .rounded, relativeTo: .title2)
+                Typo.displayUnit(Text(figure.unit))
                     .foregroundStyle(Color.shelfCream)
             }
             Typo.metadata(Text("in \(year)"))

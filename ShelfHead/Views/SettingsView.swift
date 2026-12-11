@@ -292,6 +292,8 @@ struct SettingsView: View {
                     }
                 }
                 .scrollContentBackground(.hidden)
+                // Batch 504: a 720pt column on iPad; the List (and scrolling) still fills the pane.
+                .readableListColumn()
                 .safeAreaInset(edge: .bottom) {
                     Color.clear.frame(height: bottomClearance)
                 }
@@ -378,13 +380,16 @@ struct SettingsView: View {
                     Image(systemName: "square.and.arrow.up")
                         .foregroundStyle(Color.shelfMuted)
                         .frame(width: 24)
-                    Text("Share Diagnostics")
+                    // Batch 505 (scan 2026-12-11 S7): was "Share Diagnostics", which read as
+                    // part of the unrelated Diagnostics page. This shares the short, redacted
+                    // report to paste into feedback.
+                    Text("Share Feedback Report")
                         .foregroundStyle(Color.shelfCream)
                     Spacer()
                     if isBuildingDiagnostics { ProgressView() }
                 }
             }
-            .accessibilityLabel("Share diagnostics")
+            .accessibilityLabel("Share Feedback Report")
             .sheet(item: $diagnosticsShare) { share in
                 ActivityView(items: [share.text])
             }
@@ -394,7 +399,7 @@ struct SettingsView: View {
             Link(destination: Self.issuesURL) {
                 HStack {
                     aboutRow("exclamationmark.bubble", "Send Feedback",
-                             subtitle: "Opens a GitHub issue. Share Diagnostics first if you want to paste a report; it leaves out your server address.")
+                             subtitle: "Opens a GitHub issue. You can paste in a feedback report; it leaves out your server address.")
                     Image(systemName: "arrow.up.right")
                         .scaledFont(13, relativeTo: .footnote)
                         .foregroundStyle(Color.shelfMuted)
@@ -450,7 +455,7 @@ struct SettingsView: View {
 
 // MARK: - Feedback diagnostics (Batch 493, REVIEW 2026-11-11 N3)
 
-/// The plain-text report behind About › Share Diagnostics. It is short on purpose: the app and
+/// The plain-text report behind About › Share Feedback Report (Batch 505; was Share Diagnostics). It is short on purpose: the app and
 /// iOS versions, the device model, the server version and a handful of setting states. It has no
 /// log lines, no account or server details beyond the version, and every value is passed through
 /// `ShelfLog.redact` and has any host replaced by "your server", so it is safe to paste into a
@@ -465,7 +470,8 @@ enum FeedbackDiagnostics {
         ("Auto-delete finished", SettingsKeys.autoDeleteFinished),
         ("Stream on cellular", SettingsKeys.allowCellularStreaming),
         ("Token in stream URL", SettingsKeys.streamWithURLToken),
-        ("Stay signed in (password stored)", SettingsKeys.storePassword),
+        // Batch 505 (scan 2026-12-11 S1): the setting's one name (was "Stay signed in (password stored)").
+        ("Remember password", SettingsKeys.storePassword),
         ("Smart rewind", SettingsKeys.smartRewind),
         ("Autoplay next", SettingsKeys.autoplayNext),
         ("Auto-continue series", SettingsKeys.autoContinueSeries),

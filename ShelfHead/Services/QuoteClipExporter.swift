@@ -11,14 +11,14 @@ enum QuoteClipError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .notDownloaded:
-            return String(localized: "This book isn't downloaded, so the audio can't be clipped.", comment: "Clip export error: the book has no local audio files")
+            return String(localized: "This book isn\u{2019}t downloaded, so the audio can\u{2019}t be clipped.", comment: "Clip export error: the book has no local audio files")
         case .nothingToExport:
-            return String(localized: "There's no audio in that range to clip.", comment: "Clip export error: the selected range doesn't overlap any downloaded audio")
+            return String(localized: "There\u{2019}s no audio in that range to clip.", comment: "Clip export error: the selected range doesn't overlap any downloaded audio")
         case .exportFailed(let detail):
             if let detail, !detail.isEmpty {
-                return String(localized: "The clip couldn't be exported: \(detail)", comment: "Clip export error; %@ is the system's reason")
+                return String(localized: "The clip couldn\u{2019}t be exported: \(detail)", comment: "Clip export error; %@ is the system's reason")
             }
-            return String(localized: "The clip couldn't be exported.", comment: "Clip export error with no further detail")
+            return String(localized: "The clip couldn\u{2019}t be exported.", comment: "Clip export error with no further detail")
         }
     }
 }

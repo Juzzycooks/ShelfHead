@@ -64,6 +64,8 @@ struct WantToReadView: View {
                     }
                 }
                 .scrollContentBackground(.hidden)
+                // Batch 507: the readable column on iPad, like the other Settings destinations.
+                .readableListColumn()
             }
         }
         .navigationTitle("Want to Read")

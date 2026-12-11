@@ -259,7 +259,7 @@ struct BookClubView: View {
         } header: {
             RetroSectionHeader(title: "New Post")
         } footer: {
-            Typo.fine(Text("Everyone in the household sees a post once they've listened that far."))
+            Typo.fine(Text("Everyone in the household sees a post once they\u{2019}ve listened that far."))
                 .foregroundStyle(Color.shelfMuted)
         }
         .listRowBackground(Color.shelfCard)

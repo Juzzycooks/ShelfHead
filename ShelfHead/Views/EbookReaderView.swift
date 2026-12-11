@@ -122,9 +122,9 @@ struct EbookReaderView: View {
                     QuickLookPreview(url: downloadedFileURL)
                         .ignoresSafeArea(edges: .bottom)
                 } else {
-                    Text("Couldn't open this file.")
+                    Text("Couldn’t open this file.")
                         .foregroundStyle(Color.shelfMuted)
-                        .accessibilityLabel("Couldn't open this file.")
+                        .accessibilityLabel("Couldn’t open this file.")
                 }
             }
             .navigationTitle(item.media?.metadata?.title.map { Text(verbatim: $0) } ?? Text("Read", comment: "Navigation title of the ebook reader when the book has no title"))
@@ -137,7 +137,7 @@ struct EbookReaderView: View {
                         dismiss()
                     }
                     .monochromeToolbarItem()
-                    .accessibilityHint("Closes the reader and returns to the book's details")
+                    .accessibilityHint("Closes the reader and returns to the book’s details")
                 }
                 .shelfVisibilityPriority(.high)
                 // Batch 490 (REVIEW 2026-11-11 F31): Contents (only when the PDF has an outline)
@@ -221,9 +221,9 @@ struct EbookReaderView: View {
         }
         guard isPDF || isQuickLookCandidate else {
             if let ext = ebookFile.metadata?.normalizedExtension.uppercased(), !ext.isEmpty {
-                errorMessage = String(localized: "\(ext) isn't supported in ShelfHead's reader yet — PDF and EPUB are currently readable in-app.", comment: "%@ is a file extension such as MOBI")
+                errorMessage = String(localized: "\(ext) isn’t supported in ShelfHead’s reader yet — PDF and EPUB are currently readable in-app.", comment: "%@ is a file extension such as MOBI")
             } else {
-                errorMessage = String(localized: "This format isn't supported in ShelfHead's reader yet — PDF and EPUB are currently readable in-app.")
+                errorMessage = String(localized: "This format isn’t supported in ShelfHead’s reader yet — PDF and EPUB are currently readable in-app.")
             }
             isLoading = false
             return
@@ -251,7 +251,7 @@ struct EbookReaderView: View {
                     // A damaged cached copy would otherwise fail every open; the next try downloads afresh.
                     EbookStore.delete(itemId: item.id)
                     downloadedFileURL = nil
-                    errorMessage = String(localized: "Couldn't open this PDF.")
+                    errorMessage = String(localized: "Couldn’t open this PDF.")
                     isLoading = false
                     return
                 }
@@ -389,9 +389,9 @@ struct EbookReaderView: View {
         case .unauthorized:
             return String(localized: "Your session has expired. Sign out and back in, then try again.")
         case .forbidden:
-            return String(localized: "You don't have permission to download this file.")
+            return String(localized: "You don’t have permission to download this file.")
         case .notFound:
-            return String(localized: "The server couldn't find this file.")
+            return String(localized: "The server couldn’t find this file.")
         case .serverError, .httpError, .invalidURL, .invalidResponse, .decodingError:
             return String(localized: "Your server couldn’t send this file. Try again in a moment.")
         }

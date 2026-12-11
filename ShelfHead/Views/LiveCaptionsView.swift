@@ -300,7 +300,7 @@ struct LiveCaptionsView: View {
 
     private func notReady(coveredUntil: Double?) -> some View {
         VStack(spacing: 6) {
-            Typo.rowTitle(Text("Captions aren't ready for this part yet"))
+            Typo.rowTitle(Text("Captions aren\u{2019}t ready for this part yet"))
                 .foregroundStyle(Color.shelfCream)
             if let coveredUntil, coveredUntil > 0 {
                 Typo.supporting(Text("Transcript covers the first \(coveredUntil.formattedDuration)"))
@@ -373,7 +373,7 @@ struct LiveCaptionsView: View {
                                           translator.clearError()
                                           targetLanguage = newValue
                                       })) {
-                Text("Don't Translate").tag("")
+                Text("Don\u{2019}t Translate").tag("")
                 if let suggestedTarget {
                     Text("Translate to \(Self.displayName(suggestedTarget))").tag(suggestedTarget)
                 }

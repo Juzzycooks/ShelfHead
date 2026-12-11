@@ -1,4 +1,5 @@
 import SwiftUI
+import TipKit
 
 // MARK: - Progress cluster (Item 10, REVIEW-2026-09-09.md)
 
@@ -32,6 +33,13 @@ struct PlayerProgressSection: View {
     /// playback, and `dragProgress` is the fraction the seek commits on release.
     @State private var isDragging = false
     @State private var dragProgress: Double = 0
+
+    /// Batch 505 (P2): whether a finished chapter scrub still needs counting toward
+    /// `WholeBookScrubTip` (rule: at least one). Pure, so the cap is pinned by a test; it keeps
+    /// every later scrub from writing to TipKit's datastore.
+    nonisolated static func shouldDonateChapterScrub(count: Int, railScrubbed: Bool) -> Bool {
+        !railScrubbed && count < 1
+    }
 
     var body: some View {
         VStack(spacing: 14) {
@@ -67,6 +75,14 @@ struct PlayerProgressSection: View {
                         if !editing {
                             if playerViewModel.hasChapters {
                                 playerViewModel.seekWithinChapter(fraction: dragProgress)
+                                // Batch 505 (scan 2026-12-11 P2): a finished chapter scrub is
+                                // one of `WholeBookScrubTip`'s two conditions. Stops counting
+                                // once the rule is met or the rail has been used.
+                                if PlayerProgressSection.shouldDonateChapterScrub(
+                                    count: WholeBookScrubTip.chapterScrubCount,
+                                    railScrubbed: WholeBookScrubTip.railScrubbed) {
+                                    WholeBookScrubTip.chapterScrubCount += 1
+                                }
                             } else {
                                 playerViewModel.seek(to: dragProgress * playerViewModel.duration)
                             }

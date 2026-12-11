@@ -26,6 +26,12 @@
             "state" : "new",
             "value" : "%1$lld%% · %2$@"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "%1$lld%% · %2$@"
+          }
         }
       }
     },

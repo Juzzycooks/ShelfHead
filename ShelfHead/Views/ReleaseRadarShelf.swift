@@ -156,10 +156,10 @@ struct ReleaseRadarDetailSheet: View {
                                 switch await radar.toggleReminder(entry) {
                                 case .notificationsOff?: showNotificationsDeniedAlert = true
                                 case .releaseDayPassed?:
-                                    reminderError = String(localized: "It's already release day, so there's nothing to remind you about.",
+                                    reminderError = String(localized: "It\u{2019}s already release day, so there\u{2019}s nothing to remind you about.",
                                                            comment: "Release radar: reminder not set because the release is today or past")
                                 case .failed?:
-                                    reminderError = String(localized: "Couldn't set the reminder. Try again.",
+                                    reminderError = String(localized: "Couldn\u{2019}t set the reminder. Try again.",
                                                            comment: "Release radar: scheduling the local notification failed")
                                 case .scheduled?, nil: break
                                 }
@@ -177,7 +177,7 @@ struct ReleaseRadarDetailSheet: View {
                             Typo.supporting(Text(verbatim: reminderError))
                                 .foregroundStyle(Color.shelfMuted)
                         } else {
-                            Typo.supporting(Text("You'll get a notification on release day."))
+                            Typo.supporting(Text("You\u{2019}ll get a notification on release day."))
                                 .foregroundStyle(Color.shelfMuted)
                         }
                     }

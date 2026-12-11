@@ -37,10 +37,27 @@ nonisolated enum NearbyTransfer {
     static let maxFiles = 5_000
     static let maxFileBytes: Int64 = 64 * 1024 * 1024 * 1024
 
-    /// First 16 hex characters of SHA-256 of the download scope key. The scope key is a base64 of
-    /// `serverURL|accountId`, so the raw value never goes on the network, only this one-way tag.
-    static func accountFingerprint(scopeKey: String) -> String {
-        String(sha256Hex(Data(scopeKey.utf8)).prefix(16))
+    /// The tag two devices compare to tell they are signed in to the same account: the first 16
+    /// hex characters of SHA-256 of the server's own id for the user, so the raw id never goes
+    /// on the network.
+    ///
+    /// Batch 509: it used to be derived from the download scope key. That key contains the
+    /// saved account's id, a UUID made on each device, so two devices signed in to the same
+    /// account never produced the same tag and the sender could not list any receiver. The
+    /// server's user id is the same on every device and doesn't depend on which address
+    /// (LAN or remote) each device reaches the server by.
+    static func accountFingerprint(serverUserId: String) -> String {
+        String(sha256Hex(Data(("shelfhead-nearby|" + serverUserId).utf8)).prefix(16))
+    }
+
+    /// Pure: the tag for the signed-in account. Without a stored server user id (not expected:
+    /// every sign-in path stores one) it falls back to a tag of the device-local scope key,
+    /// which matches no other device, so nothing is offered rather than the wrong account.
+    static func accountFingerprint(serverUserId: String?, scopeKey: String) -> String {
+        if let id = serverUserId?.trimmingCharacters(in: .whitespacesAndNewlines), !id.isEmpty {
+            return accountFingerprint(serverUserId: id)
+        }
+        return String(sha256Hex(Data(scopeKey.utf8)).prefix(16))
     }
 
     static func sha256Hex(_ data: Data) -> String {

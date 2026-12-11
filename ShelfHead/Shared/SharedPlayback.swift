@@ -76,16 +76,41 @@ enum SharedPlayback {
         /// layout hides the chapter row entirely in that case rather than showing a
         /// blank line.
         var chapterTitle: String?
+        /// Batch 505 (W3): what the Control Centre sleep timer shows besides "on". Written
+        /// beside `sleepTimerActive` (`AudioPlayerService.writeSharedPlaybackSnapshot()`)
+        /// from the same figures the sleep Live Activity uses
+        /// (`LiveActivityController.sleepState`), and `nil` whenever no timer is armed.
+        /// `sleepTimerEndDate` is the wall-clock end while playing (`nil` while paused: the
+        /// countdown doesn't run then), `sleepTimerWallRemaining` the wall-clock seconds
+        /// left. All optional, so a record from an older app build still decodes and the
+        /// control falls back to "On".
+        var sleepTimerEndDate: Date?
+        var sleepTimerKind: SleepTimerActivityState.Kind?
+        var sleepTimerWallRemaining: Double?
         /// See `currentSnapshotVersion`. Non-optional so it always round-trips; `0` is
         /// what a record written by a build that predates it decodes to.
         var version: Int
 
         var progress: Double { duration > 0 ? min(currentTime / duration, 1) : 0 }
 
+        /// Batch 505 (W6): a paused book at its very end — see `SharedPlayback.isFinished`.
+        var isFinished: Bool {
+            SharedPlayback.isFinished(currentTime: currentTime, duration: duration, isPlaying: isPlaying)
+        }
+
+        /// Batch 505 (W3): what the Control Centre sleep timer should say, or nil when none
+        /// is armed. See `SharedPlayback.sleepTimerControlDisplay`.
+        func sleepTimerControlDisplay(now: Date) -> SharedPlayback.SleepTimerControlDisplay? {
+            SharedPlayback.sleepTimerControlDisplay(
+                active: sleepTimerActive ?? false, kind: sleepTimerKind, endDate: sleepTimerEndDate,
+                wallRemaining: sleepTimerWallRemaining, now: now)
+        }
+
         enum CodingKeys: String, CodingKey {
             case itemId, title, author, currentTime, duration, isPlaying, updatedAt, rate
             case skipBackwardInterval, skipForwardInterval
             case sleepTimerActive, sleepTimerDefaultMinutes, chapterTitle, version
+            case sleepTimerEndDate, sleepTimerKind, sleepTimerWallRemaining   // Batch 505 (W3)
         }
 
         init(itemId: String, title: String, author: String, currentTime: Double, duration: Double,
@@ -93,6 +118,8 @@ enum SharedPlayback {
              skipBackwardInterval: Double? = nil, skipForwardInterval: Double? = nil,
              sleepTimerActive: Bool? = nil, sleepTimerDefaultMinutes: Int? = nil,
              chapterTitle: String? = nil,
+             sleepTimerEndDate: Date? = nil, sleepTimerKind: SleepTimerActivityState.Kind? = nil,
+             sleepTimerWallRemaining: Double? = nil,
              version: Int = SharedPlayback.currentSnapshotVersion) {
             self.itemId = itemId
             self.title = title
@@ -107,6 +134,9 @@ enum SharedPlayback {
             self.sleepTimerActive = sleepTimerActive
             self.sleepTimerDefaultMinutes = sleepTimerDefaultMinutes
             self.chapterTitle = chapterTitle
+            self.sleepTimerEndDate = sleepTimerEndDate
+            self.sleepTimerKind = sleepTimerKind
+            self.sleepTimerWallRemaining = sleepTimerWallRemaining
             self.version = version
         }
 
@@ -125,6 +155,11 @@ enum SharedPlayback {
             sleepTimerActive = try container.decodeIfPresent(Bool.self, forKey: .sleepTimerActive)
             sleepTimerDefaultMinutes = try container.decodeIfPresent(Int.self, forKey: .sleepTimerDefaultMinutes)
             chapterTitle = try container.decodeIfPresent(String.self, forKey: .chapterTitle)
+            // Batch 505 (W3): `try?` on the kind so a value a later build adds can't fail the
+            // whole record; it then reads as no kind, which the control shows as "On".
+            sleepTimerEndDate = try container.decodeIfPresent(Date.self, forKey: .sleepTimerEndDate)
+            sleepTimerKind = (try? container.decodeIfPresent(SleepTimerActivityState.Kind.self, forKey: .sleepTimerKind)) ?? nil
+            sleepTimerWallRemaining = try container.decodeIfPresent(Double.self, forKey: .sleepTimerWallRemaining)
             version = try container.decodeIfPresent(Int.self, forKey: .version) ?? 0
         }
     }
@@ -396,6 +431,60 @@ enum SharedPlayback {
         }
         let stripped = raw[..<range.lowerBound].trimmingCharacters(in: .whitespacesAndNewlines)
         return stripped.isEmpty ? raw : stripped
+    }
+
+    // MARK: - Finished books and the sleep timer control (Batch 505)
+
+    /// W6: whether a snapshot shows a book that has been listened to the end. The app
+    /// clears the record at book end (`AudioPlayerService.moveToNextTrack()`), but a later
+    /// snapshot write can put it back (an end-of-book sleep timer's `publishControlState()`,
+    /// `markCurrentBookFinished`'s `updateNowPlaying()`), so the widgets must not offer Play
+    /// and "-0:00 left" on it. Paused only, and within 0.5% of the end, at least 2 s (a
+    /// natural end can stop a tick short) and at most 30 s (so a long book paused a few
+    /// minutes from its end isn't called finished). Pure, for tests.
+    static func isFinished(currentTime: Double, duration: Double, isPlaying: Bool) -> Bool {
+        guard !isPlaying, duration.isFinite, duration > 0, currentTime.isFinite else { return false }
+        let tolerance = min(max(duration * 0.005, 2), 30)
+        return duration - currentTime <= tolerance
+    }
+
+    /// W3: what the Control Centre sleep timer shows while armed. Equatable so the app can
+    /// reload the control only when this changes (`AudioPlayerService.publishControlState`).
+    enum SleepTimerControlDisplay: Equatable, Sendable {
+        /// Armed, nothing more is known (a record from an older app build).
+        case on
+        /// A countdown that is running: the wall-clock time it ends, to the minute.
+        case until(Date)
+        /// A countdown that is paused: whole minutes left, rounded up.
+        case minutesLeft(Int)
+        /// End of chapter or +N chapters. No clock time: it moves with speed and seeks.
+        case chapterEnd
+        case bookEnd
+    }
+
+    /// Pure, for tests. `until` is rounded to the minute so countdown ticks (which move the
+    /// computed end by fractions of a second) don't count as a change; a running countdown
+    /// whose end has already passed is a stale record and says only "On".
+    static func sleepTimerControlDisplay(active: Bool, kind: SleepTimerActivityState.Kind?,
+                                         endDate: Date?, wallRemaining: Double?,
+                                         now: Date) -> SleepTimerControlDisplay? {
+        guard active else { return nil }
+        switch kind {
+        case nil:
+            return .on
+        case .chapter?:
+            return .chapterEnd
+        case .endOfBook?:
+            return .bookEnd
+        case .countdown?:
+            if let endDate {
+                guard endDate > now else { return .on }
+                let minute = (endDate.timeIntervalSinceReferenceDate / 60).rounded() * 60
+                return .until(Date(timeIntervalSinceReferenceDate: minute))
+            }
+            guard let wallRemaining, wallRemaining.isFinite, wallRemaining > 0 else { return .on }
+            return .minutesLeft(max(1, Int((wallRemaining / 60).rounded(.up))))
+        }
     }
 
     /// Call whenever the current track's cover image changes (not on every progress update).

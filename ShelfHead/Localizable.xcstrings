@@ -1,6 +1,1420 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Bookmark this moment saves straight away, and you can add a title afterwards." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "“为此刻添加书签”会立即保存，之后可以再添加标题。"
+          }
+        }
+      }
+    },
+    "Create playlists in the app, see covers on collections and playlists, and start from recent searches on the Search tab." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "可在 App 内创建播放列表，合集和播放列表会显示封面，还可以在“搜索”标签页从最近搜索开始。"
+          }
+        }
+      }
+    },
+    "Fixed: devices signed in to the same account now find each other." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "已修复：登录同一账户的设备现在可以找到彼此。"
+          }
+        }
+      }
+    },
+    "Listening Profiles say what they changed and can be undone. Touch and hold Speed for presets." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "收听模式会说明更改了哪些设置，并可撤销。按住“速度”可选择预设。"
+          }
+        }
+      }
+    },
+    "Mixtapes and Want to Read have their own rows on Home." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "“混音带”和“想读”现在在主页有各自的入口。"
+          }
+        }
+      }
+    },
+    "Notifications and widgets" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "通知与小组件"
+          }
+        }
+      }
+    },
+    "Off until you turn them on. If you already use them, nothing changes." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "默认关闭，需要时再打开。如果你已在使用，则不会有任何变化。"
+          }
+        }
+      }
+    },
+    "Quieter download notifications, a daily reminder that knows you listened, and a sleep timer that shows when it ends." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "下载通知更安静，每日提醒会知道你是否已收听，睡眠定时器会显示结束时间。"
+          }
+        }
+      }
+    },
+    "Tapping a queued book keeps the one you were playing, with Undo. Play in Order plays the rest next." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "轻点待播列表中的书时，会保留你正在听的那本，并可撤销。“按顺序播放”会接着播放其余的书。"
+          }
+        }
+      }
+    },
+    "%lld books playing next" : {
+      "comment" : "Toast after Play in Order puts several books at the head of Up Next, in order. %lld is the count (not 1)",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "接下来播放 %lld 本书"
+          }
+        }
+      }
+    },
+    "Couldn’t Remove Server" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "无法移除服务器"
+          }
+        }
+      }
+    },
+    "Couldn’t delete a bookmark. Your server didn’t allow it." : {
+      "comment" : "Shown when the server refused a bookmark delete for good (no permission)",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "无法删除书签。你的服务器不允许此操作。"
+          }
+        }
+      }
+    },
+    "Couldn’t save a bookmark note. Your server no longer has this bookmark, or your account can’t change it." : {
+      "comment" : "Shown when the server refused a bookmark note edit for good (bookmark deleted or no permission)",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "无法存储书签备注。你的服务器上已没有此书签，或你的账户无权更改它。"
+          }
+        }
+      }
+    },
+    "Couldn’t save a bookmark. Your server no longer has this book, or your account can’t change it." : {
+      "comment" : "Shown when the server refused a new bookmark for good (book deleted or no permission)",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "无法存储书签。你的服务器上已没有这本书，或你的账户无权更改它。"
+          }
+        }
+      }
+    },
+    "Some bookmark changes couldn’t be saved. Your server no longer has those books or bookmarks, or your account can’t change them." : {
+      "comment" : "Toast when several queued bookmark changes were refused by the server and removed from the sync queue",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "部分书签更改无法存储。你的服务器上已没有这些图书或书签，或你的账户无权更改它们。"
+          }
+        }
+      }
+    },
+    "Starts with %@, then %lld more at the top of Up Next." : {
+      "comment" : "Caption under Play in Order; first %@ is the title of the first book, %lld is how many more go to the head of the Up Next queue, ahead of anything already queued",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Starts with %1$@, then %2$lld more at the top of Up Next."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "从《%1$@》开始，另外 %2$lld 本放到待播列表最前面。"
+          }
+        }
+      }
+    },
+    "The bookmark couldn’t be saved. Your server no longer has this book, or your account can’t change it." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "书签无法存储。你的服务器上已没有这本书，或你的账户无权更改它。"
+          }
+        }
+      }
+    },
+    "Transcripts are off. Transcribe turns them on for this book." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "转写稿已关闭。点按“转写”会为这本书打开转写稿。"
+          }
+        }
+      }
+    },
+    "%lld podcast episodes" : {
+      "comment" : "Downloads page: several downloaded podcast episodes; %lld is the count",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "%lld 个播客单集"
+          }
+        }
+      }
+    },
+    "1 podcast episode" : {
+      "comment" : "Downloads page: exactly one downloaded podcast episode",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "1 个播客单集"
+          }
+        }
+      }
+    },
+    "Advanced: Custom HTTP Headers" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "高级：自定义 HTTP 标头"
+          }
+        }
+      }
+    },
+    "After a few days away, the prepared recap plays before the book. Recaps are prepared overnight, so this needs Transcribe while charging on." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "隔几天再收听时，会先播放准备好的回顾，再继续播放图书。回顾在夜间准备，因此需要打开“充电时转写”。"
+          }
+        }
+      }
+    },
+    "To have your other downloaded books transcribed overnight while charging, turn that on in Settings › Transcripts." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "如果想在夜间充电时转写其他已下载的图书，请在“设置 › 转写稿”中打开该选项。"
+          }
+        }
+      }
+    },
+    "Transcribes your downloaded books overnight, only on power. Skipped in Low Power Mode or when the phone is hot." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "在夜间接通电源时转写你已下载的图书。低电量模式下或手机发热时会跳过。"
+          }
+        }
+      }
+    },
+    "Transcripts are turned off. The button below turns them on and transcribes this book only." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "转写稿已关闭。点按下方按钮会将其打开，并且只转写这本书。"
+          }
+        }
+      }
+    },
+    "Turn On Transcripts and Transcribe This Book" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "打开转写稿并转写这本书"
+          }
+        }
+      }
+    },
+    "Turn on Book transcripts first." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "请先打开“书籍转写稿”。"
+          }
+        }
+      }
+    },
+    "Your reading list from Goodreads, StoryGraph or Hardcover" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "来自 Goodreads、StoryGraph 或 Hardcover 的阅读清单"
+          }
+        }
+      }
+    },
+    "%@ is out today" : {
+      "comment" : "Release-day notification title. %@ is the book title.",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "《%@》今天发布"
+          }
+        }
+      }
+    },
+    "%@ on" : {
+      "comment" : "Toast after picking a listening profile that changed nothing. %@ is the profile, e.g. Work",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "已开启%@"
+          }
+        }
+      }
+    },
+    "%@ sets the volume boost. Turning the profile off puts yours back." : {
+      "comment" : "Sound settings footer while a listening profile controls volume boost. %@ is the profile, e.g. Commute",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "%@会设置音量增强。关闭该收听模式后，会恢复你自己的设置。"
+          }
+        }
+      }
+    },
+    "%@ · Finished" : {
+      "comment" : "Lock Screen widget line for a finished book. %@ is the author.",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "%@ · 已听完"
+          }
+        }
+      }
+    },
+    "%@, %@. %@ in, %@ left." : {
+      "comment" : "Siri's answer to Get Current Audiobook. Book title, chapter title, time listened (e.g. '1 hour, 2 minutes'), time left.",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "%1$@，%2$@。已听 %3$@，剩余 %4$@。"
+          }
+        }
+      }
+    },
+    "%@, %@. %@ in." : {
+      "comment" : "Siri's answer to Get Current Audiobook for a book of unknown length. Book title, chapter title, time listened.",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "%1$@，%2$@。已听 %3$@。"
+          }
+        }
+      }
+    },
+    "%@, %@. Tap to open the series." : {
+      "comment" : "Release-day notification body. Series name, then a label like 'Book 5'. A tap opens the series in the library.",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "%1$@，%2$@。轻点即可打开该系列。"
+          }
+        }
+      }
+    },
+    "%@. %@ in, %@ left." : {
+      "comment" : "Siri's answer to Get Current Audiobook for a book without chapters. Book title, time listened, time left.",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "%1$@。已听 %2$@，剩余 %3$@。"
+          }
+        }
+      }
+    },
+    "%@. %@ in." : {
+      "comment" : "Siri's answer to Get Current Audiobook for a book without chapters or length. Book title, time listened.",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "%1$@。已听 %2$@。"
+          }
+        }
+      }
+    },
+    "%lld min left" : {
+      "comment" : "Control Centre sleep timer value while paused. %lld is whole minutes left on the timer.",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "剩余 %lld 分钟"
+          }
+        }
+      }
+    },
+    "+%lld more" : {
+      "comment" : "Listening profile confirmation: how many further settings changed. %lld is the count",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "另有 %lld 项"
+          }
+        }
+      }
+    },
+    "A book with chapter trims, set here or from the player’s ⋯ menu, uses them instead of title matching. Title matching applies only to books whose trims are Off." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "设置了章节跳过的书（在此处或在播放器的“⋯”菜单中设置）会使用章节跳过，而不使用标题匹配。只有章节跳过为“关闭”的书才会使用标题匹配。"
+          }
+        }
+      }
+    },
+    "Add Title" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "添加标题"
+          }
+        }
+      }
+    },
+    "Advanced" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "高级"
+          }
+        }
+      }
+    },
+    "Bookmark in one step" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "一步添加书签"
+          }
+        }
+      }
+    },
+    "Cellular Data" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "蜂窝数据"
+          }
+        }
+      }
+    },
+    "Chapter start and end" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "章节开头和结尾"
+          }
+        }
+      }
+    },
+    "Choose from 1 to 3,600 seconds" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "请选择 1 到 3,600 秒"
+          }
+        }
+      }
+    },
+    "Clear Cover Cache" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "清除封面缓存"
+          }
+        }
+      }
+    },
+    "Covers download again when they’re next shown" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "封面会在下次显示时重新下载"
+          }
+        }
+      }
+    },
+    "Current Audiobook" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "当前有声书"
+          }
+        }
+      }
+    },
+    "Custom HTTP Headers are for a server behind a proxy that needs its own header, such as Cloudflare Access or Authelia. Most people can leave them empty." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "自定义 HTTP 标头适用于位于代理之后、需要专属标头的服务器，例如 Cloudflare Access 或 Authelia。大多数人可以留空。"
+          }
+        }
+      }
+    },
+    "Daily goal: %lld min" : {
+      "comment" : "Stats goal menu button; %lld is the daily listening goal in minutes",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "每日目标：%lld 分钟"
+          }
+        }
+      }
+    },
+    "Daily goal: Off" : {
+      "comment" : "Stats goal menu button when the daily listening goal is switched off",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "每日目标：关闭"
+          }
+        }
+      }
+    },
+    "Downloads have their own switch: Download on Wi-Fi only, in Settings › Downloads." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "下载有单独的开关：“设置”›“下载”中的“仅在 Wi-Fi 下下载”。"
+          }
+        }
+      }
+    },
+    "Episode Details" : {
+      "comment" : "Button on a podcast episode row that opens its full notes\nTitle of the sheet showing a podcast episode's full notes",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "单集详情"
+          }
+        }
+      }
+    },
+    "Export & Import Connections" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "导出与导入连接"
+          }
+        }
+      }
+    },
+    "Export & Import Settings" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "导出与导入设置"
+          }
+        }
+      }
+    },
+    "Exports server addresses and usernames only, never passwords or Custom HTTP Headers. Importing fills in the Add Server form; you still enter that account’s password, and add any Custom HTTP Headers again if that server needs them." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "仅导出服务器地址和用户名，绝不包含密码或自定义 HTTP 标头。导入后会填写“添加服务器”表单；你仍需输入该账户的密码，如果该服务器需要自定义 HTTP 标头，也需重新添加。"
+          }
+        }
+      }
+    },
+    "Fine Adjust…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "微调…"
+          }
+        }
+      }
+    },
+    "Finished · %@" : {
+      "comment" : "Widget / control subtitle for a book listened to the end. %@ is the book title.",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "已听完 · %@"
+          }
+        }
+      }
+    },
+    "Jump anywhere in the book" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "跳到书中任意位置"
+          }
+        }
+      }
+    },
+    "Jumps forward this many seconds when a chapter starts, and moves on to the next chapter this many seconds before one ends. Choosing a chapter, scrubbing or using next and previous chapter never triggers it." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "章节开始时向前跳过设定的秒数，并在章节结束前相同的秒数处进入下一章。选择章节、拖动进度条或使用上一章、下一章时不会触发。"
+          }
+        }
+      }
+    },
+    "Keeps your password in this device’s Keychain, so ShelfHead can sign you in again when a session expires or you switch servers. When off, no password is kept and you’re asked for it each time." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "将你的密码保存在此设备的钥匙串中，以便会话过期或切换服务器时 ShelfHead 能为你重新登录。关闭后不会保存密码，每次都会要求你输入。"
+          }
+        }
+      }
+    },
+    "Leave empty to use your skip interval from Settings." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "留空则使用“设置”中的跳转间隔。"
+          }
+        }
+      }
+    },
+    "Listening Goal" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "收听目标"
+          }
+        }
+      }
+    },
+    "Listening profile off" : {
+      "comment" : "Toast after turning the listening profile off, when no setting changed",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "收听模式已关闭"
+          }
+        }
+      }
+    },
+    "Make one here, or open a book and choose Add to Playlist." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "在这里新建，或打开一本书并选择“添加到播放列表”。"
+          }
+        }
+      }
+    },
+    "Needs Haptic feedback." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "需要打开“触感反馈”。"
+          }
+        }
+      }
+    },
+    "Needs connection" : {
+      "comment" : "CarPlay Library row detail: the row needs the server, which can't be reached",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "需要网络连接"
+          }
+        }
+      }
+    },
+    "No notes for this episode." : {
+      "comment" : "Episode Details sheet when the episode has no description",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "此单集没有简介。"
+          }
+        }
+      }
+    },
+    "Open a book and choose Add to Collection to put it here." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "打开一本书并选择“添加到合集”，即可将其放到这里。"
+          }
+        }
+      }
+    },
+    "Open a book and choose Add to Playlist to put it here." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "打开一本书并选择“添加到播放列表”，即可将其放到这里。"
+          }
+        }
+      }
+    },
+    "Opens a GitHub issue. You can paste in a feedback report; it leaves out your server address." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "将打开 GitHub 问题页面。你可以粘贴一份反馈报告；报告不含你的服务器地址。"
+          }
+        }
+      }
+    },
+    "Paused · %@" : {
+      "comment" : "Sleep timer Live Activity while paused. %@ is the book title.",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "已暂停 · %@"
+          }
+        }
+      }
+    },
+    "Pick up %@ where you left off." : {
+      "comment" : "Daily reminder notification body. %@ is the title of the book being listened to.",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "从上次听到的地方继续收听《%@》。"
+          }
+        }
+      }
+    },
+    "Profile off: %@" : {
+      "comment" : "Toast after turning the listening profile off. %@ lists what went back, e.g. 1×, boost off",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "收听模式已关闭：%@"
+          }
+        }
+      }
+    },
+    "Queue the next book in this series, or open any book and choose Up Next from its More options." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "将此系列的下一本加入待播列表，或打开任意一本书，在“更多选项”中选择“待播列表”。"
+          }
+        }
+      }
+    },
+    "Remember password" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "记住密码"
+          }
+        }
+      }
+    },
+    "Reset Volume & Tone" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "重置音量与音色"
+          }
+        }
+      }
+    },
+    "Saves now. You can add a title afterwards." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "立即保存。之后可以添加标题。"
+          }
+        }
+      }
+    },
+    "Searches for this again" : {
+      "comment" : "VoiceOver hint on a recent search in the Search tab",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "再次搜索此内容"
+          }
+        }
+      }
+    },
+    "Seconds" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "秒数"
+          }
+        }
+      }
+    },
+    "Send & Share" : {
+      "comment" : "Book Detail menu: submenu holding Send to E-reader, Recommend, Listening Link, Download to Apple Watch and Share Progress",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "发送与分享"
+          }
+        }
+      }
+    },
+    "Sets volume boost to off and bass and treble to flat." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "关闭音量增强，并将低音和高音恢复为平直。"
+          }
+        }
+      }
+    },
+    "Share Feedback Report" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "分享反馈报告"
+          }
+        }
+      }
+    },
+    "Show Finished" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "显示已听完"
+          }
+        }
+      }
+    },
+    "Shows the full episode notes" : {
+      "comment" : "VoiceOver hint on a podcast episode's details button",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "显示完整的单集简介"
+          }
+        }
+      }
+    },
+    "Skip back ${seconds} seconds" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "后退 ${seconds} 秒"
+          }
+        }
+      }
+    },
+    "Skip back by your skip interval" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "按你的跳转间隔后退"
+          }
+        }
+      }
+    },
+    "Skip forward ${seconds} seconds" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "前进 ${seconds} 秒"
+          }
+        }
+      }
+    },
+    "Skip forward by your skip interval" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "按你的跳转间隔前进"
+          }
+        }
+      }
+    },
+    "Skipping" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "跳过"
+          }
+        }
+      }
+    },
+    "Skipping…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "跳过…"
+          }
+        }
+      }
+    },
+    "Skips chapters that look like publisher intros and outros, such as “Opening Credits”, “Also by this author” or copyright pages. Title matching isn’t perfect, so check it on a few of your books before leaving it on." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "跳过看起来像出版方片头和片尾的章节，例如“片头字幕”“作者其他作品”或版权页。标题匹配并不完美，请先在几本书上确认效果，再决定是否保持开启。"
+          }
+        }
+      }
+    },
+    "Skips the seconds you choose at the start and end of every chapter. Applies to this book only · deliberate seeks never skip." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "跳过每章开头和结尾的指定秒数。仅适用于这本书 · 手动跳转不会被跳过。"
+          }
+        }
+      }
+    },
+    "Swipe right to play. Swipe left to remove or keep downloaded. Works offline." : {
+      "comment" : "Downloads footer; names the swipe actions on a downloaded book when none can be sent to a nearby device",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "向右轻扫即可播放。向左轻扫可移除或保留下载。离线时也可使用。"
+          }
+        }
+      }
+    },
+    "Swipe right to play. Swipe left to remove, keep downloaded or send to a nearby device. Works offline." : {
+      "comment" : "Downloads footer; names the swipe actions on a downloaded book",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "向右轻扫即可播放。向左轻扫可移除、保留下载或发送到附近设备。离线时也可使用。"
+          }
+        }
+      }
+    },
+    "The ring on the Stats tab." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "即“统计”标签页中的圆环。"
+          }
+        }
+      }
+    },
+    "To start one, open a book and choose Add to Collection." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "要新建合集，请打开一本书并选择“添加到合集”。"
+          }
+        }
+      }
+    },
+    "Touch and hold Bookmarks to save this moment without opening the list." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "按住“书签”即可保存此刻，无需打开列表。"
+          }
+        }
+      }
+    },
+    "Touch and hold this bar, then drag to move through the whole book." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "按住此进度条，然后拖动即可在整本书中移动。"
+          }
+        }
+      }
+    },
+    "Until %@" : {
+      "comment" : "Control Centre sleep timer value while a countdown runs. %@ is the time it ends, e.g. 11:42 PM.",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "%@ 前"
+          }
+        }
+      }
+    },
+    "Use default lengths" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "使用默认跳转间隔"
+          }
+        }
+      }
+    },
+    "Use default timing" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "使用默认时长"
+          }
+        }
+      }
+    },
+    "Volume boost, bass and treble apply to every book, not only the one playing." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "音量增强、低音和高音适用于所有书籍，而不仅是正在播放的这本。"
+          }
+        }
+      }
+    },
+    "Wi-Fi-only downloads" : {
+      "comment" : "Listening profile confirmation",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "仅在 Wi-Fi 下下载"
+          }
+        }
+      }
+    },
+    "ambient off" : {
+      "comment" : "Listening profile confirmation: ambient sound turned off",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "环境音已关闭"
+          }
+        }
+      }
+    },
+    "ambient: %@" : {
+      "comment" : "Listening profile confirmation: ambient sound chosen. %@ is the sound, e.g. Rain",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "环境音：%@"
+          }
+        }
+      }
+    },
+    "boost +%lld dB" : {
+      "comment" : "Listening profile confirmation: volume boost set. %lld is decibels",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "音量增强 +%lld dB"
+          }
+        }
+      }
+    },
+    "boost off" : {
+      "comment" : "Listening profile confirmation: volume boost turned off",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "音量增强已关闭"
+          }
+        }
+      }
+    },
+    "chapter haptics off" : {
+      "comment" : "Listening profile confirmation",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "章节触感已关闭"
+          }
+        }
+      }
+    },
+    "chapter haptics on" : {
+      "comment" : "Listening profile confirmation",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "章节触感已开启"
+          }
+        }
+      }
+    },
+    "downloads on any network" : {
+      "comment" : "Listening profile confirmation",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "任意网络均可下载"
+          }
+        }
+      }
+    },
+    "fade-out off" : {
+      "comment" : "Listening profile confirmation: the sleep timer no longer fades out",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "渐弱淡出已关闭"
+          }
+        }
+      }
+    },
+    "fade-out on" : {
+      "comment" : "Listening profile confirmation: the sleep timer fades out",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "渐弱淡出已开启"
+          }
+        }
+      }
+    },
+    "min" : {
+      "comment" : "Goal widget circular gauge: unit under today's minutes",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "分钟"
+          }
+        }
+      }
+    },
+    "next book plays by itself" : {
+      "comment" : "Listening profile confirmation: Up Next autoplay on",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "自动播放下一本"
+          }
+        }
+      }
+    },
+    "no automatic next book" : {
+      "comment" : "Listening profile confirmation: Up Next autoplay off",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "不自动播放下一本"
+          }
+        }
+      }
+    },
+    "password, remember password, stay signed in, sign in, keychain" : {
+      "comment" : "Settings search keywords for 'Remember password', comma-separated. Translate each term and add common synonyms; keep commas between terms.",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "密码、记住密码、保持登录、登录、钥匙串、存储密码、自动登录"
+          }
+        }
+      }
+    },
+    "screen can sleep" : {
+      "comment" : "Listening profile confirmation",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "屏幕可自动锁定"
+          }
+        }
+      }
+    },
+    "screen stays awake" : {
+      "comment" : "Listening profile confirmation",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "屏幕保持常亮"
+          }
+        }
+      }
+    },
+    "series continues" : {
+      "comment" : "Listening profile confirmation: auto-continue series on",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "自动续播系列"
+          }
+        }
+      }
+    },
+    "series won’t continue" : {
+      "comment" : "Listening profile confirmation: auto-continue series off",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "不自动续播系列"
+          }
+        }
+      }
+    },
+    "stops at chapter end" : {
+      "comment" : "Listening profile confirmation: playback stops at the end of the chapter",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "本章结束时停止"
+          }
+        }
+      }
+    },
+    "timer %lld min" : {
+      "comment" : "Listening profile confirmation: a sleep timer was set. %lld is minutes",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "定时 %lld 分钟"
+          }
+        }
+      }
+    },
+    "timer off" : {
+      "comment" : "Listening profile confirmation: the sleep timer was cancelled",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "已取消定时"
+          }
+        }
+      }
+    },
+    "timer: %@" : {
+      "comment" : "Listening profile confirmation: the sleep timer changed. %@ is the timer, e.g. End of book",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "定时：%@"
+          }
+        }
+      }
+    },
+    "Explore the Story…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "探索故事…"
+          }
+        }
+      }
+    },
+    "Transcribing… %lld%%" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "正在转写… %lld%%"
+          }
+        }
+      }
+    },
+    "A transcript lets you search this book, read it as it plays, catch up with Previously On or I Zoned Out, and look things up with X-Ray and Ask the Book." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "有了转写稿，你可以在书中搜索、边听边读、用“前情回顾”或“我走神了”跟上进度，还能用 X-Ray 和“问问这本书”查找内容。"
+          }
+        }
+      }
+    },
+    "It is made on this device from the downloaded audio. That takes a while and uses some battery and storage, so it only starts when you ask." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "转写稿在本设备上根据已下载的音频生成。这需要一些时间，也会消耗电量和存储空间，所以只在你要求时才开始。"
+          }
+        }
+      }
+    },
+    "You can close this. Transcribing carries on." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "可以关闭此页面，转写会继续进行。"
+          }
+        }
+      }
+    },
+    "Transcribe This Book" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "转写这本书"
+          }
+        }
+      }
+    },
+    "Playing instead of %@, now first in Up Next" : {
+      "comment" : "Toast with Undo after a tap in Up Next replaced the current book, which went back to the top of Up Next. %@ is the previous book or episode title",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "正在播放，已替代《%@》，它现在排在待播列表首位"
+          }
+        }
+      }
+    },
+    "Choose Another Device" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "选择其他设备"
+          }
+        }
+      }
+    },
+    "Goes back to the list of nearby devices." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "返回附近设备列表。"
+          }
+        }
+      }
+    },
     "" : {
 
     },
@@ -404,6 +1818,7 @@
     },
     "%@ (%@, %@) is out today." : {
       "comment" : "Release-day notification body. Book title, series name, then a label like 'Book 5'.",
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -506,6 +1921,7 @@
     },
     "%@ %lld min today" : {
       "comment" : "Goal widget inline; %lld minutes today",
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -672,7 +2088,7 @@
         }
       }
     },
-    "%@ Books stay in your library and can be re-downloaded; your listening progress isn't affected." : {
+    "%@ Books stay in your library and can be re-downloaded; your listening progress isn’t affected." : {
       "comment" : "%@ is the preceding sentence about what is freed or removed",
       "localizations" : {
         "zh-Hans" : {
@@ -799,7 +2215,7 @@
         }
       }
     },
-    "%@ files aren't rendered in-app yet — you'll see a message when you tap Read." : {
+    "%@ files aren’t rendered in-app yet — you’ll see a message when you tap Read." : {
       "comment" : "%@ is a file extension such as MOBI",
       "localizations" : {
         "zh-Hans" : {
@@ -869,7 +2285,7 @@
         }
       }
     },
-    "%@ is on a different Audiobookshelf server, so you can't listen along." : {
+    "%@ is on a different Audiobookshelf server, so you can’t listen along." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -890,7 +2306,7 @@
         }
       }
     },
-    "%@ isn't supported in ShelfHead's reader yet — PDF and EPUB are currently readable in-app." : {
+    "%@ isn’t supported in ShelfHead’s reader yet — PDF and EPUB are currently readable in-app." : {
       "comment" : "%@ is a file extension such as MOBI",
       "localizations" : {
         "zh-Hans" : {
@@ -1035,6 +2451,7 @@
       }
     },
     "%@ podcast episodes" : {
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -1718,7 +3135,7 @@
         }
       }
     },
-    "%lld books couldn't be queued for download." : {
+    "%lld books couldn’t be queued for download." : {
       "comment" : "%lld is a number of books (2 or more)",
       "localizations" : {
         "zh-Hans" : {
@@ -1897,7 +3314,7 @@
         }
       }
     },
-    "%lld chapters couldn't be read from the server and were skipped." : {
+    "%lld chapters couldn’t be read from the server and were skipped." : {
       "comment" : "Warning shown when several chapters could not be decoded. %lld is the number of skipped chapters (2 or more).",
       "localizations" : {
         "zh-Hans" : {
@@ -2426,7 +3843,7 @@
         }
       }
     },
-    "%lld podcasts can't be downloaded." : {
+    "%lld podcasts can’t be downloaded." : {
       "comment" : "Bulk download note. %lld is a number of podcasts (2 or more)",
       "localizations" : {
         "zh-Hans" : {
@@ -3004,7 +4421,7 @@
         }
       }
     },
-    "1 book couldn't be queued for download." : {
+    "1 book couldn’t be queued for download." : {
       "comment" : "Error message when one book couldn't be queued for download.",
       "isCommentAutoGenerated" : true,
       "localizations" : {
@@ -3073,7 +4490,7 @@
         }
       }
     },
-    "1 chapter couldn't be read from the server and was skipped." : {
+    "1 chapter couldn’t be read from the server and was skipped." : {
       "comment" : "Warning shown when one chapter could not be decoded.",
       "isCommentAutoGenerated" : true,
       "localizations" : {
@@ -3206,7 +4623,7 @@
         }
       }
     },
-    "1 podcast can't be downloaded." : {
+    "1 podcast can’t be downloaded." : {
       "comment" : "Text appended to a bulk download confirmation when a podcast can't be downloaded.",
       "isCommentAutoGenerated" : true,
       "localizations" : {
@@ -3711,7 +5128,7 @@
         }
       }
     },
-    "Access denied. Check your account's permissions on the server." : {
+    "Access denied. Check your account’s permissions on the server." : {
       "comment" : "Error message when access to a protected resource is denied.",
       "isCommentAutoGenerated" : true,
       "localizations" : {
@@ -4064,6 +5481,7 @@
     },
     "Add books to this playlist on your server, then pull to refresh." : {
       "comment" : "Text describing the action to add books to a playlist.",
+      "extractionState" : "stale",
       "isCommentAutoGenerated" : true,
       "localizations" : {
         "zh-Hans" : {
@@ -4231,7 +5649,7 @@
         }
       }
     },
-    "Added in the last 30 days by an author or narrator you've starred" : {
+    "Added in the last 30 days by an author or narrator you’ve starred" : {
       "comment" : "Smart filter description",
       "localizations" : {
         "zh-Hans" : {
@@ -4317,6 +5735,7 @@
       }
     },
     "Advanced: custom HTTP headers" : {
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -4339,6 +5758,7 @@
       }
     },
     "After a few days away, the prepared recap plays before the book. Recaps are prepared overnight while charging." : {
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -4703,7 +6123,7 @@
         }
       }
     },
-    "Apple Intelligence couldn't write this one." : {
+    "Apple Intelligence couldn’t write this one." : {
       "comment" : "Shown when the model declined or its safety guardrails blocked a recap",
       "localizations" : {
         "zh-Hans" : {
@@ -4714,7 +6134,7 @@
         }
       }
     },
-    "Apple Intelligence doesn't support this book's language yet." : {
+    "Apple Intelligence doesn’t support this book’s language yet." : {
       "comment" : "Why Apple Intelligence features are unavailable: unsupported transcript language",
       "localizations" : {
         "zh-Hans" : {
@@ -4778,6 +6198,7 @@
       }
     },
     "Applies to this book only · deliberate seeks never skip" : {
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -4902,7 +6323,7 @@
         }
       }
     },
-    "Ask about the people, places or events you've heard so far. It won't spoil what's ahead." : {
+    "Ask about the people, places or events you’ve heard so far. It won’t spoil what’s ahead." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -5936,7 +7357,7 @@
         }
       }
     },
-    "Bookmark saved — will sync when you're back online" : {
+    "Bookmark saved — will sync when you’re back online" : {
       "comment" : "Toast when a bookmark is queued offline",
       "localizations" : {
         "zh-Hans" : {
@@ -5947,7 +7368,7 @@
         }
       }
     },
-    "Bookmark saved. It will sync when you're back online." : {
+    "Bookmark saved. It will sync when you’re back online." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -6033,6 +7454,7 @@
       }
     },
     "Bookmarking %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -6228,7 +7650,7 @@
         }
       }
     },
-    "Books in a series you've started, but haven't opened" : {
+    "Books in a series you’ve started, but haven’t opened" : {
       "comment" : "Smart filter description",
       "localizations" : {
         "zh-Hans" : {
@@ -6360,7 +7782,6 @@
       }
     },
     "Browse Collections or Playlists" : {
-      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -6371,6 +7792,7 @@
       }
     },
     "Browse Collections or Playlists, or open Mixtapes and Want to Read" : {
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -6463,7 +7885,7 @@
         }
       }
     },
-    "can't be undone, changed again since" : {
+    "can’t be undone, changed again since" : {
       "comment" : "VoiceOver",
       "localizations" : {
         "zh-Hans" : {
@@ -6474,7 +7896,7 @@
         }
       }
     },
-    "can't be undone, server not recorded" : {
+    "can’t be undone, server not recorded" : {
       "comment" : "VoiceOver",
       "localizations" : {
         "zh-Hans" : {
@@ -6485,7 +7907,7 @@
         }
       }
     },
-    "Can't play" : {
+    "Can’t play" : {
       "comment" : "Text for a play button that's disabled.",
       "isCommentAutoGenerated" : true,
       "localizations" : {
@@ -6522,6 +7944,7 @@
     },
     "Can't reach your server" : {
       "comment" : "Connectivity banner: server unreachable",
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -6543,7 +7966,7 @@
         }
       }
     },
-    "Can't reach your server · using your download" : {
+    "Can’t reach your server · using your download" : {
       "comment" : "Connectivity banner: server unreachable but the playing book is downloaded",
       "localizations" : {
         "zh-Hans" : {
@@ -6588,7 +8011,7 @@
         }
       }
     },
-    "Can't Start Playback" : {
+    "Can’t Start Playback" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -6671,7 +8094,7 @@
         }
       }
     },
-    "Captions aren't ready for this part yet" : {
+    "Captions aren’t ready for this part yet" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -7015,6 +8438,7 @@
       }
     },
     "Chapter Skip" : {
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -7025,6 +8449,7 @@
       }
     },
     "Chapter Skip…" : {
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -7150,14 +8575,14 @@
         }
       }
     },
-    "Check that the address points to Audiobookshelf itself. If a sign-in page such as Cloudflare Access or Authelia sits in front, add its headers in Account & Security under Reverse Proxy Headers." : {
+    "Check that the address points to Audiobookshelf itself. If a sign-in page such as Cloudflare Access or Authelia sits in front, add its headers in Account & Security under Advanced, Custom HTTP Headers." : {
       "comment" : "A message to display in a label.",
       "isCommentAutoGenerated" : true,
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "machine_translated",
-            "value" : "请检查该地址是否直接指向 Audiobookshelf。如果前面有 Cloudflare Access 或 Authelia 之类的登录页面，请在“账户与安全”的“反向代理标头”中添加它的标头。"
+            "value" : "请检查该地址是否直接指向 Audiobookshelf。如果前面有 Cloudflare Access 或 Authelia 之类的登录页面，请在“账户与安全”的“高级”下的“自定义 HTTP 标头”中添加它的标头。"
           }
         }
       }
@@ -7579,6 +9004,7 @@
     },
     "Clear it under Preferences" : {
       "comment" : "Caption on the Cover cache storage row",
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -7666,7 +9092,7 @@
         }
       }
     },
-    "Clears this log. Doesn't change any book's progress." : {
+    "Clears this log. Doesn’t change any book’s progress." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -7738,7 +9164,7 @@
         }
       }
     },
-    "Closes the reader and returns to the book's details" : {
+    "Closes the reader and returns to the book’s details" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -7783,6 +9209,7 @@
       }
     },
     "Collections, Playlists and Up Next, and an optional Resume when CarPlay connects." : {
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -8170,7 +9597,7 @@
         }
       }
     },
-    "Couldn't build a download URL for this file." : {
+    "Couldn’t build a download URL for this file." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -8180,7 +9607,7 @@
         }
       }
     },
-    "Couldn't build the token exchange request." : {
+    "Couldn’t build the token exchange request." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -8274,7 +9701,7 @@
         }
       }
     },
-    "Couldn't Download" : {
+    "Couldn’t Download" : {
       "comment" : "Downloads section header for failed downloads",
       "localizations" : {
         "zh-Hans" : {
@@ -8302,7 +9729,7 @@
         }
       }
     },
-    "Couldn't find %@ on your server. It may have been moved or removed." : {
+    "Couldn’t find %@ on your server. It may have been moved or removed." : {
       "comment" : "Playback start error for a 404. %@ is 'this book' or 'this episode'",
       "localizations" : {
         "zh-Hans" : {
@@ -8337,6 +9764,7 @@
     },
     "Couldn't load" : {
       "comment" : "Subtitle of a list that failed to load.",
+      "extractionState" : "stale",
       "isCommentAutoGenerated" : true,
       "localizations" : {
         "zh-Hans" : {
@@ -8574,7 +10002,7 @@
         }
       }
     },
-    "Couldn't load your shelves" : {
+    "Couldn’t load your shelves" : {
       "comment" : "Title of an alert that appears when the user tries to load their shelves but the request fails.",
       "isCommentAutoGenerated" : true,
       "localizations" : {
@@ -8632,7 +10060,7 @@
         }
       }
     },
-    "Couldn't open this EPUB. The file may be damaged; try again to download it afresh." : {
+    "Couldn’t open this EPUB. The file may be damaged; try again to download it afresh." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -8642,7 +10070,7 @@
         }
       }
     },
-    "Couldn't open this file." : {
+    "Couldn’t open this file." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -8652,7 +10080,7 @@
         }
       }
     },
-    "Couldn't open this PDF." : {
+    "Couldn’t open this PDF." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -8662,7 +10090,7 @@
         }
       }
     },
-    "Couldn't reach the server — this device's position for “%@” will be sent when you're back online." : {
+    "Couldn’t reach the server — this device’s position for “%@” will be sent when you’re back online." : {
       "comment" : "%@ is the book title",
       "localizations" : {
         "zh-Hans" : {
@@ -8696,6 +10124,7 @@
       }
     },
     "Couldn't reach your server" : {
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -8798,7 +10227,7 @@
         }
       }
     },
-    "Couldn't reach your server. Check that it's running, then try again." : {
+    "Couldn’t reach your server. Check that it’s running, then try again." : {
       "comment" : "Playback start error when the server is unreachable",
       "localizations" : {
         "zh-Hans" : {
@@ -8842,7 +10271,7 @@
         }
       }
     },
-    "Couldn't read the file" : {
+    "Couldn’t read the file" : {
       "comment" : "Download file health issue",
       "localizations" : {
         "zh-Hans" : {
@@ -8863,7 +10292,7 @@
         }
       }
     },
-    "Couldn't read your listening progress from the server. Your saved positions on this device are unchanged." : {
+    "Couldn’t read your listening progress from the server. Your saved positions on this device are unchanged." : {
       "comment" : "Error alert when the server's progress data could not be decoded",
       "localizations" : {
         "zh-Hans" : {
@@ -8907,7 +10336,7 @@
         }
       }
     },
-    "Couldn't refresh your shelves" : {
+    "Couldn’t refresh your shelves" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -8962,7 +10391,7 @@
         }
       }
     },
-    "Couldn't remove that server. Please try again." : {
+    "Couldn’t remove that server. Please try again." : {
       "comment" : "Error message when a server can't be removed.",
       "isCommentAutoGenerated" : true,
       "localizations" : {
@@ -8991,7 +10420,7 @@
         }
       }
     },
-    "Couldn't repair this download. Try again, or delete and re-download it." : {
+    "Couldn’t repair this download. Try again, or delete and re-download it." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -9001,7 +10430,7 @@
         }
       }
     },
-    "Couldn't retry “%@” — couldn't reach the server." : {
+    "Couldn’t retry “%@” — couldn’t reach the server." : {
       "comment" : "%@ is the book title",
       "localizations" : {
         "zh-Hans" : {
@@ -9023,7 +10452,7 @@
         }
       }
     },
-    "Couldn't save the bookmark" : {
+    "Couldn’t save the bookmark" : {
       "comment" : "Clip editor: inline error when saving the clip as a bookmark fails",
       "localizations" : {
         "zh-Hans" : {
@@ -9034,7 +10463,7 @@
         }
       }
     },
-    "Couldn't save the chapters" : {
+    "Couldn’t save the chapters" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -9145,7 +10574,7 @@
         }
       }
     },
-    "Couldn't securely save your credentials. Please try again." : {
+    "Couldn’t securely save your credentials. Please try again." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -9155,7 +10584,7 @@
         }
       }
     },
-    "Couldn't securely save your session. Please try again." : {
+    "Couldn’t securely save your session. Please try again." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -9176,7 +10605,7 @@
         }
       }
     },
-    "Couldn't set the reminder. Try again." : {
+    "Couldn’t set the reminder. Try again." : {
       "comment" : "Release radar: scheduling the local notification failed",
       "localizations" : {
         "zh-Hans" : {
@@ -9212,6 +10641,7 @@
     },
     "Couldn't sign in. Check the server address and try again." : {
       "comment" : "Error message displayed when signing in to a server fails.",
+      "extractionState" : "stale",
       "isCommentAutoGenerated" : true,
       "localizations" : {
         "zh-Hans" : {
@@ -9265,7 +10695,7 @@
         }
       }
     },
-    "Couldn't start %@. Try again, or check Settings > Diagnostics." : {
+    "Couldn’t start %@. Try again, or check Settings > Diagnostics." : {
       "comment" : "Generic playback start error. %@ is 'this book' or 'this episode'",
       "localizations" : {
         "zh-Hans" : {
@@ -9276,7 +10706,7 @@
         }
       }
     },
-    "Couldn't start the download for “%@” (couldn't save its manifest)." : {
+    "Couldn’t start the download for “%@” (couldn’t save its manifest)." : {
       "comment" : "%@ is the book title",
       "localizations" : {
         "zh-Hans" : {
@@ -9298,7 +10728,7 @@
         }
       }
     },
-    "Couldn't start the sign-in sheet." : {
+    "Couldn’t start the sign-in sheet." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -9308,7 +10738,7 @@
         }
       }
     },
-    "Couldn't start this book" : {
+    "Couldn’t start this book" : {
       "comment" : "Alert text when a book can't be started.",
       "isCommentAutoGenerated" : true,
       "localizations" : {
@@ -9352,7 +10782,7 @@
         }
       }
     },
-    "Couldn't sync · will keep trying" : {
+    "Couldn’t sync · will keep trying" : {
       "comment" : "Result line after Sync now failed",
       "localizations" : {
         "zh-Hans" : {
@@ -9462,7 +10892,7 @@
         }
       }
     },
-    "Cover search failed. Check the server's connection to Audible and Google." : {
+    "Cover search failed. Check the server’s connection to Audible and Google." : {
       "comment" : "Note displayed when the cover search fails due to a connection issue.",
       "isCommentAutoGenerated" : true,
       "localizations" : {
@@ -9644,6 +11074,7 @@
       }
     },
     "Custom HTTP headers" : {
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -10424,7 +11855,7 @@
         }
       }
     },
-    "Don't Translate" : {
+    "Don’t Translate" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -10632,6 +12063,7 @@
       }
     },
     "Download a book to the Watch from your iPhone, and keep the current book there automatically while it charges." : {
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -10705,6 +12137,7 @@
       }
     },
     "Download episodes and play them offline. Home has a Latest Episodes shelf." : {
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -11735,7 +13168,7 @@
         }
       }
     },
-    "Everyone in the household sees a post once they've listened that far." : {
+    "Everyone in the household sees a post once they’ve listened that far." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -11788,6 +13221,7 @@
       }
     },
     "Export / Import Connections" : {
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -11819,6 +13253,7 @@
       }
     },
     "Export & Import" : {
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -11969,6 +13404,7 @@
       }
     },
     "Exports server addresses and usernames only — never passwords or custom HTTP headers. Importing prefills the Add Server form; you’ll still need to enter that account’s password, and re-add any reverse-proxy header by hand if that server needs one." : {
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -12279,6 +13715,7 @@
       }
     },
     "Filter by genre, tag or language, sort more ways, and see changes on your server without refreshing." : {
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -12589,7 +14026,7 @@
         }
       }
     },
-    "Flip to the cassette view for a tape-deck look at what's playing." : {
+    "Flip to the cassette view for a tape-deck look at what’s playing." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -12652,7 +14089,7 @@
         }
       }
     },
-    "For a more natural voice, go to Settings › Accessibility › Read & Speak › Voices, choose the book's language and download a voice marked Enhanced or Premium." : {
+    "For a more natural voice, go to Settings › Accessibility › Read & Speak › Voices, choose the book’s language and download a voice marked Enhanced or Premium." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -12662,7 +14099,7 @@
         }
       }
     },
-    "For a more natural voice, go to Settings › Accessibility › Spoken Content › Voices, choose the book's language and download a voice marked Enhanced or Premium." : {
+    "For a more natural voice, go to Settings › Accessibility › Spoken Content › Voices, choose the book’s language and download a voice marked Enhanced or Premium." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -12673,6 +14110,7 @@
       }
     },
     "For a server behind a proxy that needs its own header — most people can leave this empty." : {
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -12811,7 +14249,7 @@
         }
       }
     },
-    "From notes written on this iPhone about the parts you've heard." : {
+    "From notes written on this iPhone about the parts you’ve heard." : {
       "comment" : "Footer under the X-Ray list of people, places and terms",
       "localizations" : {
         "zh-Hans" : {
@@ -13273,7 +14711,7 @@
         }
       }
     },
-    "Hardcover isn't connected." : {
+    "Hardcover isn’t connected." : {
       "comment" : "Reading sites error",
       "localizations" : {
         "zh-Hans" : {
@@ -13306,7 +14744,7 @@
         }
       }
     },
-    "Hardcover sent a reply this app couldn't read." : {
+    "Hardcover sent a reply this app couldn’t read." : {
       "comment" : "Reading sites error",
       "localizations" : {
         "zh-Hans" : {
@@ -13605,7 +15043,7 @@
         }
       }
     },
-    "Household couldn't reach iCloud. Try again." : {
+    "Household couldn’t reach iCloud. Try again." : {
       "comment" : "Household: generic CloudKit failure",
       "localizations" : {
         "zh-Hans" : {
@@ -13707,7 +15145,7 @@
         }
       }
     },
-    "I can't tell from what you've heard so far." : {
+    "I can’t tell from what you’ve heard so far." : {
       "comment" : "Ask the Book answer when no heard passage relates to the question",
       "localizations" : {
         "zh-Hans" : {
@@ -13718,7 +15156,7 @@
         }
       }
     },
-    "I couldn't find that in this book." : {
+    "I couldn’t find that in this book." : {
       "comment" : "The spoken reply when the search for a term in an audiobook's transcript fails.",
       "isCommentAutoGenerated" : true,
       "localizations" : {
@@ -13730,7 +15168,7 @@
         }
       }
     },
-    "I found it, but couldn't start the book. Try again in ShelfHead." : {
+    "I found it, but couldn’t start the book. Try again in ShelfHead." : {
       "comment" : "The spoken reply when the audiobook can't be started.",
       "isCommentAutoGenerated" : true,
       "localizations" : {
@@ -13763,7 +15201,7 @@
         }
       }
     },
-    "iCloud is restricted on this device, so Household isn't available." : {
+    "iCloud is restricted on this device, so Household isn’t available." : {
       "comment" : "Household: iCloud restricted by Screen Time or a profile",
       "localizations" : {
         "zh-Hans" : {
@@ -13774,7 +15212,7 @@
         }
       }
     },
-    "iCloud isn't available right now." : {
+    "iCloud isn’t available right now." : {
       "comment" : "Household: generic iCloud unavailable",
       "localizations" : {
         "zh-Hans" : {
@@ -13785,7 +15223,7 @@
         }
       }
     },
-    "iCloud isn't responding right now. Try again in a moment." : {
+    "iCloud isn’t responding right now. Try again in a moment." : {
       "comment" : "Household: iCloud account status couldn't be read",
       "localizations" : {
         "zh-Hans" : {
@@ -13902,6 +15340,7 @@
       }
     },
     "Import & Export" : {
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -14072,7 +15511,7 @@
         }
       }
     },
-    "Include parts you haven't heard" : {
+    "Include parts you haven’t heard" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -14082,7 +15521,7 @@
         }
       }
     },
-    "Include parts you haven't heard (%lld more)" : {
+    "Include parts you haven’t heard (%lld more)" : {
       "comment" : "A toggle that lets the user decide whether to see matches from parts of the book they haven't yet heard.",
       "isCommentAutoGenerated" : true,
       "localizations" : {
@@ -14226,6 +15665,7 @@
       }
     },
     "iPad" : {
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -14281,7 +15721,7 @@
         }
       }
     },
-    "It's already release day, so there's nothing to remind you about." : {
+    "It’s already release day, so there’s nothing to remind you about." : {
       "comment" : "Release radar: reminder not set because the release is today or past",
       "localizations" : {
         "zh-Hans" : {
@@ -14303,7 +15743,7 @@
         }
       }
     },
-    "It's put together on this iPhone." : {
+    "It’s put together on this iPhone." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -14391,6 +15831,7 @@
       }
     },
     "Jumps forward this many seconds when a chapter starts, and moves on to the next chapter this many seconds before one ends. When either is set it replaces title matching for every book. Choosing a chapter, scrubbing or using next and previous chapter never triggers it." : {
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -14524,7 +15965,7 @@
         }
       }
     },
-    "Keep the ones that look right, rename them, and move any that are off. They're saved on this iPhone only." : {
+    "Keep the ones that look right, rename them, and move any that are off. They’re saved on this iPhone only." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -15340,7 +16781,7 @@
         }
       }
     },
-    "Listening together couldn't start. Check that SharePlay is on in Settings > FaceTime." : {
+    "Listening together couldn’t start. Check that SharePlay is on in Settings > FaceTime." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -15727,7 +17168,7 @@
         }
       }
     },
-    "Looking through what you've heard…" : {
+    "Looking through what you’ve heard…" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -17050,6 +18491,7 @@
       }
     },
     "New Shortcuts for chapters, bookmarks, speed and profiles, plus Continue Listening and Daily Goal widgets." : {
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -18264,6 +19706,7 @@
       }
     },
     "Not used while chapter trims are set." : {
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -18303,7 +19746,7 @@
         }
       }
     },
-    "Note saved — will sync when you're back online" : {
+    "Note saved — will sync when you’re back online" : {
       "comment" : "Toast when a bookmark note edit is queued offline",
       "localizations" : {
         "zh-Hans" : {
@@ -19002,7 +20445,7 @@
         }
       }
     },
-    "On your device, but you haven't finished them" : {
+    "On your device, but you haven’t finished them" : {
       "comment" : "Smart filter description",
       "localizations" : {
         "zh-Hans" : {
@@ -19046,7 +20489,7 @@
         }
       }
     },
-    "On-device transcription isn't available for this book's language." : {
+    "On-device transcription isn’t available for this book’s language." : {
       "comment" : "Transcript error",
       "localizations" : {
         "zh-Hans" : {
@@ -19246,7 +20689,7 @@
         }
       }
     },
-    "Open a grown-up's account" : {
+    "Open a grown-up’s account" : {
       "comment" : "Reason shown in the Face ID / passcode prompt when leaving a child's profile",
       "localizations" : {
         "zh-Hans" : {
@@ -19257,7 +20700,7 @@
         }
       }
     },
-    "Open an audiobook's page in ShelfHead." : {
+    "Open an audiobook’s page in ShelfHead." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -19517,6 +20960,7 @@
       }
     },
     "Opens a GitHub issue. Share Diagnostics first if you want to paste a report; it leaves out your server address." : {
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -19681,7 +21125,7 @@
         }
       }
     },
-    "Opens the book's details" : {
+    "Opens the book’s details" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -19936,6 +21380,7 @@
     },
     "Out today" : {
       "comment" : "Release-day notification title",
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -20050,6 +21495,7 @@
     },
     "password, sign in, keychain" : {
       "comment" : "Settings search keywords for 'Stay signed in', comma-separated. Translate each term and add common synonyms; keep commas between terms.",
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -20294,7 +21740,7 @@
         }
       }
     },
-    "Pick one you're part-way through" : {
+    "Pick one you’re part-way through" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -20335,7 +21781,7 @@
         }
       }
     },
-    "Pick what this widget shows — whatever you're playing now, what's next, or a specific book." : {
+    "Pick what this widget shows — whatever you’re playing now, what’s next, or a specific book." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -20463,7 +21909,7 @@
         }
       }
     },
-    "Play a random book you haven't started" : {
+    "Play a random book you haven’t started" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -20933,6 +22379,7 @@
     },
     "Playlists you create on your server appear here" : {
       "comment" : "Text displayed in a description below the title of the empty state view when there are no playlists in the library.",
+      "extractionState" : "stale",
       "isCommentAutoGenerated" : true,
       "localizations" : {
         "zh-Hans" : {
@@ -20943,7 +22390,7 @@
         }
       }
     },
-    "Plays a random book you haven't started yet." : {
+    "Plays a random book you haven’t started yet." : {
       "comment" : "A hint that describes a button that plays a random book you haven't started yet.",
       "isCommentAutoGenerated" : true,
       "localizations" : {
@@ -21086,6 +22533,7 @@
       }
     },
     "Podcast downloads" : {
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -21423,7 +22871,7 @@
         }
       }
     },
-    "Progress Doesn't Match" : {
+    "Progress Doesn’t Match" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -21858,7 +23306,7 @@
         }
       }
     },
-    "Reading what you've heard…" : {
+    "Reading what you’ve heard…" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -22723,7 +24171,7 @@
         }
       }
     },
-    "Removes every queued book. Your listening progress isn't affected." : {
+    "Removes every queued book. Your listening progress isn’t affected." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -23402,6 +24850,7 @@
       }
     },
     "Reverse Proxy Headers" : {
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -23477,6 +24926,7 @@
       }
     },
     "Runs overnight, only on power. Skipped in Low Power Mode or when the phone is hot." : {
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -23965,7 +25415,7 @@
         }
       }
     },
-    "Search what's said" : {
+    "Search what’s said" : {
       "comment" : "A prompt for the search bar.",
       "isCommentAutoGenerated" : true,
       "localizations" : {
@@ -24251,6 +25701,7 @@
       }
     },
     "Send a finished download straight to your other iPhone or iPad, signed in to the same account, instead of downloading it again." : {
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -25122,6 +26573,7 @@
       }
     },
     "Share diagnostics" : {
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -25132,6 +26584,7 @@
       }
     },
     "Share Diagnostics" : {
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -25315,7 +26768,7 @@
         }
       }
     },
-    "SharePlay isn't available" : {
+    "SharePlay isn’t available" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -25475,6 +26928,7 @@
       }
     },
     "ShelfHead runs on iPad, with the Library beside your book, a sidebar, and the player side by side in landscape." : {
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -25530,6 +26984,7 @@
       }
     },
     "Shortcuts and widgets" : {
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -25807,7 +27262,7 @@
         }
       }
     },
-    "Showing %lld of %lld, spread across what you've heard" : {
+    "Showing %lld of %lld, spread across what you’ve heard" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -26745,6 +28200,7 @@
       }
     },
     "Skip times for a single book, a hold-and-drag bar for the whole book, and the full transcript as it plays." : {
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -26806,7 +28262,7 @@
         }
       }
     },
-    "Skipped a clip that couldn't be loaded." : {
+    "Skipped a clip that couldn’t be loaded." : {
       "comment" : "Mixtape: a clip's book isn't on this server or failed to start",
       "localizations" : {
         "zh-Hans" : {
@@ -27674,7 +29130,7 @@
         }
       }
     },
-    "Start a book and it'll show up here, ready to resume in one tap." : {
+    "Start a book and it’ll show up here, ready to resume in one tap." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -27849,6 +29305,7 @@
     },
     "Starts with %@, then %lld more in Up Next." : {
       "comment" : "Caption under Play in Order; first %@ is the title of the first book, %lld is how many more are queued",
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -27924,6 +29381,7 @@
       }
     },
     "Stay signed in" : {
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -27934,6 +29392,7 @@
       }
     },
     "Stay signed in (save password)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -28278,6 +29737,7 @@
       }
     },
     "Swipe right to play, or left to remove. Works offline." : {
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -28384,7 +29844,7 @@
         }
       }
     },
-    "Switches to this child's account" : {
+    "Switches to this child’s account" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -28951,7 +30411,7 @@
         }
       }
     },
-    "That only comes up in a part you haven't heard yet." : {
+    "That only comes up in a part you haven’t heard yet." : {
       "comment" : "The spoken reply when the search result is found but the audiobook hasn't",
       "isCommentAutoGenerated" : true,
       "localizations" : {
@@ -28996,7 +30456,7 @@
         }
       }
     },
-    "That server address looks reachable, but the login endpoint couldn't be found. Check the URL." : {
+    "That server address looks reachable, but the login endpoint couldn’t be found. Check the URL." : {
       "comment" : "Error message when the server address is valid but the login endpoint is not found.",
       "isCommentAutoGenerated" : true,
       "localizations" : {
@@ -29168,7 +30628,7 @@
         }
       }
     },
-    "The clip couldn't be exported: %@" : {
+    "The clip couldn’t be exported: %@" : {
       "comment" : "Clip export error; %@ is the system's reason",
       "localizations" : {
         "zh-Hans" : {
@@ -29179,7 +30639,7 @@
         }
       }
     },
-    "The clip couldn't be exported." : {
+    "The clip couldn’t be exported." : {
       "comment" : "Clip export error with no further detail",
       "localizations" : {
         "zh-Hans" : {
@@ -29287,7 +30747,7 @@
         }
       }
     },
-    "The downloaded audio couldn't be read." : {
+    "The downloaded audio couldn’t be read." : {
       "comment" : "Transcript error",
       "localizations" : {
         "zh-Hans" : {
@@ -29309,7 +30769,7 @@
         }
       }
     },
-    "The downloaded audio for this book couldn't be found. Download it again to transcribe." : {
+    "The downloaded audio for this book couldn’t be found. Download it again to transcribe." : {
       "comment" : "Transcript error: local audio files missing",
       "localizations" : {
         "zh-Hans" : {
@@ -29504,7 +30964,7 @@
         }
       }
     },
-    "The narrator's audio couldn't be reached, so this recap is spoken only. Download the book to hear the narrator offline." : {
+    "The narrator’s audio couldn’t be reached, so this recap is spoken only. Download the book to hear the narrator offline." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -29618,7 +31078,7 @@
         }
       }
     },
-    "The recap couldn't be prepared: %@" : {
+    "The recap couldn’t be prepared: %@" : {
       "comment" : "Previously On… montage error; %@ is the system's reason",
       "localizations" : {
         "zh-Hans" : {
@@ -29629,7 +31089,7 @@
         }
       }
     },
-    "The recap couldn't be prepared." : {
+    "The recap couldn’t be prepared." : {
       "comment" : "Previously On… montage error with no further detail",
       "localizations" : {
         "zh-Hans" : {
@@ -29651,7 +31111,7 @@
         }
       }
     },
-    "The recap's voice couldn't be prepared." : {
+    "The recap’s voice couldn’t be prepared." : {
       "comment" : "Previously On… montage error: speech synthesis produced no audio",
       "localizations" : {
         "zh-Hans" : {
@@ -29695,7 +31155,7 @@
         }
       }
     },
-    "The server couldn't find this file." : {
+    "The server couldn’t find this file." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -29705,7 +31165,7 @@
         }
       }
     },
-    "The server couldn't save the files. Check its disk space and permissions." : {
+    "The server couldn’t save the files. Check its disk space and permissions." : {
       "comment" : "Error message when the server can't save the uploaded files.",
       "isCommentAutoGenerated" : true,
       "localizations" : {
@@ -29729,7 +31189,7 @@
         }
       }
     },
-    "The server didn't return a session token." : {
+    "The server didn’t return a session token." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -29739,7 +31199,7 @@
         }
       }
     },
-    "The server didn't return an authorisation code after sign-in. Make sure this app's redirect URI (%@) is added to Audiobookshelf's Allowed Mobile Redirect URIs." : {
+    "The server didn’t return an authorisation code after sign-in. Make sure this app’s redirect URI (%@) is added to Audiobookshelf’s Allowed Mobile Redirect URIs." : {
       "comment" : "%@ is the redirect URI",
       "localizations" : {
         "zh-Hans" : {
@@ -29750,7 +31210,7 @@
         }
       }
     },
-    "The server didn't start the sign-in flow as expected. Confirm OIDC/SSO is enabled under Audiobookshelf's Authentication settings." : {
+    "The server didn’t start the sign-in flow as expected. Confirm OIDC/SSO is enabled under Audiobookshelf’s Authentication settings." : {
       "comment" : "Error message when the server didn't start the sign-in flow as expected.",
       "isCommentAutoGenerated" : true,
       "localizations" : {
@@ -29887,7 +31347,7 @@
         }
       }
     },
-    "The speech model couldn't be downloaded. Check your connection and try again." : {
+    "The speech model couldn’t be downloaded. Check your connection and try again." : {
       "comment" : "Transcript error",
       "localizations" : {
         "zh-Hans" : {
@@ -30035,7 +31495,7 @@
         }
       }
     },
-    "There's no audio in that range to clip." : {
+    "There’s no audio in that range to clip." : {
       "comment" : "Clip export error: the selected range doesn't overlap any downloaded audio",
       "localizations" : {
         "zh-Hans" : {
@@ -30046,7 +31506,7 @@
         }
       }
     },
-    "There's no audiobook loaded. Start one in ShelfHead first." : {
+    "There’s no audiobook loaded. Start one in ShelfHead first." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -30056,7 +31516,7 @@
         }
       }
     },
-    "There's no audiobook to search. Start one in ShelfHead first." : {
+    "There’s no audiobook to search. Start one in ShelfHead first." : {
       "comment" : "The spoken reply when the user tries to search for a term in an audiobook, but there is no audiobook available.",
       "isCommentAutoGenerated" : true,
       "localizations" : {
@@ -30068,7 +31528,7 @@
         }
       }
     },
-    "There's no audiobook to skip in. Start one in ShelfHead first." : {
+    "There’s no audiobook to skip in. Start one in ShelfHead first." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -30078,7 +31538,7 @@
         }
       }
     },
-    "There's no other chapter to go to." : {
+    "There’s no other chapter to go to." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -30088,7 +31548,7 @@
         }
       }
     },
-    "There's nothing to play for this recap yet." : {
+    "There’s nothing to play for this recap yet." : {
       "comment" : "Previously On… montage error: the program had no usable audio or text",
       "localizations" : {
         "zh-Hans" : {
@@ -30150,7 +31610,7 @@
         }
       }
     },
-    "This account isn't allowed to upload to that library." : {
+    "This account isn’t allowed to upload to that library." : {
       "comment" : "Error message when the user is not allowed to upload to a library.",
       "isCommentAutoGenerated" : true,
       "localizations" : {
@@ -30228,7 +31688,7 @@
         }
       }
     },
-    "This book doesn't have a transcript yet. Open it in ShelfHead and tap Transcribe." : {
+    "This book doesn’t have a transcript yet. Open it in ShelfHead and tap Transcribe." : {
       "comment" : "The spoken reply when the audiobook transcript is not available.",
       "isCommentAutoGenerated" : true,
       "localizations" : {
@@ -30240,7 +31700,7 @@
         }
       }
     },
-    "This book doesn't include chapter markers." : {
+    "This book doesn’t include chapter markers." : {
       "comment" : "Empty state in the chapter list for a book with no chapters",
       "localizations" : {
         "zh-Hans" : {
@@ -30263,7 +31723,7 @@
         }
       }
     },
-    "This book has no chapters, so the timer can't stop at the end of one." : {
+    "This book has no chapters, so the timer can’t stop at the end of one." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -30273,7 +31733,7 @@
         }
       }
     },
-    "This book isn't downloaded, so its audio can't be scanned for pauses." : {
+    "This book isn’t downloaded, so its audio can’t be scanned for pauses." : {
       "comment" : "Chapter suggestions error: the book has no local audio files to scan",
       "localizations" : {
         "zh-Hans" : {
@@ -30284,7 +31744,7 @@
         }
       }
     },
-    "This book isn't downloaded, so the audio can't be clipped." : {
+    "This book isn’t downloaded, so the audio can’t be clipped." : {
       "comment" : "Clip export error: the book has no local audio files",
       "localizations" : {
         "zh-Hans" : {
@@ -30295,7 +31755,7 @@
         }
       }
     },
-    "This book isn't downloaded, so the clip shares as a quote card without audio." : {
+    "This book isn’t downloaded, so the clip shares as a quote card without audio." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -30305,7 +31765,7 @@
         }
       }
     },
-    "This book isn't on your server" : {
+    "This book isn’t on your server" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -30347,7 +31807,7 @@
         }
       }
     },
-    "This build of ShelfHead isn't set up for iCloud yet." : {
+    "This build of ShelfHead isn’t set up for iCloud yet." : {
       "comment" : "Household: iCloud entitlement missing",
       "localizations" : {
         "zh-Hans" : {
@@ -30430,7 +31890,7 @@
         }
       }
     },
-    "This device doesn't support on-device transcription." : {
+    "This device doesn’t support on-device transcription." : {
       "comment" : "Transcript error",
       "localizations" : {
         "zh-Hans" : {
@@ -30519,7 +31979,7 @@
         }
       }
     },
-    "This ebook doesn't match the audio closely enough to read along." : {
+    "This ebook doesn’t match the audio closely enough to read along." : {
       "comment" : "Note in the ebook reader when the book's text doesn't line up with the audiobook transcript",
       "localizations" : {
         "zh-Hans" : {
@@ -30563,7 +32023,7 @@
         }
       }
     },
-    "This format isn't supported in ShelfHead's reader yet — PDF and EPUB are currently readable in-app." : {
+    "This format isn’t supported in ShelfHead’s reader yet — PDF and EPUB are currently readable in-app." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -30585,6 +32045,7 @@
       }
     },
     "This header name can't be used and will be ignored — it's reserved or contains invalid characters." : {
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -30614,7 +32075,7 @@
         }
       }
     },
-    "This iPhone doesn't support Apple Intelligence." : {
+    "This iPhone doesn’t support Apple Intelligence." : {
       "comment" : "Why Apple Intelligence features are unavailable: unsupported device",
       "localizations" : {
         "zh-Hans" : {
@@ -30724,7 +32185,7 @@
         }
       }
     },
-    "This library doesn't have any books yet." : {
+    "This library doesn’t have any books yet." : {
       "comment" : "Text displayed in a library empty state when the library has no books.",
       "isCommentAutoGenerated" : true,
       "localizations" : {
@@ -30736,7 +32197,7 @@
         }
       }
     },
-    "This library doesn't have any shows yet." : {
+    "This library doesn’t have any shows yet." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -30878,7 +32339,7 @@
         }
       }
     },
-    "This removes the current account's downloaded files." : {
+    "This removes the current account’s downloaded files." : {
       "comment" : "A sentence that explains that removing all downloads frees up storage space for the current account.",
       "isCommentAutoGenerated" : true,
       "localizations" : {
@@ -31054,7 +32515,7 @@
         }
       }
     },
-    "This server uses an unencrypted connection that hasn't been approved. Switch to it once to review the warning." : {
+    "This server uses an unencrypted connection that hasn’t been approved. Switch to it once to review the warning." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -31064,7 +32525,7 @@
         }
       }
     },
-    "This server's address can't be shared as a link." : {
+    "This server’s address can’t be shared as a link." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -31255,6 +32716,7 @@
     },
     "Title (optional)" : {
       "comment" : "Placeholder in the Add Bookmark text field",
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -31276,6 +32738,7 @@
       }
     },
     "Title matching isn’t used for any book while Skip at Chapter Start or End is set. Turn both back to Off to use it again." : {
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -31350,7 +32813,7 @@
         }
       }
     },
-    "Today's listening against your daily goal, and your streak." : {
+    "Today’s listening against your daily goal, and your streak." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -32726,6 +34189,7 @@
       }
     },
     "Use default" : {
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -32736,6 +34200,7 @@
       }
     },
     "Use default skip" : {
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -32765,7 +34230,7 @@
         }
       }
     },
-    "Use the Book's Chapters" : {
+    "Use the Book’s Chapters" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -32775,7 +34240,7 @@
         }
       }
     },
-    "Use the book's own chapters?" : {
+    "Use the book’s own chapters?" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -33268,7 +34733,7 @@
         }
       }
     },
-    "Whatever you're listening to" : {
+    "Whatever you’re listening to" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -33279,6 +34744,7 @@
       }
     },
     "When off, no password is kept for automatic re-login — for this server or any other saved server. Switching between saved servers, or a session that expires, will ask you to re-enter it." : {
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -33391,7 +34857,7 @@
         }
       }
     },
-    "Who's listening?" : {
+    "Who’s listening?" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -33607,7 +35073,7 @@
         }
       }
     },
-    "Written on this iPhone from the parts you've heard." : {
+    "Written on this iPhone from the parts you’ve heard." : {
       "comment" : "Footer under a generated 'previously on' recap",
       "localizations" : {
         "zh-Hans" : {
@@ -33618,7 +35084,7 @@
         }
       }
     },
-    "Written on this iPhone from the parts you've heard. It can be wrong." : {
+    "Written on this iPhone from the parts you’ve heard. It can be wrong." : {
       "comment" : "Footer on the Ask the Book sheet: answers are generated on device and may be wrong",
       "localizations" : {
         "zh-Hans" : {
@@ -33736,7 +35202,7 @@
         }
       }
     },
-    "You don't have permission to do that in this household." : {
+    "You don’t have permission to do that in this household." : {
       "comment" : "Household: permission error",
       "localizations" : {
         "zh-Hans" : {
@@ -33747,7 +35213,7 @@
         }
       }
     },
-    "You don't have permission to download this file." : {
+    "You don’t have permission to download this file." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -33799,7 +35265,7 @@
         }
       }
     },
-    "You'll get a notification on release day." : {
+    "You’ll get a notification on release day." : {
       "comment" : "A description of the notification that will be sent when a book is released.",
       "isCommentAutoGenerated" : true,
       "localizations" : {
@@ -33832,13 +35298,13 @@
         }
       }
     },
-    "You're %lld%% through %@ by %@" : {
+    "You’re %lld%% through %@ by %@" : {
       "comment" : "Recap sentence start. %lld is percent complete, then book title, author",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "You're %1$lld%% through %2$@ by %3$@"
+            "value" : "You’re %1$lld%% through %2$@ by %3$@"
           }
         },
         "zh-Hans" : {
@@ -33849,13 +35315,13 @@
         }
       }
     },
-    "You're %lld%% through %@ by %@ (%@)" : {
+    "You’re %lld%% through %@ by %@ (%@)" : {
       "comment" : "Recap sentence start. %lld is percent complete, then book title, author, series line",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "You're %1$lld%% through %2$@ by %3$@ (%4$@)"
+            "value" : "You’re %1$lld%% through %2$@ by %3$@ (%4$@)"
           }
         },
         "zh-Hans" : {
@@ -33866,7 +35332,7 @@
         }
       }
     },
-    "You're already in a household. Leave it first to join another." : {
+    "You’re already in a household. Leave it first to join another." : {
       "comment" : "Household: shown when accepting an invite while already in a household",
       "localizations" : {
         "zh-Hans" : {
@@ -33879,6 +35345,7 @@
     },
     "You're offline" : {
       "comment" : "Connectivity banner: device has no network\nMini player status when the device has no network",
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -33900,7 +35367,7 @@
         }
       }
     },
-    "You're offline — try your downloads" : {
+    "You’re offline — try your downloads" : {
       "comment" : "Text for a user-facing alert when a list can't load,",
       "isCommentAutoGenerated" : true,
       "localizations" : {
@@ -33912,7 +35379,7 @@
         }
       }
     },
-    "You're offline and this book isn't downloaded" : {
+    "You’re offline and this book isn’t downloaded" : {
       "comment" : "Alert text for a user who is offline and the book isn't downloaded.",
       "isCommentAutoGenerated" : true,
       "localizations" : {
@@ -34011,7 +35478,7 @@
         }
       }
     },
-    "You're offline. Download an episode to listen without a connection." : {
+    "You’re offline. Download an episode to listen without a connection." : {
       "comment" : "Error when starting a podcast episode that isn't downloaded while offline",
       "localizations" : {
         "zh-Hans" : {
@@ -34022,7 +35489,7 @@
         }
       }
     },
-    "You're offline. Download this book to listen without a connection." : {
+    "You’re offline. Download this book to listen without a connection." : {
       "comment" : "Error when starting a non-downloaded book while offline",
       "localizations" : {
         "zh-Hans" : {
@@ -34033,7 +35500,7 @@
         }
       }
     },
-    "You're offline. Filters the library to books on this device." : {
+    "You’re offline. Filters the library to books on this device." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -34043,7 +35510,7 @@
         }
       }
     },
-    "You're offline. Household will sync when you're back online." : {
+    "You’re offline. Household will sync when you’re back online." : {
       "comment" : "Household: offline",
       "localizations" : {
         "zh-Hans" : {
@@ -34138,7 +35605,7 @@
         }
       }
     },
-    "Your account on this server doesn't have access to %@." : {
+    "Your account on this server doesn’t have access to %@." : {
       "comment" : "Playback start error for a 403. %@ is 'this book' or 'this episode'",
       "localizations" : {
         "zh-Hans" : {
@@ -34356,7 +35823,7 @@
         }
       }
     },
-    "Your password is stored in this device's Keychain and used to sign back in automatically if your session expires or you switch back to this server." : {
+    "Your password is stored in this device’s Keychain and used to sign back in automatically if your session expires or you switch back to this server." : {
       "comment" : "A footer for the \"Remember password on this device\" toggle.",
       "isCommentAutoGenerated" : true,
       "localizations" : {
@@ -34368,7 +35835,7 @@
         }
       }
     },
-    "Your password won't be saved on this device. You'll be asked to re-enter it if your session expires or you switch back to this server." : {
+    "Your password won’t be saved on this device. You’ll be asked to re-enter it if your session expires or you switch back to this server." : {
       "comment" : "A footer for the \"Remember password on this device\" toggle.",
       "isCommentAutoGenerated" : true,
       "localizations" : {
@@ -34467,7 +35934,7 @@
         }
       }
     },
-    "Your server didn't accept your sign-in. Sign in again in Settings, then try again." : {
+    "Your server didn’t accept your sign-in. Sign in again in Settings, then try again." : {
       "comment" : "Playback start error for a 401",
       "localizations" : {
         "zh-Hans" : {

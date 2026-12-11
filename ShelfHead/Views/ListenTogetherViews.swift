@@ -56,10 +56,10 @@ private struct ListenTogetherNoticeModifier: ViewModifier {
     private var message: (title: LocalizedStringKey, detail: Text)? {
         switch controller.state {
         case .notOnYourServer(let title):
-            return ("This book isn't on your server",
-                    Text("\(Text(verbatim: title)) is on a different Audiobookshelf server, so you can't listen along."))
+            return ("This book isn\u{2019}t on your server",
+                    Text("\(Text(verbatim: title)) is on a different Audiobookshelf server, so you can\u{2019}t listen along."))
         case .unavailable:
-            return ("SharePlay isn't available", Text("Listening together couldn't start. Check that SharePlay is on in Settings > FaceTime."))
+            return ("SharePlay isn\u{2019}t available", Text("Listening together couldn\u{2019}t start. Check that SharePlay is on in Settings > FaceTime."))
         default:
             return nil
         }

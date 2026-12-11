@@ -320,13 +320,13 @@ final class UploadViewModel {
         if let api = error as? APIError {
             switch api {
             case .forbidden:
-                return String(localized: "This account isn't allowed to upload to that library.")
+                return String(localized: "This account isn’t allowed to upload to that library.")
             case .notFound:
                 return String(localized: "The library or folder no longer exists on the server.")
             case .httpError(400):
                 return String(localized: "The server rejected the upload. Check the title and files.")
             case .serverError:
-                return String(localized: "The server couldn't save the files. Check its disk space and permissions.")
+                return String(localized: "The server couldn’t save the files. Check its disk space and permissions.")
             default:
                 // `APIError.errorDescription` is already one plain sentence (polish pass ST-5).
                 return api.errorDescription ?? genericMessage

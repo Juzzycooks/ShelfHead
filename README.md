@@ -30,6 +30,9 @@ If something is wrong with the server itself, raise it there. If something is wr
 - **Offline:** background downloads of books and podcast episodes, with Wi-Fi, charging and storage
   rules. Downloaded books play with no connection, and progress syncs when the server is reachable
   again. A finished download can be sent straight to your other iPhone or iPad nearby.
+- **Inside the book:** optional transcripts made on your device, off until you turn them on. With
+  one, you can search what is said, show captions, read along with the ebook, and get a recap of
+  what you have heard.
 - **Listening data:** daily goal, streaks, history and a year in review.
 - **iPad:** a sidebar, Library beside the book you've opened, a side-by-side player in landscape,
   and keyboard shortcuts.

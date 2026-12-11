@@ -149,6 +149,7 @@ final class QuickWinsSettingsTests: XCTestCase {
         SettingsRow.featureDeckSkins,      // the Appearance "Deck skin" entry is the setting
         SettingsRow.featureLiveActivities, // the System & Privacy "Live Activities" entry is the setting
         SettingsRow.featureHousehold,      // the Household page entries are the setting
+        SettingsRow.featureDailyGoal,      // Batch 505: Playback's "Listening Goal" picker is the setting
     ]
 
     func testEverySettingsRowIsIndexedOrExempt() throws {

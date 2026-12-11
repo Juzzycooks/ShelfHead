@@ -48,7 +48,7 @@ struct TranscriptSearchSheet: View {
             .navigationTitle("Search in Book")
             .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always),
-                        prompt: Text("Search what's said"))
+                        prompt: Text("Search what’s said"))
             .modifier(AutoFocusSearchModifier())
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
@@ -136,9 +136,9 @@ struct TranscriptSearchSheet: View {
         VStack(alignment: .leading, spacing: 4) {
             Toggle(isOn: $includeAhead) {
                 if lastHiddenCount > 0 {
-                    Text("Include parts you haven't heard (\(lastHiddenCount) more)")
+                    Text("Include parts you haven’t heard (\(lastHiddenCount) more)")
                 } else {
-                    Text("Include parts you haven't heard")
+                    Text("Include parts you haven’t heard")
                 }
             }
             .tint(Color.shelfAmber)

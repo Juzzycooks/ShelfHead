@@ -675,8 +675,8 @@ enum MiniPlayerStatus {
             // Critique 2026-10-05 (Mini player, 2nd): the device being offline is not the
             // server's fault.
             if reachability == .offline {
-                return Line(kind: .stalled, full: String(localized: "You're offline", comment: "Mini player status when the device has no network"),
-                            short: String(localized: "You're offline", comment: "Mini player status when the device has no network"))
+                return Line(kind: .stalled, full: String(localized: "You\u{2019}re offline", comment: "Mini player status when the device has no network"),
+                            short: String(localized: "You\u{2019}re offline", comment: "Mini player status when the device has no network"))
             }
             return Line(kind: .stalled, full: String(localized: "Waiting for your server", comment: "Mini player status when a stream has stalled"),
                         short: String(localized: "Waiting for server", comment: "Mini player status when a stream has stalled (short form)"))
@@ -709,7 +709,7 @@ enum MiniPlayerStatus {
                                    isLoading: Bool = false,
                                    reachability: ReachabilityStore.Status = .ok) -> String {
         let second: String
-        if isStalled && isStreaming { second = reachability == .offline ? String(localized: "You're offline", comment: "Mini player status when the device has no network") : String(localized: "Waiting for your server", comment: "Mini player status when a stream has stalled") }
+        if isStalled && isStreaming { second = reachability == .offline ? String(localized: "You\u{2019}re offline", comment: "Mini player status when the device has no network") : String(localized: "Waiting for your server", comment: "Mini player status when a stream has stalled") }
         else if sleepArmed { second = String(localized: "Sleep timer on", comment: "Sleep timer status when a timer is armed") }
         else { second = author }
         return [title,

@@ -76,8 +76,43 @@ struct AudioSettingsSection: View {
                 Typo.fine(Text("Adjusts instantly, even mid-track."))
                     .foregroundStyle(Color.shelfMuted)
             }
+            // Batch 505 (scan 2026-12-11 P5): one tap back to flat, off by default. Disabled
+            // (and dimmed, since the row's ink is explicit) when there is nothing to reset.
+            let atDefaults = Self.isAtDefaults(volumeBoostDB: volumeBoostDB, bassDB: bassBoostDB, trebleDB: trebleBoostDB)
+            Button {
+                Haptics.selection()
+                volumeBoostDB = Self.defaultVolumeBoostDB
+                bassBoostDB = Self.defaultToneDB
+                trebleBoostDB = Self.defaultToneDB
+                // The sliders' `onChange` handlers also refresh; once more here covers the
+                // case where SwiftUI coalesces the three writes.
+                AudioPlayerService.shared.refreshAudioProcessing()
+            } label: {
+                settingRow("arrow.counterclockwise", "Reset Volume & Tone")
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
+                    .opacity(atDefaults ? 0.45 : 1)
+            }
+            .buttonStyle(.plain)
+            .disabled(atDefaults)
+            .accessibilityHint("Sets volume boost to off and bass and treble to flat.")
         } header: {
             RetroSectionHeader(title: "Volume & Tone")
+        } footer: {
+            // Batch 505 (scan 2026-12-11 P5): the player's Sound sheet shows this same section next
+            // to the book that's playing, so it read as per-book. These are global settings
+            // (`SettingsKeys.volumeBoostDB`/`bassBoostDB`/`trebleBoostDB`, read by
+            // `AudioProcessingChain` for every book).
+            VStack(alignment: .leading, spacing: 4) {
+                Typo.supporting(Text("Volume boost, bass and treble apply to every book, not only the one playing."))
+                // A profile that sets the boost (Commute, Bedtime Story) puts the listener's own
+                // value back when it's turned off, so an edit made meanwhile won't last.
+                if ListeningProfileManager.shared.activeProfile.overrides.volumeBoostDB != nil {
+                    Typo.supporting(Text("\(ListeningProfileManager.shared.activeProfile.label) sets the volume boost. Turning the profile off puts yours back.",
+                                         comment: "Sound settings footer while a listening profile controls volume boost. %@ is the profile, e.g. Commute"))
+                }
+            }
+            .foregroundStyle(Color.shelfMuted)
         }
         .listRowBackground(Color.shelfCard)
         // AN-6 (docs/design-review.md, Round 6): animate the unsupported-format
@@ -87,6 +122,19 @@ struct AudioSettingsSection: View {
         // it is still harmless — it's still a row insertion under a control block.
         // `.shelfAnimation` is a no-op (nil animation) under Reduce Motion.
         .shelfAnimation(.default, value: processingStatus.formatUnsupportedThisSession)
+    }
+
+    /// Batch 505 (scan 2026-12-11 P5): the defaults Reset returns to — the `@AppStorage`
+    /// defaults above (boost off, tone flat).
+    static let defaultVolumeBoostDB: Double = 0
+    static let defaultToneDB: Double = 0
+
+    /// Batch 505 (scan 2026-12-11 P5): whether Reset has anything to do. Compares whole decibels,
+    /// as the sliders step by 1 dB. Pure, for tests.
+    static func isAtDefaults(volumeBoostDB: Double, bassDB: Double, trebleDB: Double) -> Bool {
+        Int(volumeBoostDB.rounded()) == Int(defaultVolumeBoostDB)
+            && Int(bassDB.rounded()) == Int(defaultToneDB)
+            && Int(trebleDB.rounded()) == Int(defaultToneDB)
     }
 
     /// T5 (REVIEW_2026-09-04_UI.md): Bass/Treble had sliders with no numeric readout,

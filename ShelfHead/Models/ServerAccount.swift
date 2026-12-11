@@ -149,14 +149,21 @@ enum AccountStore {
             }
         }
         let listSaved = await save(list)
+        // Batch 509: when the server was signed out of over http and comes back over https (or
+        // the other way round), the id comes back but the raw scope key includes the scheme.
+        // Adopt the other-scheme scope now, before anything is written under the new key, so
+        // its downloads, queued progress and everything else keyed by scope show up again.
+        // Adopts only for this same id + same server, and only when the new key holds nothing
+        // (see `DownloadPaths.siblingSchemeAdoption`); a no-op for every other sign-in.
+        DownloadManager.shared.adoptSiblingSchemeScopeIfNeeded(serverURL: serverURL, accountId: account.id)
         // Back in the saved list, so the retained entry has done its job.
         //
-        // Only the scope this sign-in actually uses is forgotten. When the server was signed
-        // out of over http and comes back over https (or the other way round), the id comes
-        // back but the download scope key still includes the scheme
-        // (`DownloadPaths.scopeKey`), so the old-scheme scope stays retained: protected from
-        // the orphan sweep, and counted and removable under "Downloads from signed-out
-        // servers" (`AuthViewModel.removeDownloadsFromSignedOutServers`).
+        // Only the scope this sign-in actually uses is forgotten. After the adoption above
+        // `DownloadPaths.scopeKey` names the adopted (old-scheme) scope, so that is the one
+        // forgotten. When adoption was declined because both scopes hold downloads, the
+        // old-scheme scope stays retained: protected from the orphan sweep, and counted and
+        // removable under "Downloads from signed-out servers"
+        // (`AuthViewModel.removeDownloadsFromSignedOutServers`).
         if listSaved, retained[identity] != nil || retained[legacyIdentity] != nil {
             forgetRetainedAccountId(identities: [identity, legacyIdentity],
                                     scopeKey: DownloadPaths.scopeKey(serverURL: serverURL, accountId: account.id))
@@ -179,7 +186,9 @@ enum AccountStore {
     /// addresses try both) looked like a different server and minted a new id. The identity
     /// is now the scheme-insensitive address (`identityAddress`). The download scope key is
     /// deliberately unchanged (`DownloadPaths.scopeKey`, still the stored URL + id), so no
-    /// existing download moves.
+    /// existing download moves. Batch 509: an account that comes back under the other scheme
+    /// adopts its old scope through an alias instead (`ScopeAliases`), still without moving
+    /// anything.
     static func identityKey(serverURL: String, username: String) -> String {
         sha256Hex("\(identityAddress(serverURL))|\(username)")
     }
@@ -285,6 +294,12 @@ enum AccountStore {
             savedIds.contains(id) || remaining.contains { scopeKey($0, belongsToAccountId: id) }
         }
         UserDefaults.standard.set(map, forKey: retainedAccountIdsKey)
+        // Batch 509: aliases onto a reclaimed scope go with it, unless a saved account still
+        // uses that id (then the alias is how it finds its scope, and stays).
+        let staleAliases = ScopeAliases.all().filter { _, target in
+            scopes.contains(target) && !(DownloadPaths.decodeScopeKey(target).map { savedIds.contains($0.accountId) } ?? false)
+        }.map(\.key)
+        ScopeAliases.remove(rawKeys: staleAliases)
     }
 
     /// Whether a download scope key (`DownloadPaths.scopeKey`, URL-safe base64 of
@@ -410,6 +425,12 @@ enum AccountStore {
         // REVIEW-2026-09-09.md) — this stays here because it's the one step that also has
         // to run when `remove` is reached from somewhere other than that routine.
         DownloadManager.purgeScopedDefaults(serverURL: account.serverURL, accountId: account.id)
+        // Batch 509: drop this account's scope aliases last, after every step above has
+        // addressed the adopted scope through them. (`AuthViewModel.removeAccount` computes
+        // the scope it deletes before calling this, so it still names the adopted one.) A
+        // later sign-in to the same server gets a fresh id, so an alias left behind would
+        // never resolve anything again, and it would keep the orphan sweep off the folder.
+        ScopeAliases.remove(rawKeys: DownloadPaths.aliasKeys(ScopeAliases.all(), belongingTo: account.id))
         // Don't leave the UI pointing at a deleted account.
         if currentAccountId == account.id { clearCurrent() }
         return saved

@@ -95,10 +95,12 @@ final class Batch495NotificationsRouteTests: XCTestCase {
                        NotificationRoute.Payload())
     }
 
-    func testOnlyTheDailyReminderSkipsTheForegroundBanner() {
-        XCTAssertFalse(NotificationRoute.showsBannerInForeground(
-            categoryIdentifier: NotificationRoute.Category.dailyReminder.rawValue))
-        for category in [NotificationRoute.Category.downloadComplete, .releaseReminder, .householdRecommendation] {
+    func testTheDailyReminderAndDownloadCompleteSkipTheForegroundBanner() {
+        // Batch 507: download-complete joined the daily reminder (the Downloads screen shows it).
+        for category in [NotificationRoute.Category.dailyReminder, .downloadComplete] {
+            XCTAssertFalse(NotificationRoute.showsBannerInForeground(categoryIdentifier: category.rawValue))
+        }
+        for category in [NotificationRoute.Category.releaseReminder, .householdRecommendation] {
             XCTAssertTrue(NotificationRoute.showsBannerInForeground(categoryIdentifier: category.rawValue))
         }
     }

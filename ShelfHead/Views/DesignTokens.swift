@@ -84,6 +84,18 @@ enum Typo {
         view.scaledFont(17, weight: .bold, design: .rounded, relativeTo: .title3)
     }
 
+    /// Batch 509: the one very large figure a screen is built around (Year in Review's hours).
+    /// Monospaced so the digits hold still as the number counts up; relative to Large Title so
+    /// it still grows with Dynamic Type. Pair it with `lineLimit(1)` and a minimum scale factor.
+    static func display(_ view: some View) -> some View {
+        view.scaledFont(76, weight: .bold, design: .monospaced, relativeTo: .largeTitle)
+    }
+
+    /// Batch 509: the unit set beside a `display` figure ("hours").
+    static func displayUnit(_ view: some View) -> some View {
+        view.scaledFont(24, weight: .semibold, design: .rounded, relativeTo: .title2)
+    }
+
     /// Secondary descriptive text under a title — author/narrator name, a short
     /// explanatory line ("Pick up where you left off"). Already the most consistent
     /// role in the app before this token existed (several call sites already

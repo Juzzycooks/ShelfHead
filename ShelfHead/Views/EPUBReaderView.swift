@@ -232,7 +232,7 @@ final class EPUBReaderModel {
         } catch {
             ShelfLog.error(.storage, "EPUB open failed: \(error.localizedDescription)")
             EbookStore.delete(itemId: itemId)
-            errorMessage = String(localized: "Couldn't open this EPUB. The file may be damaged; try again to download it afresh.")
+            errorMessage = String(localized: "Couldn\u{2019}t open this EPUB. The file may be damaged; try again to download it afresh.")
         }
     }
 
@@ -545,6 +545,16 @@ struct EPUBReaderView: View {
     /// Batch 490 (REVIEW 2026-11-11 F31): page colour and line spacing, by raw value.
     @AppStorage("epubReader.theme") private var pageTheme = EPUBPageTheme.matchApp.rawValue
     @AppStorage("epubReader.lineSpacing") private var lineSpacing = EPUBLineSpacing.normal.rawValue
+    // Batch 504: the skip-back key's glyph and label follow the same interval the player uses
+    // (globals, then the per-book override), observed so a change in Settings re-renders.
+    // Same pattern as `PlayerView` and `DrivingModeView`.
+    @AppStorage(SettingsKeys.skipBackwardInterval) private var globalSkipBackwardInterval: Double = 15
+    @AppStorage(SettingsKeys.skipForwardInterval) private var globalSkipForwardInterval: Double = 30
+    @AppStorage(SettingsKeys.perBookSkipIntervals) private var perBookSkipJSON: String = ""
+    private var skipBackwardInterval: Double {
+        SkipIntervals.effective(json: perBookSkipJSON, itemId: playerViewModel.currentBook?.id,
+                                globalBack: globalSkipBackwardInterval, globalForward: globalSkipForwardInterval).back
+    }
 
     @State private var model: EPUBReaderModel?
     @State private var showContents = false
@@ -657,7 +667,7 @@ struct EPUBReaderView: View {
     private func readAlongStatus(_ model: EPUBReaderModel) -> some View {
         let text: Text? = switch model.readAlongState {
         case .matching: Text("Matching the book to the audio\u{2026}", comment: "Status in the ebook reader while the transcript is being matched to the book's text")
-        case .mismatch where model.mismatchNoteVisible: Text("This ebook doesn't match the audio closely enough to read along.", comment: "Note in the ebook reader when the book's text doesn't line up with the audiobook transcript")
+        case .mismatch where model.mismatchNoteVisible: Text("This ebook doesn\u{2019}t match the audio closely enough to read along.", comment: "Note in the ebook reader when the book's text doesn't line up with the audiobook transcript")
         default: nil
         }
         if let text {
@@ -670,71 +680,131 @@ struct EPUBReaderView: View {
         }
     }
 
+    /// Batch 504: the row gained the player's skip-back and play/pause (only while this book is
+    /// the loaded one; `EPUBReaderControls`). One line when it fits; otherwise (large Dynamic
+    /// Type, narrow width) the audio keys drop to a second line under the page keys, so nothing clips.
     private func controlRow(_ model: EPUBReaderModel, percent: Int) -> some View {
-        HStack(spacing: 4) {
-            Button {
-                Haptics.selection()
-                model.isFollowing = false
-                Task { await model.previous() }
-            } label: {
-                Image(systemName: "chevron.left").frame(minWidth: 44, minHeight: 44)
+        let visible = EPUBReaderControls.visible(readAlongAvailable: model.readAlongAvailable,
+                                                 isThisBookLoaded: isThisBookLoaded)
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: 4) {
+                pageButtons(model)
+                audioButtons(model, visible: visible)
+                Spacer(minLength: 8)
+                percentReadout(percent)
             }
-            .disabled(!model.canGoPrevious)
-            .accessibilityLabel("Previous Chapter")
-
-            Button {
-                Haptics.selection()
-                model.isFollowing = false
-                showContents = true
-            } label: {
-                Image(systemName: "list.bullet").frame(minWidth: 44, minHeight: 44)
-            }
-            .accessibilityLabel("Contents")
-
-            Button {
-                Haptics.selection()
-                model.isFollowing = false
-                Task { await model.next() }
-            } label: {
-                Image(systemName: "chevron.right").frame(minWidth: 44, minHeight: 44)
-            }
-            .disabled(!model.canGoNext)
-            .accessibilityLabel("Next Chapter")
-
-            if model.readAlongAvailable {
-                if isThisBookLoaded {
-                    Button {
-                        Haptics.selection()
-                        Task { await model.followNow(time: playerViewModel.currentTime) }
-                    } label: {
-                        Image(systemName: "scope")
-                            .foregroundStyle(model.isFollowing ? Color.shelfAmberText : Color.shelfCream)
-                            .frame(minWidth: 44, minHeight: 44)
+            VStack(spacing: 0) {
+                HStack(spacing: 4) {
+                    pageButtons(model)
+                    Spacer(minLength: 8)
+                    percentReadout(percent)
+                }
+                if visible.hasAudioKeys {
+                    HStack(spacing: 4) {
+                        audioButtons(model, visible: visible)
+                        Spacer(minLength: 0)
                     }
-                    .accessibilityLabel("Follow Along")
-                    .accessibilityAddTraits(model.isFollowing ? .isSelected : [])
                 }
-                Button {
-                    Haptics.selection()
-                    Task { await listenFromHere(model) }
-                } label: {
-                    Image(systemName: "headphones").frame(minWidth: 44, minHeight: 44)
-                }
-                .accessibilityLabel("Listen from Here")
-                .accessibilityHint("Plays the audiobook from the selected text, or from the top of the screen")
             }
-
-            Spacer()
-
-            Typo.figure(Text("\(percent)%"))
-                .foregroundStyle(Color.shelfCream)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(percent)% read")
-                .accessibilityAddTraits(.updatesFrequently)
         }
         .buttonStyle(.plain)
         .foregroundStyle(Color.shelfCream)
         .padding(.horizontal, 12)
+    }
+
+    /// Previous chapter, contents, next chapter.
+    @ViewBuilder
+    private func pageButtons(_ model: EPUBReaderModel) -> some View {
+        Button {
+            Haptics.selection()
+            model.isFollowing = false
+            Task { await model.previous() }
+        } label: {
+            Image(systemName: "chevron.left").frame(minWidth: 44, minHeight: 44)
+        }
+        .disabled(!model.canGoPrevious)
+        .accessibilityLabel("Previous Chapter")
+
+        Button {
+            Haptics.selection()
+            model.isFollowing = false
+            showContents = true
+        } label: {
+            Image(systemName: "list.bullet").frame(minWidth: 44, minHeight: 44)
+        }
+        .accessibilityLabel("Contents")
+
+        Button {
+            Haptics.selection()
+            model.isFollowing = false
+            Task { await model.next() }
+        } label: {
+            Image(systemName: "chevron.right").frame(minWidth: 44, minHeight: 44)
+        }
+        .disabled(!model.canGoNext)
+        .accessibilityLabel("Next Chapter")
+    }
+
+    /// Batch 504: skip back and play/pause (this book loaded only), then Follow Along and
+    /// Listen from Here. Neither new key can start a different book: they only exist while
+    /// `isThisBookLoaded`, and Play on a book restored at launch resumes that same book.
+    @ViewBuilder
+    private func audioButtons(_ model: EPUBReaderModel, visible: EPUBReaderControls.Visible) -> some View {
+        if visible.transport {
+            // Same glyph and VoiceOver label as the player's skip-back key (`SkipLabels`).
+            Button {
+                Haptics.selection()
+                playerViewModel.skipBackward()
+            } label: {
+                Image(systemName: SkipLabels.symbolName(backward: true, seconds: skipBackwardInterval))
+                    .frame(minWidth: 44, minHeight: 44)
+            }
+            .accessibilityLabel(Text(verbatim: SkipLabels.accessibilityLabel(backward: true, seconds: skipBackwardInterval)))
+
+            // Same labels, value and traits as the player's play/pause key (PlayerView+Transport).
+            Button {
+                Haptics.selection()
+                playerViewModel.togglePlayPause()
+            } label: {
+                Image(systemName: playerViewModel.isPlaying ? "pause.fill" : "play.fill")
+                    .contentTransition(.symbolEffect(.replace))
+                    .shelfAnimation(.easeOut(duration: 0.2), value: playerViewModel.isPlaying)
+                    .frame(minWidth: 44, minHeight: 44)
+            }
+            .accessibilityLabel(playerViewModel.isPlaying ? "Pause" : "Play")
+            .accessibilityValue(playerViewModel.isTransportWaiting ? "Loading" : "")
+            .accessibilityAddTraits(playerViewModel.isPlaying ? [] : .startsMediaSession)
+        }
+        if visible.followAlong {
+            Button {
+                Haptics.selection()
+                Task { await model.followNow(time: playerViewModel.currentTime) }
+            } label: {
+                Image(systemName: "scope")
+                    .foregroundStyle(model.isFollowing ? Color.shelfAmberText : Color.shelfCream)
+                    .frame(minWidth: 44, minHeight: 44)
+            }
+            .accessibilityLabel("Follow Along")
+            .accessibilityAddTraits(model.isFollowing ? .isSelected : [])
+        }
+        if visible.listenFromHere {
+            Button {
+                Haptics.selection()
+                Task { await listenFromHere(model) }
+            } label: {
+                Image(systemName: "headphones").frame(minWidth: 44, minHeight: 44)
+            }
+            .accessibilityLabel("Listen from Here")
+            .accessibilityHint("Plays the audiobook from the selected text, or from the top of the screen")
+        }
+    }
+
+    private func percentReadout(_ percent: Int) -> some View {
+        Typo.figure(Text("\(percent)%"))
+            .foregroundStyle(Color.shelfCream)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(percent)% read")
+            .accessibilityAddTraits(.updatesFrequently)
     }
 
     /// Plays from the selection (or first visible paragraph) and starts following.
@@ -947,6 +1017,26 @@ nonisolated enum EPUBChapterNav {
     document.body.appendChild(nav);
     return null;
     """#
+}
+
+/// Batch 504: which audio keys the reader's bottom row shows. Pure and not gated on iOS 26,
+/// so `Batch504ReaderTransportTests` can pin it. Skip back and play/pause (and Follow Along)
+/// only while this book is the one loaded in the player, so a tap can never pause, skip or
+/// start a different book; Listen from Here stays the way to start this one.
+nonisolated enum EPUBReaderControls {
+    nonisolated struct Visible: Equatable, Sendable {
+        var transport: Bool
+        var followAlong: Bool
+        var listenFromHere: Bool
+
+        var hasAudioKeys: Bool { transport || followAlong || listenFromHere }
+    }
+
+    static func visible(readAlongAvailable: Bool, isThisBookLoaded: Bool) -> Visible {
+        Visible(transport: isThisBookLoaded,
+                followAlong: readAlongAvailable && isThisBookLoaded,
+                listenFromHere: readAlongAvailable)
+    }
 }
 
 /// Batch 490 (REVIEW 2026-11-11 F31): the EPUB line spacing. `EPUBReaderStyle.css` sets

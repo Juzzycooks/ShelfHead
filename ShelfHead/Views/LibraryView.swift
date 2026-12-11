@@ -70,10 +70,6 @@ struct LibraryView: View {
     @State private var showFilterSheet = false
     @State private var showUploadSheet = false
     @State private var showAllGroup: SearchShowAll?   // Batch 493 (L1): a search group's full list
-    /// N1 (REVIEW 2026-11-11): Mixtapes and Want to Read, offered from the scope menus beside
-    /// Collections and Playlists and pushed on this stack like the other Library destinations.
-    @State private var showMixtapes = false
-    @State private var showWantToRead = false
     // Code review fix (26 August 2026): doc comment said "Non-nil" — leftover from
     // when this was presumably an optional. It's a `Bool`; true while a "B-side"
     // shuffle pick is being handed to the player.
@@ -508,7 +504,7 @@ struct LibraryView: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("Show downloads")
-                        .accessibilityHint("You're offline. Filters the library to books on this device.")
+                        .accessibilityHint("You\u{2019}re offline. Filters the library to books on this device.")
                     }
 
                     librarySubtitle
@@ -538,15 +534,15 @@ struct LibraryView: View {
                         case .books:
                             booksContent
                         case .series:
-                            SeriesBrowseView(bottomInset: bottomInset, search: searchText, scrollToTopSignal: scrollToTopSignal)
+                            SeriesBrowseView(bottomInset: bottomInset, search: searchText, scrollToTopSignal: scrollToTopSignal, onClearSearch: { searchText = "" })
                         case .authors:
-                            AuthorsBrowseView(search: searchText, scrollToTopSignal: scrollToTopSignal)
+                            AuthorsBrowseView(search: searchText, scrollToTopSignal: scrollToTopSignal, onClearSearch: { searchText = "" })
                         case .narrators:
-                            NarratorsBrowseView(search: searchText, scrollToTopSignal: scrollToTopSignal)
+                            NarratorsBrowseView(search: searchText, scrollToTopSignal: scrollToTopSignal, onClearSearch: { searchText = "" })
                         case .collections:
-                            CollectionsBrowseView(search: searchText, scrollToTopSignal: scrollToTopSignal)
+                            CollectionsBrowseView(search: searchText, scrollToTopSignal: scrollToTopSignal, onClearSearch: { searchText = "" })
                         case .playlists:
-                            PlaylistsBrowseView(search: searchText, scrollToTopSignal: scrollToTopSignal)
+                            PlaylistsBrowseView(search: searchText, scrollToTopSignal: scrollToTopSignal, onClearSearch: { searchText = "" })
                         }
                     }
                 }
@@ -858,32 +854,9 @@ struct LibraryView: View {
                         // `failedDownloads` stay inside `DownloadActivityBadge`'s own body.
                         DownloadActivityBadge(bottomInset: bottomInset)
                         if libraryViewModel.libraries.count > 1 {
-                            Menu {
-                                ForEach(libraryViewModel.libraries) { library in
-                                    Button {
-                                        Task { await libraryViewModel.selectLibrary(library) }
-                                    } label: {
-                                        HStack {
-                                            // Batch 492 (REVIEW 2026-11-11 L2): the library's own icon, when it has a match.
-                                            if let symbol = library.symbolName {
-                                                Label(library.name, systemImage: symbol)
-                                            } else {
-                                                Text(library.name)
-                                            }
-                                            if library.id == libraryViewModel.selectedLibrary?.id {
-                                                Image(systemName: "checkmark")
-                                            }
-                                        }
-                                    }
-                                }
-                            } label: {
-                                // Batch 218 (R10.7): was `building.columns.fill` — a
-                                // different glyph than `HomeView`'s identical "switch
-                                // library" menu, which uses `square.stack.fill`. Same
-                                // action, same icon now.
-                                Label("Switch library", systemImage: "square.stack.fill")
-                            }
-                            .monochromeToolbarItem()
+                            // Batch 505 (scan 2026-12-11 B7): one switcher for Home and Library.
+                            LibrarySwitcherMenu()
+                                .monochromeToolbarItem()
                         }
                     }
                 }
@@ -900,8 +873,8 @@ struct LibraryView: View {
                 $0.destination(bottomInset: bottomInset)
                     .environment(\.libraryDetailSelection, detailSelection)
             }
-            .navigationDestination(isPresented: $showMixtapes) { MixtapesView() }
-            .navigationDestination(isPresented: $showWantToRead) { LibraryWantToReadDestination() }
+            // Batch 507 (scan 2026-12-11 B11): Mixtapes and Want to Read moved to Home's BROWSE rows
+            // (`HomeDestinationRow`); their destinations here went with them.
             .navigationDestination(item: $showAllGroup) { SearchShowAllView(group: $0, bottomInset: bottomInset) }
             .toast(message: $shuffleToastMessage, style: .info, bottomInset: bottomInset)
             // L1 (REVIEW_2026-08-20_UI_SECURITY.md): same confirmation
@@ -1308,6 +1281,9 @@ struct LibraryView: View {
     /// active, or the active one's own icon + name (highlighted, amber-filled) when
     /// the user is currently browsing one of them — so the active scope is never
     /// hidden behind a mystery "More" label.
+    /// Batch 507 (scan 2026-12-11 B11): holds only the two scopes now. The chip text stays "More":
+    /// naming one scope ("Collections") would hide the other, and "Collections & Playlists" doesn't
+    /// fit beside the four-segment picker; the active scope still replaces it by name.
     @ViewBuilder
     private var moreScopesMenu: some View {
         let active: BrowseMode? = secondaryModes.contains(browseMode) ? browseMode : nil
@@ -1327,10 +1303,6 @@ struct LibraryView: View {
                     }
                 }
             }
-            if !libraryViewModel.isPodcastLibrary {
-                Divider()
-                libraryExtrasButtons
-            }
         } label: {
             HStack(spacing: 4) {
                 Image(systemName: active?.icon ?? "ellipsis.circle")
@@ -1345,26 +1317,9 @@ struct LibraryView: View {
             .contentShape(Rectangle())
         }
         .accessibilityLabel(a11yLabel)
-        .accessibilityHint("Browse Collections or Playlists, or open Mixtapes and Want to Read")
+        // Batch 507 (B11): scopes only now; Mixtapes and Want to Read live on Home.
+        .accessibilityHint("Browse Collections or Playlists")
         .accessibilityAddTraits(active != nil ? [.isSelected] : [])
-    }
-
-    /// N1 (REVIEW 2026-11-11): Mixtapes and Want to Read, listed under the scopes in both scope menus.
-    /// They are destinations, not scopes, so they push a screen rather than change `browseMode`.
-    @ViewBuilder
-    private var libraryExtrasButtons: some View {
-        Button {
-            Haptics.selection()
-            showMixtapes = true
-        } label: {
-            Label("Mixtapes", systemImage: "music.note.list")
-        }
-        Button {
-            Haptics.selection()
-            showWantToRead = true
-        } label: {
-            Label("Want to Read", systemImage: "bookmark")
-        }
     }
 
     /// Accessibility-size fallback (`dynamicTypeSize.isAccessibilitySize`) for the
@@ -1385,10 +1340,6 @@ struct LibraryView: View {
                         }
                     }
                 }
-            }
-            if !libraryViewModel.isPodcastLibrary {
-                Divider()
-                libraryExtrasButtons
             }
         } label: {
             HStack(spacing: 6) {
@@ -2211,8 +2162,8 @@ struct LibraryView: View {
                     subtitle: noDownloadsAtAll
                         ? "Books you download appear here for offline listening."
                         : (filtering ? "No books match the current filter."
-                                     : (libraryViewModel.isPodcastLibrary ? "This library doesn't have any shows yet."
-                                                                          : "This library doesn't have any books yet.")),
+                                     : (libraryViewModel.isPodcastLibrary ? "This library doesn\u{2019}t have any shows yet."
+                                                                          : "This library doesn\u{2019}t have any books yet.")),
                     actionTitle: filtering ? "Clear Filter" : nil,
                     action: filtering ? {
                         libraryViewModel.downloadedOnly = false
@@ -4229,12 +4180,8 @@ enum RecentLibrarySearches {
     }
 }
 
-/// N1 (REVIEW 2026-11-11): `WantToReadView` takes the Reading Sites model, which Settings owns as
-/// `@State`; this wrapper gives the Library entry point its own, loaded from the same store.
-private struct LibraryWantToReadDestination: View {
-    @State private var model = ReadingSitesViewModel()
-    var body: some View { WantToReadView(model: model) }
-}
+// Batch 507 (B11): `LibraryWantToReadDestination` moved to HomeView.swift as
+// `HomeWantToReadDestination`, with the Want to Read entry point.
 
 
 // MARK: - Search groups (Batch 493, REVIEW 2026-11-11 L1)
@@ -4572,6 +4519,228 @@ struct RecentSearchSuggestionRows: View {
     }
 }
 
+/// Batch 505 (scan 2026-12-11 B7): the library switcher both Home and Library put in their nav
+/// bar. Home's used to list names only while Library's showed each library's icon (Batch 492
+/// L2). An inline `Picker` inside the `Menu` draws the system checkmark on the current library
+/// and VoiceOver reads it as selected; choosing the current one again no longer reloads it.
+/// Callers keep their own "more than one library" check and chrome tint.
+struct LibrarySwitcherMenu: View {
+    @Environment(LibraryViewModel.self) private var libraryViewModel
+
+    /// The library a pick should switch to: nil for the one already selected or an unknown id.
+    /// Pure; pinned by `Batch505BrowsingTests`.
+    static func libraryToSelect(id: String?, in libraries: [Library], currentId: String?) -> Library? {
+        guard let id, id != currentId else { return nil }
+        return libraries.first { $0.id == id }
+    }
+
+    private var selection: Binding<String?> {
+        Binding(
+            get: { libraryViewModel.selectedLibrary?.id },
+            set: { newId in
+                guard let library = Self.libraryToSelect(id: newId, in: libraryViewModel.libraries,
+                                                         currentId: libraryViewModel.selectedLibrary?.id) else { return }
+                Task { await libraryViewModel.selectLibrary(library) }
+            })
+    }
+
+    var body: some View {
+        Menu {
+            Picker(selection: selection) {
+                ForEach(libraryViewModel.libraries) { library in
+                    LibrarySwitcherRowLabel(library: library)
+                        .tag(Optional(library.id))
+                }
+            } label: {
+                Text("Library")
+            }
+            .pickerStyle(.inline)
+        } label: {
+            // Batch 218 (R10.7): one glyph for this action on both screens. iPhone Duo (§2):
+            // titled Label so the item can sit in the side bar.
+            Label("Switch library", systemImage: "square.stack.fill")
+        }
+    }
+}
+
+/// Batch 505 (B7): one library in the switcher, with its own icon when it has a match (Batch 492 L2).
+private struct LibrarySwitcherRowLabel: View {
+    let library: Library
+
+    var body: some View {
+        if let symbol = library.symbolName {
+            Label(library.name, systemImage: symbol)
+        } else {
+            Text(verbatim: library.name)
+        }
+    }
+}
+
+/// Batch 505 (scan 2026-12-11 B10): what the Search tab shows before anything is typed. HIG
+/// Search fields, "Search as a tab": the standard search tab is "a dedicated landing page ...
+/// to reveal any content or suggestions that might be helpful before someone taps the field",
+/// and Apple TV's presents "its various genres and categories"; HIG Searching: "display a
+/// person's recent searches before they start typing" and "provide a way for people to clear
+/// it". Pinned by `Batch505BrowsingTests`.
+nonisolated enum SearchLanding {
+    enum Section: Equatable { case recent, genres, tags }
+
+    /// The sections to show, in order. Empty means the plain "Search Your Library" prompt.
+    static func sections(recent: [String], genres: [String]?, tags: [String]?) -> [Section] {
+        var out: [Section] = []
+        if !recent.isEmpty { out.append(.recent) }
+        if let genres, !genres.isEmpty { out.append(.genres) }
+        if let tags, !tags.isEmpty { out.append(.tags) }
+        return out
+    }
+
+    /// A facet list's rows: sorted as the Library filter lists are, blanks and repeats dropped.
+    static func facetNames(_ values: [String]) -> [String] {
+        var seen = Set<String>()
+        return values
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty && seen.insert($0).inserted }
+            .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+    }
+}
+
+/// Batch 505 (B10): the Search tab's landing content: recent searches (tap runs one again; Clear
+/// empties the list) and shortcuts to every genre and tag in the library.
+struct SearchLandingView: View {
+    @Bindable var model: SearchTabModel
+    let sections: [SearchLanding.Section]
+    @Environment(LibraryViewModel.self) private var libraryViewModel
+
+    var body: some View {
+        LazyVStack(alignment: .leading, spacing: 0) {
+            if sections.contains(.recent) {
+                recentHeader
+                ForEach(model.recentSearches, id: \.self) { query in
+                    recentRow(query)
+                    Divider().overlay(Color.shelfMuted.opacity(0.2))
+                }
+            }
+            if sections.contains(.genres) || sections.contains(.tags) {
+                RetroSectionHeader(title: LocalizedStringResource("Browse", comment: "Search tab: header above the Genres and Tags shortcuts"))
+                    .padding(.top, Space.l)
+                    .padding(.bottom, 4)
+                if sections.contains(.genres) {
+                    facetShortcut(isTag: false, values: libraryViewModel.filterData?.genres ?? [])
+                    Divider().overlay(Color.shelfMuted.opacity(0.2))
+                }
+                if sections.contains(.tags) {
+                    facetShortcut(isTag: true, values: libraryViewModel.filterData?.tags ?? [])
+                    Divider().overlay(Color.shelfMuted.opacity(0.2))
+                }
+            }
+        }
+        .padding(.horizontal, Space.pageH)
+        .padding(.vertical, 12)
+    }
+
+    private var recentHeader: some View {
+        HStack(alignment: .center, spacing: 8) {
+            RetroSectionHeader(title: LocalizedStringResource("Recent searches"))
+            Spacer(minLength: 0)
+            Button {
+                model.recentSearches = RecentLibrarySearches.clear()
+            } label: {
+                Text("Clear")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color.shelfAmberText)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text("Clear recent searches"))
+        }
+        .padding(.top, Space.l)
+        .padding(.bottom, 4)
+    }
+
+    /// Filling the field runs the search (the tab's `onChange` debounce); recording it again
+    /// moves it to the top of the list, as submitting it would.
+    private func recentRow(_ query: String) -> some View {
+        Button {
+            model.text = query
+            model.submitted()
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "clock.arrow.circlepath")
+                    .font(.body)
+                    .foregroundStyle(Color.shelfMuted)
+                    .accessibilityHidden(true)
+                Typo.rowTitle(Text(verbatim: query))
+                    .foregroundStyle(Color.shelfCream)
+                    .multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+            }
+            .padding(.vertical, 8)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(Text("Searches for this again", comment: "VoiceOver hint on a recent search in the Search tab"))
+    }
+
+    private func facetShortcut(isTag: Bool, values: [String]) -> some View {
+        let names = SearchLanding.facetNames(values)
+        return NavigationLink {
+            SearchFacetBrowseList(isTag: isTag, names: names)
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: isTag ? "tag.fill" : "theatermasks.fill")
+                    .font(.title3)
+                    .foregroundStyle(Color.shelfMuted)
+                    .frame(width: 32, height: 44)
+                    .accessibilityHidden(true)
+                Typo.rowTitle(isTag ? Text("Tags") : Text("Genres"))
+                    .foregroundStyle(Color.shelfCream)
+                Spacer(minLength: 8)
+                Typo.figure(Text(verbatim: names.count.formatted()))
+                    .foregroundStyle(Color.shelfMuted)
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Color.shelfMuted)
+                    .accessibilityHidden(true)
+            }
+            .padding(.vertical, 8)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+            .accessibilityElement(children: .combine)
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// Batch 505 (B10): every genre or tag in the library, each opening the same filtered books
+/// page as a genre or tag match in search (`LibraryRoute.genre` / `.tag`).
+struct SearchFacetBrowseList: View {
+    let isTag: Bool
+    let names: [String]
+    @Environment(LibraryViewModel.self) private var libraryViewModel
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(spacing: 0) {
+                ForEach(names, id: \.self) { name in
+                    LibraryRouteLink(isTag ? .tag(name) : .genre(name)) {
+                        SearchFacetRow(facet: .init(name: name, numItems: nil), isTag: isTag,
+                                       countsShows: libraryViewModel.isPodcastLibrary)
+                    }
+                    .buttonStyle(.plain)
+                    Divider().overlay(Color.shelfMuted.opacity(0.2))
+                }
+            }
+            .padding(.horizontal, Space.pageH)
+            .padding(.vertical, 12)
+        }
+        .background(Color.shelfBackground.ignoresSafeArea())
+        .navigationTitle(isTag ? Text("Tags") : Text("Genres"))
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
 /// Batch 496 (N6): the pure parts of two fields sharing one result set. Pinned by
 /// `Batch496SearchRoutingTests`.
 nonisolated enum LibrarySharedSearch {
@@ -4654,16 +4823,7 @@ struct LibrarySearchTabView: View {
         ZStack {
             Color.shelfBackground
             if model.text.isEmpty {
-                ScrollView {
-                    EmptyStateView(
-                        icon: "magnifyingglass",
-                        title: LocalizedStringResource("Search Your Library", comment: "Search tab title before anything is typed"),
-                        subtitle: libraryViewModel.isPodcastLibrary
-                            ? LocalizedStringResource("Find shows and episodes.", comment: "Search tab subtitle before anything is typed, podcast library")
-                            : LocalizedStringResource("Find books, authors, narrators, series, genres and tags.", comment: "Search tab subtitle before anything is typed, book library")
-                    )
-                    .padding(.top, Space.xl)
-                }
+                emptyFieldContent
             } else {
                 ScrollView {
                     LibrarySearchResultsView(searchText: $model.text) { showAllGroup = $0 }
@@ -4676,7 +4836,39 @@ struct LibrarySearchTabView: View {
         .navigationTitle(Text("Search", comment: "Navigation title of the Search tab"))
         .navigationDestination(item: $showAllGroup) { SearchShowAllView(group: $0, bottomInset: 0) }
         .onAppear { model.resync(with: libraryViewModel) }
+        // Batch 505 (B10): the genre and tag lists for the landing page's shortcuts (the same
+        // filter data Library's Filter sheet loads; cleared when the library changes).
+        .task(id: libraryViewModel.selectedLibrary?.id) {
+            if libraryViewModel.filterData == nil {
+                await libraryViewModel.loadFilterData()
+            }
+        }
         .reexpandsTabBarOnAppear()
+    }
+
+    /// Batch 505 (scan 2026-12-11 B10): recent searches and Genre/Tag shortcuts before anything
+    /// is typed (`SearchLandingView`); the plain prompt only when there is nothing to offer.
+    @ViewBuilder
+    private var emptyFieldContent: some View {
+        let sections = SearchLanding.sections(recent: model.recentSearches,
+                                              genres: libraryViewModel.filterData?.genres,
+                                              tags: libraryViewModel.filterData?.tags)
+        ScrollView {
+            if sections.isEmpty {
+                EmptyStateView(
+                    icon: "magnifyingglass",
+                    title: LocalizedStringResource("Search Your Library", comment: "Search tab title before anything is typed"),
+                    subtitle: libraryViewModel.isPodcastLibrary
+                        ? LocalizedStringResource("Find shows and episodes.", comment: "Search tab subtitle before anything is typed, podcast library")
+                        : LocalizedStringResource("Find books, authors, narrators, series, genres and tags.", comment: "Search tab subtitle before anything is typed, book library")
+                )
+                .padding(.top, Space.xl)
+            } else {
+                SearchLandingView(model: model, sections: sections)
+                    .frame(maxWidth: 720)   // iPad: the same centred column as Stats
+                    .frame(maxWidth: .infinity)
+            }
+        }
     }
 }
 

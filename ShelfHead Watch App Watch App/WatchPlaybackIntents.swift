@@ -113,17 +113,22 @@ struct ShelfHeadWatchShortcuts: AppShortcutsProvider {
             shortTitle: "Pause",
             systemImageName: "pause.fill"
         )
+        // Batch 507: number-free "gobackward"/"goforward" (SF Symbols 1.0, watchOS 6+), as the
+        // iPhone's `ShelfHeadShortcuts` already uses. These were "gobackward.15"/"goforward.30",
+        // shown on the Shortcuts tiles whatever skip interval was set. `systemImageName` is static
+        // App Shortcut metadata, read when the app is installed, so it can't follow the setting;
+        // the in-app buttons (`WatchNowPlayingScreen`) do, through `SkipLabels.symbolName`.
         AppShortcut(
             intent: WatchSkipBackIntent(),
             phrases: ["Skip back in \(.applicationName)"],
             shortTitle: "Skip Back",
-            systemImageName: "gobackward.15"
+            systemImageName: "gobackward"
         )
         AppShortcut(
             intent: WatchSkipForwardIntent(),
             phrases: ["Skip forward in \(.applicationName)"],
             shortTitle: "Skip Forward",
-            systemImageName: "goforward.30"
+            systemImageName: "goforward"
         )
         AppShortcut(
             intent: WatchSetSleepTimerIntent(),

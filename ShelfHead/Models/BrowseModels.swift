@@ -573,14 +573,14 @@ enum SmartFilter: String, CaseIterable, Identifiable {
 
     var subtitle: String {
         switch self {
-        case .downloadedUnfinished: return String(localized: "On your device, but you haven't finished them", comment: "Smart filter description")
+        case .downloadedUnfinished: return String(localized: "On your device, but you haven\u{2019}t finished them", comment: "Smart filter description")
         case .nearlyFinished: return String(localized: "90% or further, not yet marked finished", comment: "Smart filter description")
         case .stale: return String(localized: "Started, but no progress update in over a month", comment: "Smart filter description")
         case .shortListens: return String(localized: "Quick books under two hours", comment: "Smart filter description")
         case .longListens: return String(localized: "Big commitments over twenty hours", comment: "Smart filter description")
-        case .unplayedInStartedSeries: return String(localized: "Books in a series you've started, but haven't opened", comment: "Smart filter description")
+        case .unplayedInStartedSeries: return String(localized: "Books in a series you\u{2019}ve started, but haven\u{2019}t opened", comment: "Smart filter description")
         case .missingCovers: return String(localized: "Books with no cover art from your server", comment: "Smart filter description")
-        case .favoriteNewArrivals: return String(localized: "Added in the last 30 days by an author or narrator you've starred", comment: "Smart filter description")
+        case .favoriteNewArrivals: return String(localized: "Added in the last 30 days by an author or narrator you\u{2019}ve starred", comment: "Smart filter description")
         }
     }
 }

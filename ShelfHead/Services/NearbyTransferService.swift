@@ -687,6 +687,8 @@ final class NearbyReceiveModel {
 
     @ObservationIgnored private var engine: NearbyReceiverEngine?
     @ObservationIgnored private var running = false
+    /// Batch 509: this account's nearby tag, resolved once when receiving starts.
+    @ObservationIgnored private var accountTag: String?
 
     func start() {
         guard !running else { return }
@@ -697,7 +699,14 @@ final class NearbyReceiveModel {
         }
         running = true
         UIApplication.shared.isIdleTimerDisabled = true
-        launch(scope: scope)
+        phase = .starting
+        // Batch 509: the account tag comes from the server's user id (Keychain), not the scope.
+        Task { @MainActor [weak self] in
+            let fingerprint = await NearbyAccountTag.current(scopeKey: scope)
+            guard let self, self.running, self.engine == nil else { return }
+            self.accountTag = fingerprint
+            self.launch(scope: scope, fingerprint: fingerprint)
+        }
     }
 
     func stop() {
@@ -707,7 +716,7 @@ final class NearbyReceiveModel {
         UIApplication.shared.isIdleTimerDisabled = false
     }
 
-    private func launch(scope: String) {
+    private func launch(scope: String, fingerprint: String) {
         phase = .starting
         let manager = DownloadManager.shared
         let hooks = NearbyReceiverEngine.Hooks(
@@ -735,7 +744,7 @@ final class NearbyReceiveModel {
             })
         let engine = NearbyReceiverEngine(
             passcode: passcode,
-            fingerprint: NearbyTransfer.accountFingerprint(scopeKey: scope),
+            fingerprint: fingerprint,
             deviceName: UIDevice.current.name,
             hooks: hooks,
             onEvent: { [weak self] event in
@@ -778,7 +787,8 @@ final class NearbyReceiveModel {
             engine?.stop(); engine = nil
             passcode = NearbyTransfer.generatePasscode()
             notice = String(localized: "Too many wrong codes. Here is a new one.")
-            launch(scope: DownloadManager.shared.currentScopeKey())
+            // The tag was resolved when receiving started; without one there is nothing running.
+            if let accountTag { launch(scope: DownloadManager.shared.currentScopeKey(), fingerprint: accountTag) }
         }
     }
 }
@@ -807,13 +817,24 @@ final class NearbySendModel {
         self.title = title
     }
 
-    private var fingerprint: String {
-        NearbyTransfer.accountFingerprint(scopeKey: DownloadManager.shared.currentScopeKey())
-    }
+    /// Batch 509: resolved once per sheet from the server's user id (see `NearbyAccountTag`).
+    @ObservationIgnored private var fingerprint: String?
+    @ObservationIgnored private var wantsBrowsing = false
 
     func startBrowsing() {
-        guard browser == nil else { return }
+        guard browser == nil, !wantsBrowsing else { return }
+        wantsBrowsing = true
         UIApplication.shared.isIdleTimerDisabled = true
+        let scope = DownloadManager.shared.currentScopeKey()
+        Task { @MainActor [weak self] in
+            let tag = await NearbyAccountTag.current(scopeKey: scope)
+            guard let self, self.wantsBrowsing, self.browser == nil else { return }
+            self.fingerprint = tag
+            self.beginBrowsing(fingerprint: tag)
+        }
+    }
+
+    private func beginBrowsing(fingerprint: String) {
         let engine = NearbyBrowserEngine(
             fingerprint: fingerprint,
             onReceivers: { [weak self] found in
@@ -829,6 +850,7 @@ final class NearbySendModel {
     }
 
     func stop() {
+        wantsBrowsing = false
         browser?.stop(); browser = nil
         sender?.cancel(); sender = nil
         UIApplication.shared.isIdleTimerDisabled = false
@@ -840,7 +862,8 @@ final class NearbySendModel {
     }
 
     func send(to receiver: NearbyReceiver, code: String) {
-        guard NearbyTransfer.isValidPasscode(code) else { return }
+        // A receiver can only be listed once the tag is known, so this is always set here.
+        guard NearbyTransfer.isValidPasscode(code), let fingerprint else { return }
         guard let files = DownloadManager.shared.transferableFiles(for: itemId) else {
             phase = .failed(String(localized: "This download isn\u{2019}t finished, so it can\u{2019}t be sent."))
             return
@@ -903,5 +926,13 @@ enum NearbyWireText {
         case "The account changed on the other device.": return String(localized: "The account changed on the other device.")
         default: return wire
         }
+    }
+}
+
+/// Batch 509: the signed-in account's nearby tag, read from the Keychain's stored server user id.
+enum NearbyAccountTag {
+    static func current(scopeKey: String) async -> String {
+        let userId = try? await KeychainService.shared.get(.userId)
+        return NearbyTransfer.accountFingerprint(serverUserId: userId ?? nil, scopeKey: scopeKey)
     }
 }

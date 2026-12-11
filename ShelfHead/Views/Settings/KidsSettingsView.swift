@@ -144,6 +144,13 @@ struct KidsSettingsView: View {
                 }
             }
             await authViewModel.removeAccount(account)
+            // Batch 509: the removal can fail (the saved list couldn't be written). Say so and
+            // keep the profile rather than dropping it for a server that is still saved.
+            if let failure = authViewModel.accountRemovalFailure {
+                authViewModel.accountRemovalFailure = nil
+                removalMessage = failure
+                return
+            }
             store.remove(accountId: account.id)
             refreshToken += 1
         }
@@ -206,6 +213,7 @@ private struct AddChildSheet: View {
                 }
             }
             .scrollContentBackground(.hidden)
+            .readableListColumn()   // Batch 504: 720pt column on iPad
             .background(Color.shelfBackground)
             .navigationTitle(Text("Add a Child"))
             .navigationBarTitleDisplayMode(.inline)

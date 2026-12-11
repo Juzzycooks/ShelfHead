@@ -282,14 +282,14 @@ final class LossyChapterDecodingTests: XCTestCase {
     func testNoteIsSingularForOneChapter() {
         XCTAssertEqual(
             Chapter.droppedChapterNote(count: 1),
-            "1 chapter couldn't be read from the server and was skipped."
+            "1 chapter couldn\u{2019}t be read from the server and was skipped."
         )
     }
 
     func testNoteIsPluralForMoreThanOneChapter() {
         XCTAssertEqual(
             Chapter.droppedChapterNote(count: 4),
-            "4 chapters couldn't be read from the server and were skipped."
+            "4 chapters couldn\u{2019}t be read from the server and were skipped."
         )
     }
 
@@ -512,7 +512,7 @@ final class LossyChapterDecodingTests: XCTestCase {
         // `BookDetailView` reads this one.
         XCTAssertEqual(manifest.asLibraryItem().droppedChapterCount, 3)
         XCTAssertEqual(Chapter.droppedChapterNote(count: manifest.asLibraryItem().droppedChapterCount),
-                       "3 chapters couldn't be read from the server and were skipped.")
+                       "3 chapters couldn\u{2019}t be read from the server and were skipped.")
 
         // `PlayerView.ChapterListSheet` reads the live session's count once playback
         // starts, and offline that session is this one.

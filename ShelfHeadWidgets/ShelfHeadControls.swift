@@ -29,6 +29,9 @@ struct ShelfHeadResumeControl: ControlWidget {
 struct SleepTimerControlState: Equatable, Sendable {
     var isActive: Bool
     var defaultMinutes: Int
+    /// Batch 505 (W3): what to say while armed ("Until 11:42 PM", "Chapter end", …); nil
+    /// when off. `.on` for a record written by an app build older than these fields.
+    var display: SharedPlayback.SleepTimerControlDisplay? = nil
 }
 
 /// Same 90s staleness rule as `ShelfHeadControlValueProvider.currentKnownIsPlaying()` —
@@ -44,6 +47,7 @@ struct SleepTimerControlValueProvider: ControlValueProvider {
         let snapshot = SharedPlayback.read()
         let defaultMinutes = snapshot?.sleepTimerDefaultMinutes ?? 30
         var isActive = false
+        var display: SharedPlayback.SleepTimerControlDisplay?
         if let snapshot {
             // Polish pass (WG-4): the app only refreshes the snapshot while it is playing, so a
             // PAUSED session with an armed timer has an old `updatedAt` through no fault of
@@ -51,8 +55,9 @@ struct SleepTimerControlValueProvider: ControlValueProvider {
             // still claims it is playing.
             let isStale = Date().timeIntervalSince(snapshot.updatedAt) > 90
             isActive = (snapshot.sleepTimerActive ?? false) && !(snapshot.isPlaying && isStale)
+            if isActive { display = snapshot.sleepTimerControlDisplay(now: Date()) ?? .on }
         }
-        return SleepTimerControlState(isActive: isActive, defaultMinutes: defaultMinutes)
+        return SleepTimerControlState(isActive: isActive, defaultMinutes: defaultMinutes, display: display)
     }
 }
 
@@ -68,14 +73,43 @@ struct ShelfHeadSleepTimerControl: ControlWidget {
                 isOn: state.isActive,
                 action: SleepTimerControlToggleIntent()
             ) { isOn in
-                Label(isOn ? "On" : "\(state.defaultMinutes) min",
-                      systemImage: isOn ? "moon.zzz.fill" : "moon.zzz")
-                    .controlWidgetActionHint(isOn ? "Turn Off" : "Start \(state.defaultMinutes) min")
+                Label {
+                    if isOn {
+                        Self.activeText(state.display ?? .on)
+                    } else {
+                        Text("\(state.defaultMinutes) min")
+                    }
+                } icon: {
+                    Image(systemName: isOn ? "moon.zzz.fill" : "moon.zzz")
+                }
+                .controlWidgetActionHint(isOn ? "Turn Off" : "Start \(state.defaultMinutes) min")
             }
             .tint(WidgetTheme.color(hex: WidgetTheme.accentHex))
         }
         .displayName("Sleep Timer")
         .description("Start or stop a sleep timer at your default length.")
+    }
+
+    /// Batch 505 (W3): was a bare "On". A running countdown names the clock time it ends (a
+    /// fixed time, so it stays right without the control being reloaded every minute); a
+    /// paused one the minutes it has left, since it doesn't run while paused; chapter and
+    /// book-end timers say where they stop, because their clock time moves with speed and
+    /// seeks. The labels match the sleep Live Activity's.
+    private static func activeText(_ display: SharedPlayback.SleepTimerControlDisplay) -> Text {
+        switch display {
+        case .on:
+            return Text("On")
+        case .until(let end):
+            return Text("Until \(end, format: Date.FormatStyle(date: .omitted, time: .shortened))",
+                        comment: "Control Centre sleep timer value while a countdown runs. %@ is the time it ends, e.g. 11:42 PM.")
+        case .minutesLeft(let minutes):
+            return Text("\(minutes) min left",
+                        comment: "Control Centre sleep timer value while paused. %lld is whole minutes left on the timer.")
+        case .chapterEnd:
+            return Text("Chapter end")
+        case .bookEnd:
+            return Text("End of book")
+        }
     }
 }
 

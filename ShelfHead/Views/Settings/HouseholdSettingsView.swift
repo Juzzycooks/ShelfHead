@@ -20,10 +20,10 @@ struct HouseholdSettingsView: View {
     var body: some View {
         Group {
             if case .iCloudUnavailable(let reason) = store.state {
+                // Batch 505 (scan 2026-12-11 S9): no "Household" header here or on the intro;
+                // the page title already says it.
                 Section {
                     statusRow(symbol: "icloud.slash", text: Text(verbatim: reason), isProblem: true)
-                } header: {
-                    RetroSectionHeader(title: "Household")
                 }
                 .listRowBackground(Color.shelfCard)
                 .settingsRowAnchor(SettingsRow.household)
@@ -80,8 +80,6 @@ struct HouseholdSettingsView: View {
             if let notice = store.notice {
                 statusRow(symbol: "info.circle", text: Text(verbatim: notice), isProblem: false)
             }
-        } header: {
-            RetroSectionHeader(title: "Household")
         }
         .listRowBackground(Color.shelfCard)
     }
@@ -113,6 +111,9 @@ struct HouseholdSettingsView: View {
             if let notice = store.notice {
                 statusRow(symbol: "info.circle", text: Text(verbatim: notice), isProblem: false)
             }
+            // Batch 505 (scan 2026-12-11 S8): Last synced and Sync Now moved here from the
+            // Privacy section. Syncing is what brings members and their posts in.
+            syncRows
         } header: {
             RetroSectionHeader(title: "Members")
         }
@@ -272,24 +273,28 @@ struct HouseholdSettingsView: View {
     private var aboutSection: some View {
         Section {
             SettingsCaption(text: "Only what you choose to share is shared. It’s stored in iCloud, not on your Audiobookshelf server, and only members can see it. Your books, listening history and server login are never shared.", leadingInset: 0)
-            if let synced = store.lastSyncedAt {
-                LabeledContent {
-                    Typo.supporting(Text(synced, style: .relative)).foregroundStyle(Color.shelfMuted)
-                } label: {
-                    settingRow("arrow.triangle.2.circlepath", "Last synced")
-                }
-                .accessibilityElement(children: .combine)
-            }
-            Button {
-                Task { await store.refresh() }
-            } label: {
-                Label("Sync Now", systemImage: "arrow.clockwise").frame(minHeight: 44, alignment: .leading)
-            }
-            .disabled(store.isBusy || isUnavailable)
         } header: {
             RetroSectionHeader(title: "Privacy")
         }
         .listRowBackground(Color.shelfCard)
+    }
+
+    /// Batch 505 (scan 2026-12-11 S8): Last synced and Sync Now, shown under Members.
+    @ViewBuilder private var syncRows: some View {
+        if let synced = store.lastSyncedAt {
+            LabeledContent {
+                Typo.supporting(Text(synced, style: .relative)).foregroundStyle(Color.shelfMuted)
+            } label: {
+                settingRow("arrow.triangle.2.circlepath", "Last synced")
+            }
+            .accessibilityElement(children: .combine)
+        }
+        Button {
+            Task { await store.refresh() }
+        } label: {
+            Label("Sync Now", systemImage: "arrow.clockwise").frame(minHeight: 44, alignment: .leading)
+        }
+        .disabled(store.isBusy || isUnavailable)
     }
 
     private var leaveSection: some View {

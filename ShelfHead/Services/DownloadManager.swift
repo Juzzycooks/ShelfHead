@@ -421,6 +421,8 @@ final class DownloadManager {
     private func bootstrapIfNeeded() {
         guard !hasBootstrapped else { return }
         hasBootstrapped = true
+        // Batch 509: see `reloadForActiveScope`. A no-op on a headless launch (no server yet).
+        adoptSiblingSchemeScopeForCurrentAccountIfNeeded()
         reloadGeneration += 1
         let generation = reloadGeneration
         loadDownloadedItems()
@@ -1296,8 +1298,8 @@ final class DownloadManager {
             if downloadError != nil { failures += 1 }
         }
         if failures > 0 {
-            downloadError = failures == 1 ? String(localized: "1 book couldn't be queued for download.")
-                                          : String(localized: "\(failures) books couldn't be queued for download.", comment: "%lld is a number of books (2 or more)")
+            downloadError = failures == 1 ? String(localized: "1 book couldn\u{2019}t be queued for download.")
+                                          : String(localized: "\(failures) books couldn\u{2019}t be queued for download.", comment: "%lld is a number of books (2 or more)")
         } else {
             downloadError = prior
             // D1: the whole selection was accepted; say once that it will wait.
@@ -1835,16 +1837,25 @@ final class DownloadManager {
     /// downloads, and it is also the one moment where the saved-account list is genuinely
     /// authoritative *and* verifiably intact (it still contains the active account).
     @discardableResult
-    func reclaimOrphanedDownloadScopes(knownScopeKeys: Set<String>) -> Int {
+    func reclaimOrphanedDownloadScopes(knownScopeKeys callerKnownScopeKeys: Set<String>) -> Int {
         let current = currentScopeKey()
         // Explicit rather than implied by every per-directory decision returning `false`:
         // the sweep is a no-op whenever the saved-account list can't be vouched for,
         // which includes the whole of a current-account removal (see
         // `canRunOrphanScopeSweep`).
-        guard Self.canRunOrphanScopeSweep(knownScopeKeys: knownScopeKeys, currentScopeKey: current) else {
+        // Batch 509: the trust check uses the caller's list only. Alias keys must never be
+        // what vouches for the list, or an empty (failed) saved-account read could pass the
+        // check through an alias whose target is the current scope.
+        guard Self.canRunOrphanScopeSweep(knownScopeKeys: callerKnownScopeKeys, currentScopeKey: current) else {
             ShelfLog.info(.storage, "Skipped the orphaned-scope sweep: no signed-in account to verify the saved-account list against.")
             return 0
         }
+        // Batch 509: once the list is trusted, both sides of every scope alias count as
+        // known. The target is the adopted scope (normally already known through the saved
+        // account); the raw side may hold transcripts or chapters made under it before the
+        // alias. Only ever adds keys, so this can make the sweep keep more, never delete more.
+        let aliases = ScopeAliases.all()
+        let knownScopeKeys = callerKnownScopeKeys.union(aliases.keys).union(aliases.values)
         let reclaimable = existingScopeDirectoryNames().filter {
             Self.shouldReclaimScopeDirectory($0, knownScopeKeys: knownScopeKeys, currentScopeKey: current)
         }
@@ -1943,7 +1954,7 @@ final class DownloadManager {
         do {
             item = try await AudiobookshelfAPI.shared.getItem(itemId: episodeRef?.itemId ?? itemId)
         } catch {
-            downloadError = String(localized: "Couldn't retry \u{201C}\(failure.title)\u{201D} — couldn't reach the server.", comment: "%@ is the book title")
+            downloadError = String(localized: "Couldn\u{2019}t retry \u{201C}\(failure.title)\u{201D} — couldn\u{2019}t reach the server.", comment: "%@ is the book title")
         }
 
         var enqueued = false
@@ -2404,10 +2415,10 @@ final class DownloadManager {
         guard FileManager.default.fileExists(atPath: url.path) else { return String(localized: "Missing", comment: "Download file health issue: the file is missing") }
         guard let attrs = try? FileManager.default.attributesOfItem(atPath: url.path),
               let size = (attrs[.size] as? NSNumber)?.int64Value else {
-            return String(localized: "Couldn't read the file", comment: "Download file health issue")
+            return String(localized: "Couldn\u{2019}t read the file", comment: "Download file health issue")
         }
         if size == 0 { return String(localized: "Empty file", comment: "Download file health issue") }
-        guard let handle = try? FileHandle(forReadingFrom: url) else { return String(localized: "Couldn't read the file", comment: "Download file health issue") }
+        guard let handle = try? FileHandle(forReadingFrom: url) else { return String(localized: "Couldn\u{2019}t read the file", comment: "Download file health issue") }
         defer { try? handle.close() }
         let head = (try? handle.read(upToCount: 16)) ?? Data()
         if let first = head.first, first == UInt8(ascii: "<") || first == UInt8(ascii: "{") {
@@ -2492,7 +2503,7 @@ final class DownloadManager {
         // Review 7 Low (repair stuck): nothing started, so no delegate callback will ever clear the entry.
         if startedTasks == 0 {
             if createdRepairEntry { activeDownloads[itemId] = nil }
-            downloadError = String(localized: "Couldn't repair this download. Try again, or delete and re-download it.")
+            downloadError = String(localized: "Couldn\u{2019}t repair this download. Try again, or delete and re-download it.")
         }
         return before
     }
@@ -3244,7 +3255,7 @@ final class DownloadManager {
             } catch {
                 ShelfLog.error(.sync, "Couldn't push the kept position for \(conflict.itemId); queued for retry: \(error.localizedDescription)")
                 await PendingProgressQueue.shared.record(entry)
-                downloadError = String(localized: "Couldn't reach the server — this device's position for \u{201C}\(conflict.title)\u{201D} will be sent when you're back online.", comment: "%@ is the book title")
+                downloadError = String(localized: "Couldn\u{2019}t reach the server — this device\u{2019}s position for \u{201C}\(conflict.title)\u{201D} will be sent when you\u{2019}re back online.", comment: "%@ is the book title")
             }
         } else if var book = manifest(for: conflict.itemId) {
             book.currentTime = conflict.serverTime
@@ -3328,7 +3339,7 @@ final class DownloadManager {
                 if Self.isSameLiveRun(entry: activeDownloads[item.id].map { ($0.runId, $0.isCancelled) }, runId: runId) {
                     _ = activeDownloads.removeValue(forKey: item.id)
                 }
-                downloadError = "You're not signed in."
+                downloadError = "You\u{2019}re not signed in."
             }
             return
         }
@@ -3426,7 +3437,7 @@ final class DownloadManager {
                     // Review 4 Low (manifest failure guard): only the live run may drop the row.
                     guard Self.isSameLiveRun(entry: activeDownloads[item.id].map { ($0.runId, $0.isCancelled) }, runId: runId) else { return }
                     _ = activeDownloads.removeValue(forKey: item.id)
-                    downloadError = String(localized: "Couldn't start the download for “\(item.title)” (couldn't save its manifest).", comment: "%@ is the book title")
+                    downloadError = String(localized: "Couldn\u{2019}t start the download for “\(item.title)” (couldn\u{2019}t save its manifest).", comment: "%@ is the book title")
                 }
                 return
             }
@@ -4175,6 +4186,112 @@ final class DownloadManager {
         return "unscoped"
     }
 
+    // MARK: Batch 509: adopting the other scheme's scope (http <-> https)
+
+    /// Serialises the adoption decision and its write, so a sign-in and a reload racing each
+    /// other can't both decide (they would decide the same thing, but one write is cleaner).
+    private nonisolated static let scopeAdoptionLock = NSLock()
+
+    /// Batch 509 (HANDOFF "Known limits", http -> https): the raw scope key includes the
+    /// scheme, so an account signed out over http and signed back in over https got its id
+    /// back but not its downloads, queued progress, transcripts or anything else keyed by
+    /// scope. This records an alias from the new raw key to the old scope
+    /// (`ScopeAliases`, followed by `DownloadPaths.scopeKey`) when
+    /// `DownloadPaths.siblingSchemeAdoption` says it is the same account on the same server
+    /// and the new key holds nothing yet.
+    ///
+    /// Nothing is moved, renamed or deleted, so there is no half-finished state: the alias is
+    /// one `UserDefaults` write, before which the new key is used and after which the old one
+    /// is. Idempotent (an existing alias is never replaced). Background transfers keep working:
+    /// their task descriptions carry the old scope, which becomes the current one, and an
+    /// adoption is declined while the new key has any download folder, queue, paused or failed
+    /// record, which is what any transfer started under it leaves behind first.
+    ///
+    /// Called by `AccountStore.upsert` on every sign-in (before anything is written under the
+    /// new key) and at the top of `bootstrapIfNeeded` / `reloadForActiveScope` for the
+    /// current account (which repairs an install that already signed in over the other
+    /// scheme with an earlier build). Returns whether an alias was written.
+    @discardableResult
+    nonisolated func adoptSiblingSchemeScopeIfNeeded(serverURL: String, accountId: String) -> Bool {
+        guard !serverURL.isEmpty, !accountId.isEmpty, accountId != "unknown" else { return false }
+        Self.scopeAdoptionLock.lock()
+        defer { Self.scopeAdoptionLock.unlock() }
+        let aliases = ScopeAliases.all()
+        let raw = DownloadPaths.rawScopeKey(serverURL: serverURL, accountId: accountId)
+        // Cheap exit for every ordinary call (already decided).
+        guard aliases[raw] == nil else { return false }
+        // Only scopes made for this account id are worth a disk check.
+        let candidateKeys = Set(existingScopeDirectoryNames()).union(AccountStore.retainedScopeKeys())
+            .filter { $0 != raw && DownloadPaths.decodeScopeKey($0)?.accountId == accountId }
+        guard !candidateKeys.isEmpty else { return false }
+        let candidates = candidateKeys.sorted().map {
+            DownloadPaths.ScopeCandidate(key: $0, hasData: scopeHasDownloadData($0))
+        }
+        let decision = DownloadPaths.siblingSchemeAdoption(
+            serverURL: serverURL, accountId: accountId,
+            currentHasData: scopeHasDownloadData(raw),
+            candidates: candidates, aliases: aliases)
+        switch decision {
+        case .keep(let reason):
+            if reason == .currentScopeHasData || reason == .ambiguous {
+                ShelfLog.info(.storage, "Kept separate download scopes for this server under two schemes (\(reason)).")
+            }
+            return false
+        case .adopt(let rawKey, let target):
+            guard ScopeAliases.add(raw: rawKey, target: target) else { return false }
+            ShelfLog.info(.storage, "Adopted this account's download scope from the server's other address scheme.")
+            // Anything queued under the raw key before the alias (only possible on an install
+            // that signed in over the new scheme with an earlier build) follows it, so it is
+            // drained to the server instead of ageing out unseen. Collisions keep the newer
+            // entry, the queues' own rule.
+            Task.detached {
+                await PendingProgressQueue.shared.rescope(from: rawKey, to: target)
+                await OfflineListeningStore.shared.rescope(from: rawKey, to: target)
+                await PendingBookmarkQueue.shared.rescope(from: rawKey, to: target)
+            }
+            return true
+        }
+    }
+
+    /// The current account, for the bootstrap/reload call sites.
+    private nonisolated func adoptSiblingSchemeScopeForCurrentAccountIfNeeded() {
+        let server = AuthStore.shared.serverURL
+        guard !server.isEmpty, let accountId = AccountStore.currentAccountId else { return }
+        adoptSiblingSchemeScopeIfNeeded(serverURL: server, accountId: accountId)
+    }
+
+    /// Batch 509: whether anything a download leaves behind is stored under `scope`: an item
+    /// folder (any non-hidden entry) or a paused resume blob on disk, in the current or the
+    /// pre-Application Support location, or a downloaded/queued/paused/failed/pinned record
+    /// in `UserDefaults`. Errs towards `true`: a record whose shape can't be read counts as
+    /// data, since saying "has data" only ever keeps things as they are.
+    nonisolated func scopeHasDownloadData(_ scope: String) -> Bool {
+        let defaults = UserDefaults.standard
+        if let paused = defaults.stringArray(forKey: Self.pausedItemsKey(scope: scope)), !paused.isEmpty { return true }
+        for key in [Self.downloadedItemsKey(scope: scope), Self.downloadQueueKey(scope: scope),
+                    Self.failedDownloadsKey(scope: scope), Self.keepDownloadedKey(scope: scope)] {
+            guard let data = defaults.data(forKey: key) else { continue }
+            if Self.jsonCollectionHasContent(data) { return true }
+        }
+        let roots = [downloadsRoot(scopeKey: scope), legacyDownloadsRoot().appendingPathComponent("accounts/\(scope)")]
+        for root in roots {
+            let entries = (try? fileManager.contentsOfDirectory(atPath: root.path)) ?? []
+            if entries.contains(where: { !$0.hasPrefix(".") }) { return true }
+            let paused = (try? fileManager.contentsOfDirectory(atPath: root.appendingPathComponent(".paused").path)) ?? []
+            if paused.contains(where: { !$0.hasPrefix(".") }) { return true }
+        }
+        return false
+    }
+
+    /// Batch 509: whether a stored JSON array/dictionary has anything in it. Anything that
+    /// isn't an empty array or dictionary counts as content. Pure.
+    nonisolated static func jsonCollectionHasContent(_ data: Data) -> Bool {
+        guard let object = try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed]) else { return true }
+        if let array = object as? [Any] { return !array.isEmpty }
+        if let dictionary = object as? [String: Any] { return !dictionary.isEmpty }
+        return true
+    }
+
     /// Static so callers that don't have this scope active (e.g. `AccountStore.remove`,
     /// deleting an account that isn't the current one) can still compute the same key
     /// `currentScopeKey()` would produce for an arbitrary server/account pair.
@@ -4517,6 +4634,9 @@ final class DownloadManager {
     /// Reload downloaded/paused state for the currently-active account. Call after login
     /// and on account switch (the caller should also `cancelAllActiveDownloads()` first).
     func reloadForActiveScope() {
+        // Batch 509: first, so every scope read below (and the remembered last-active scope)
+        // already names the adopted scope when this account came back under the other scheme.
+        adoptSiblingSchemeScopeForCurrentAccountIfNeeded()
         pendingProgressConflict = nil   // Review 6 Low (conflict across accounts)
         snoozedConflicts.removeAll()    // Polish pass (DL-6)
         lastRaisedConflicts.removeAll()
@@ -5058,8 +5178,8 @@ struct BulkDownloadPlan: Equatable {
         if already > 0 { parts.append(String(localized: "\(already) already downloaded or downloading.", comment: "Bulk download note. %lld is a number of books")) }
         let podcasts = skipped.filter { $0.reason == .podcast }.count
         if podcasts > 0 {
-            parts.append(podcasts == 1 ? String(localized: "1 podcast can't be downloaded.")
-                                       : String(localized: "\(podcasts) podcasts can't be downloaded.", comment: "Bulk download note. %lld is a number of podcasts (2 or more)"))
+            parts.append(podcasts == 1 ? String(localized: "1 podcast can\u{2019}t be downloaded.")
+                                       : String(localized: "\(podcasts) podcasts can\u{2019}t be downloaded.", comment: "Bulk download note. %lld is a number of podcasts (2 or more)"))
         }
         if overCapCount > 0 { parts.append(String(localized: "Only the first \(n) will be downloaded; \(overCapCount) left out.", comment: "Bulk download cap note. First %lld is how many will be downloaded, second is how many are left out")) }
         let text = LocalizedText.sentences(parts)

@@ -114,15 +114,10 @@ enum HouseholdNotifier {
             guard await NotificationManager.isAuthorized() else { return }
             for rec in recommendations {
                 let sender = members[rec.fromMemberId]?.displayName ?? String(localized: "Someone", comment: "Household: stands in for a member's name")
-                let content = UNMutableNotificationContent()
-                content.title = String(localized: "New recommendation", comment: "Household notification title")
-                content.body = String(localized: "\(sender) recommends \(rec.title).",
-                                      comment: "Household notification body. First %@ is a member's name, second is a book title.")
-                content.sound = .default
-                // Batch 495 (Y1): a tap opens the book (same server) or the Household page.
-                content.categoryIdentifier = NotificationRoute.Category.householdRecommendation.rawValue
-                content.userInfo = NotificationRoute.Payload(itemId: rec.libraryItemId,
-                                                             serverFingerprint: rec.serverFingerprint).userInfo
+                // Batch 504: built by `NotificationContentFactory` (own thread; keeps its sound).
+                let content = NotificationContentFactory.householdRecommendation(
+                    sender: sender, bookTitle: rec.title, itemId: rec.libraryItemId,
+                    serverFingerprint: rec.serverFingerprint)
                 let request = UNNotificationRequest(identifier: "shelfhead.household.rec.\(rec.id)",
                                                     content: content, trigger: nil)
                 try? await UNUserNotificationCenter.current().add(request)

@@ -32,10 +32,10 @@ enum ConnectivityCopy {
         case .ok: return nil
         case .offline:
             return usingDownload ? String(localized: "Offline \u{00B7} using your download", comment: "Connectivity banner: device has no network but the playing book is downloaded")
-                : String(localized: "You're offline", comment: "Connectivity banner: device has no network")
+                : String(localized: "You\u{2019}re offline", comment: "Connectivity banner: device has no network")
         case .serverUnreachable:
-            return usingDownload ? String(localized: "Can't reach your server \u{00B7} using your download", comment: "Connectivity banner: server unreachable but the playing book is downloaded")
-                : String(localized: "Can't reach your server", comment: "Connectivity banner: server unreachable")
+            return usingDownload ? String(localized: "Can\u{2019}t reach your server \u{00B7} using your download", comment: "Connectivity banner: server unreachable but the playing book is downloaded")
+                : String(localized: "Can\u{2019}t reach your server", comment: "Connectivity banner: server unreachable")
         }
     }
 
@@ -116,7 +116,7 @@ enum ConnectivityCopy {
     static func syncOutcomeMessage(before: Int, after: Int) -> String {
         if after <= 0 { return String(localized: "All synced", comment: "Result line after Sync now succeeded") }
         if after < before { return String(localized: "\(after) still waiting to sync", comment: "Result line after Sync now; %lld is the number of positions still queued") }
-        return String(localized: "Couldn't sync \u{00B7} will keep trying", comment: "Result line after Sync now failed")
+        return String(localized: "Couldn\u{2019}t sync \u{00B7} will keep trying", comment: "Result line after Sync now failed")
     }
 }
 

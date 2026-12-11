@@ -319,14 +319,14 @@ final class WatchConnectivityStore: NSObject {
 
         guard WCSession.default.activationState == .activated else {
             rollback?()
-            if reportsOutcome { reportOutcome(command.kind, ok: false, reason: String(localized: "Watch isn't connected yet"), phoneUnreachable: true) }
+            if reportsOutcome { reportOutcome(command.kind, ok: false, reason: String(localized: "Watch isn\u{2019}t connected yet"), phoneUnreachable: true) }
             completion(false)
             return
         }
 
         guard let data = try? JSONEncoder().encode(command) else {
             rollback?()
-            if reportsOutcome { reportOutcome(command.kind, ok: false, reason: String(localized: "Couldn't send that command")) }
+            if reportsOutcome { reportOutcome(command.kind, ok: false, reason: String(localized: "Couldn\u{2019}t send that command")) }
             completion(false)
             return
         }
@@ -349,7 +349,7 @@ final class WatchConnectivityStore: NSObject {
             }, errorHandler: { _ in
                 Task { @MainActor in
                     rollback?()
-                    if reportsOutcome { self.reportOutcome(command.kind, ok: false, reason: String(localized: "iPhone didn't respond"), phoneUnreachable: true) }
+                    if reportsOutcome { self.reportOutcome(command.kind, ok: false, reason: String(localized: "iPhone didn\u{2019}t respond"), phoneUnreachable: true) }
                     completion(false)
                 }
             })

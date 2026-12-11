@@ -976,13 +976,13 @@ enum WatchAPIError: Error, LocalizedError {
         case .transportError(let urlError):
             switch urlError.code {
             case .appTransportSecurityRequiresSecureConnection:
-                return String(localized: "Blocked by this Watch app's security settings. Please update the app.")
+                return String(localized: "Blocked by this Watch app\u{2019}s security settings. Please update the app.")
             case .serverCertificateUntrusted, .serverCertificateHasBadDate,
                  .serverCertificateNotYetValid, .serverCertificateHasUnknownRoot,
                  .clientCertificateRejected:
-                return String(localized: "Couldn't verify the server's security certificate.")
+                return String(localized: "Couldn\u{2019}t verify the server\u{2019}s security certificate.")
             default:
-                return String(localized: "Couldn't reach the server.")
+                return String(localized: "Couldn\u{2019}t reach the server.")
             }
         }
     }

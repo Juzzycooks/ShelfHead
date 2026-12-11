@@ -79,13 +79,23 @@ struct ShelfHeadWatchWidgetsEntryView: View {
     @Environment(\.widgetFamily) private var family
     let entry: LauncherEntry
 
+    /// Batch 505 (W8): one rule for every family's percent and gauge, clamped so a stray value
+    /// can't draw past full or read as "-3 percent".
+    static func clampedProgress(_ now: NowPlayingSnapshot) -> Double {
+        now.progress.isFinite ? min(1, max(0, now.progress)) : 0
+    }
+
+    static func percent(_ now: NowPlayingSnapshot) -> Int {
+        Int(clampedProgress(now) * 100)
+    }
+
     var body: some View {
         switch family {
         case .accessoryCircular:
             ZStack {
                 AccessoryWidgetBackground()
                 if let now = entry.nowPlaying {
-                    Gauge(value: min(1, max(0, now.progress))) {
+                    Gauge(value: Self.clampedProgress(now)) {
                         Image(systemName: "headphones")
                     }
                     .gaugeStyle(.accessoryCircularCapacity)
@@ -97,7 +107,7 @@ struct ShelfHeadWatchWidgetsEntryView: View {
                 }
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(entry.nowPlaying.map { String(localized: "\($0.title), \(Int($0.progress * 100)) percent", comment: "VoiceOver label for a watch complication. %1$@ is the book title, %2$lld is the progress percentage.") } ?? String(localized: "Open ShelfHead"))
+            .accessibilityLabel(entry.nowPlaying.map { String(localized: "\($0.title), \(Self.percent($0)) percent", comment: "VoiceOver label for a watch complication. %1$@ is the book title, %2$lld is the progress percentage.") } ?? String(localized: "Open ShelfHead"))
         case .accessoryRectangular:
             HStack(spacing: 8) {
                 if let now = entry.nowPlaying {
@@ -114,24 +124,51 @@ struct ShelfHeadWatchWidgetsEntryView: View {
                     Image(systemName: "headphones")
                         .font(.title3.weight(.semibold))
                         .widgetAccentable()
+                        .accessibilityHidden(true)   // Batch 505 (W8): decorative; the text says it
                 }
                 VStack(alignment: .leading, spacing: 1) {
                     Text(entry.nowPlaying?.title ?? "ShelfHead")
                         .font(.headline).lineLimit(2).widgetAccentable()
-                    Text(entry.nowPlaying.map { String(localized: "\(Int($0.progress * 100))% · \($0.author)", comment: "Watch complication subtitle. %1$lld is the progress percentage, %2$@ is the author.") } ?? String(localized: "Continue listening"))
+                    Text(entry.nowPlaying.map { String(localized: "\(Self.percent($0))% · \($0.author)", comment: "Watch complication text: %1$lld is the progress percentage; %2$@ is the author (rectangular) or the book title (inline).") } ?? String(localized: "Continue listening"))
                         .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                 }
+                // Batch 505 (W8): `.combine` used to sit on the whole row, folding the
+                // play/pause button into one element with the text, where VoiceOver could lose
+                // it as a separate action. Only the text is combined now; the button stays its
+                // own element, read after the book it acts on.
+                .accessibilityElement(children: .combine)
+                .accessibilitySortPriority(1)
                 Spacer(minLength: 0)
             }
-            .accessibilityElement(children: .combine)
         case .accessoryCorner:
-            Image(systemName: "headphones")
-                .font(.title3.weight(.semibold))
+            if let now = entry.nowPlaying {
+                // Batch 505 (W8): the corner showed only the title. A capacity gauge carries the
+                // progress the other families show, with the title curved along the bezel as
+                // the widget label (`widgetLabel(_:)`: the main view shrinks to make room).
+                Gauge(value: Self.clampedProgress(now)) {
+                    Image(systemName: "headphones")
+                }
+                .gaugeStyle(.accessoryCircularCapacity)
                 .widgetAccentable()
-                .widgetLabel(entry.nowPlaying?.title ?? "ShelfHead")
-                .accessibilityLabel(entry.nowPlaying?.title ?? String(localized: "Open ShelfHead"))
+                .widgetLabel(now.title)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(String(localized: "\(now.title), \(Self.percent(now)) percent", comment: "VoiceOver label for a watch complication. %1$@ is the book title, %2$lld is the progress percentage."))
+            } else {
+                Image(systemName: "headphones")
+                    .font(.title3.weight(.semibold))
+                    .widgetAccentable()
+                    .widgetLabel("ShelfHead")
+                    .accessibilityLabel(String(localized: "Open ShelfHead"))
+            }
         default:
-            Label(entry.nowPlaying?.title ?? "ShelfHead", systemImage: "headphones")
+            if let now = entry.nowPlaying {
+                // Batch 505 (W8): inline was the title alone. Percent first, so a long title is
+                // what truncates (same order as the iPhone Lock Screen inline widget).
+                Label(String(localized: "\(Self.percent(now))% · \(now.title)", comment: "Watch complication text: %1$lld is the progress percentage; %2$@ is the author (rectangular) or the book title (inline)."),
+                      systemImage: "headphones")
+            } else {
+                Label("ShelfHead", systemImage: "headphones")
+            }
         }
     }
 }

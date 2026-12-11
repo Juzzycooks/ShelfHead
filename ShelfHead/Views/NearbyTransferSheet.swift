@@ -141,10 +141,15 @@ struct NearbySendSheet: View {
                 case .failed(let message):
                     Section {
                         Text(message)
+                        // Batch 504: Try Again goes back to the same device's code entry; Choose
+                        // Another Device goes back to the list.
                         Button("Try Again") {
                             code = ""
                             model.backToChoosing()
+                            if selected != nil { codeFocused = true }
                         }
+                        .frame(minHeight: 44, alignment: .leading)
+                        if selected != nil { chooseAnotherDeviceButton }
                     }
                 }
             }
@@ -222,5 +227,30 @@ struct NearbySendSheet: View {
             Text("Enter the code shown on \(receiver.name).")
         }
         .listRowBackground(Color.shelfCard)
+        // Batch 504: a way back after picking the wrong device (before, only Cancel). A row in the
+        // sheet's own content, because the leading toolbar slot already holds Cancel.
+        Section {
+            chooseAnotherDeviceButton
+        }
+        .listRowBackground(Color.shelfCard)
+    }
+
+    /// Batch 504: back to the device list, with the code cleared. Only reachable while choosing or
+    /// after a failure (the code entry and the failure row aren't shown during `.sending`, when
+    /// Cancel is the way out). `backToChoosing()` cancels and drops any sender the same way the
+    /// sheet's Cancel does through `stop()`, so going back can't leave a connection half-open;
+    /// browsing keeps running, so the list is already there.
+    private var chooseAnotherDeviceButton: some View {
+        Button {
+            code = ""
+            codeFocused = false
+            selected = nil
+            model.backToChoosing()
+        } label: {
+            Label("Choose Another Device", systemImage: "chevron.backward")
+                .frame(minHeight: 44, alignment: .leading)
+        }
+        .accessibilityLabel(Text("Choose Another Device"))
+        .accessibilityHint(Text("Goes back to the list of nearby devices."))
     }
 }

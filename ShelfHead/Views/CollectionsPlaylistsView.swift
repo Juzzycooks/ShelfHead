@@ -24,7 +24,11 @@ struct CollectionsBrowseView: View {
     var search: String = ""
     /// Critique 2026-10-05 (Library): tab re-tap scroll-to-top, as in Books.
     var scrollToTopSignal: Int = 0
+    /// Batch 505 (scan B8): clears the Library search field; the no-match state offers it
+    /// as Clear Search, as Books does. Nil hides the button.
+    var onClearSearch: (() -> Void)? = nil
     @Environment(LibraryViewModel.self) private var libraryViewModel
+    @Environment(AuthViewModel.self) private var authViewModel
 
     private var filtered: [BookCollection] {
         let all = libraryViewModel.collections
@@ -50,20 +54,30 @@ struct CollectionsBrowseView: View {
                 // UI-11: distinguishes a failed load from a library with no collections.
                 LoadFailedStateView(action: { Task { await libraryViewModel.loadCollections() } })
             } else if libraryViewModel.collections.isEmpty {
-                EmptyStateView(icon: "rectangle.stack", title: LocalizedStringResource("No collections"), subtitle: LocalizedStringResource("Collections you create on your server appear here"))
+                // Batch 505 (scan B1): the server won't make an empty collection (400 "No
+                // books"), so there is no New Collection here; someone who may edit
+                // collections is told where the app makes one instead (Book Detail).
+                EmptyStateView(icon: "rectangle.stack", title: LocalizedStringResource("No collections"),
+                               subtitle: ListEditing.canEditCollection(user: authViewModel.currentUser)
+                                   ? LocalizedStringResource("To start one, open a book and choose Add to Collection.")
+                                   : LocalizedStringResource("Collections you create on your server appear here"))
             } else if filtered.isEmpty {
-                EmptyStateView(icon: "magnifyingglass", title: "No matches", subtitle: "No collections match “\(search)”")
+                EmptyStateView(icon: "magnifyingglass", title: "No matches", subtitle: "No collections match “\(search)”",
+                               actionTitle: onClearSearch == nil ? nil : "Clear Search",
+                               action: onClearSearch)
             } else {
                 List {
                     ForEach(filtered) { collection in
                         LibraryRouteLink(.collection(collection)) {
                             HStack(spacing: 12) {
                                 // Decorative: the row's spoken label already says "collection"
-                                // explicitly (see `rowAccessibilityLabel` below), so the glyph
+                                // explicitly (see `rowAccessibilityLabel` below), so the art
                                 // adds nothing a VoiceOver user doesn't already have.
-                                Image(systemName: "rectangle.stack.fill")
-                                    .foregroundStyle(Color.shelfMuted).frame(width: 28)
-                                    .accessibilityHidden(true)
+                                // Batch 505 (scan B2): a mosaic of the first covers (books
+                                // already in memory, no fetch), as Authors rows; the glyph
+                                // stays as the empty collection's placeholder.
+                                BrowseRowArt(artwork: ListRowArtwork.artwork(for: (collection.books ?? []).map(\.id)),
+                                             placeholderSymbol: "rectangle.stack.fill")
                                 VStack(alignment: .leading, spacing: 2) {
                                     Typo.rowTitle(Text(collection.displayName)).foregroundStyle(Color.shelfCream)
                                     Typo.rowSubtitle(Text(collectionBooksPhrase(collection.bookCount)))
@@ -85,6 +99,7 @@ struct CollectionsBrowseView: View {
                     }
                 }
                 .scrollContentBackground(.hidden)
+                .readableListColumn()   // Batch 504: 720pt column on iPad
                 .transition(.opacity)
                 .scrollsToTop(signal: scrollToTopSignal, firstID: filtered.first?.id)
             }
@@ -109,7 +124,16 @@ struct PlaylistsBrowseView: View {
     var search: String = ""
     /// Critique 2026-10-05 (Library): tab re-tap scroll-to-top, as in Books.
     var scrollToTopSignal: Int = 0
+    /// Batch 505 (scan B8): see `CollectionsBrowseView.onClearSearch`.
+    var onClearSearch: (() -> Void)? = nil
     @Environment(LibraryViewModel.self) private var libraryViewModel
+    /// Batch 505 (scan B1): New Playlist from the list itself. Playlists are the user's own
+    /// (no permission needed) and the server takes an empty one.
+    @State private var showNewAlert = false
+    @State private var newName = ""
+    @State private var creating = false
+    @State private var notice: String?
+    private static let newRowID = "playlists-new"
 
     private var filtered: [Playlist] {
         let all = libraryViewModel.playlists
@@ -135,18 +159,38 @@ struct PlaylistsBrowseView: View {
                 // UI-11: distinguishes a failed load from a library with no playlists.
                 LoadFailedStateView(action: { Task { await libraryViewModel.loadPlaylists() } })
             } else if libraryViewModel.playlists.isEmpty {
-                EmptyStateView(icon: "music.note.list", title: LocalizedStringResource("No playlists"), subtitle: LocalizedStringResource("Playlists you create on your server appear here"))
+                // Batch 505 (scan B1): said "create on your server" though the app makes them.
+                EmptyStateView(icon: "music.note.list", title: LocalizedStringResource("No playlists"),
+                               subtitle: LocalizedStringResource("Make one here, or open a book and choose Add to Playlist."),
+                               actionTitle: LocalizedStringResource("New Playlist"),
+                               action: { startNewPlaylist() })
             } else if filtered.isEmpty {
-                EmptyStateView(icon: "magnifyingglass", title: "No matches", subtitle: "No playlists match “\(search)”")
+                EmptyStateView(icon: "magnifyingglass", title: "No matches", subtitle: "No playlists match “\(search)”",
+                               actionTitle: onClearSearch == nil ? nil : "Clear Search",
+                               action: onClearSearch)
             } else {
                 List {
+                    if search.isEmpty {
+                        // Batch 505 (scan B1): the list's own New Playlist entry, the same
+                        // row Add to Playlist's sheet starts with.
+                        Button { startNewPlaylist() } label: {
+                            Label(String(localized: "New Playlist\u{2026}"), systemImage: "plus")
+                                .foregroundStyle(Color.shelfAmberText)
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(creating)
+                        .listRowBackground(Color.shelfCard)
+                        .id(Self.newRowID)
+                    }
                     ForEach(filtered) { playlist in
                         LibraryRouteLink(.playlist(playlist)) {
                             HStack(spacing: 12) {
                                 // Decorative — see the matching note in `CollectionsBrowseView`.
-                                Image(systemName: "music.note.list")
-                                    .foregroundStyle(Color.shelfMuted).frame(width: 28)
-                                    .accessibilityHidden(true)
+                                // Batch 505 (scan B2): first covers, as there.
+                                BrowseRowArt(artwork: ListRowArtwork.artwork(for: playlist.libraryItems.map(\.id)),
+                                             placeholderSymbol: "music.note.list")
                                 VStack(alignment: .leading, spacing: 2) {
                                     Typo.rowTitle(Text(playlist.displayName)).foregroundStyle(Color.shelfCream)
                                     Typo.rowSubtitle(Text(playlistItemsPhrase(playlist.libraryItems.count)))
@@ -163,14 +207,42 @@ struct PlaylistsBrowseView: View {
                     }
                 }
                 .scrollContentBackground(.hidden)
+                .readableListColumn()   // Batch 504: 720pt column on iPad
                 .transition(.opacity)
-                .scrollsToTop(signal: scrollToTopSignal, firstID: filtered.first?.id)
+                .scrollsToTop(signal: scrollToTopSignal, firstID: search.isEmpty ? Self.newRowID : filtered.first?.id)
             }
         }
         .shelfAnimation(.easeInOut(duration: 0.25), value: showsSkeleton)
         .task { if libraryViewModel.playlists.isEmpty { await libraryViewModel.loadPlaylists() } }
         .refreshable { await libraryViewModel.loadPlaylists() }
+        .alert(String(localized: "New Playlist"), isPresented: $showNewAlert) {
+            TextField("Name", text: $newName)
+            Button("Cancel", role: .cancel) {}
+            Button("Create") { createPlaylist() }
+                .disabled(ListEditing.trimmedName(newName) == nil)
+        }
+        .toast(message: $notice)
         .reexpandsTabBarOnAppear()
+    }
+
+    private func startNewPlaylist() {
+        newName = ""
+        showNewAlert = true
+    }
+
+    /// Creates an empty playlist; the reload inside `createEmptyPlaylist` shows it in the list.
+    private func createPlaylist() {
+        guard let name = ListEditing.trimmedName(newName), !creating else { return }
+        creating = true
+        Task {
+            do {
+                try await libraryViewModel.createEmptyPlaylist(name: name)
+                Haptics.success()
+            } catch {
+                notice = ListEditing.failureMessage
+            }
+            creating = false
+        }
     }
 
     /// Pure so it can be pinned with a regression test (see
@@ -276,10 +348,15 @@ struct BookCollectionDetailView: View {
             } else if current.isEmpty {
                 // In a ScrollView so pull-to-refresh works on the empty state too.
                 ScrollView {
+                    // Batch 505 (scan B1): the app adds books itself (Book Detail's Add to
+                    // Playlist / Add to Collection); only someone who can't edit a collection
+                    // still needs the server.
                     EmptyStateView(icon: "book.closed", title: "Nothing here yet",
                                    subtitle: isPlaylist
-                                       ? "Add books to this playlist on your server, then pull to refresh."
-                                       : "Add books to this collection on your server, then pull to refresh.")
+                                       ? "Open a book and choose Add to Playlist to put it here."
+                                       : (ListEditing.canEditCollection(user: authViewModel.currentUser)
+                                           ? "Open a book and choose Add to Collection to put it here."
+                                           : "Add books to this collection on your server, then pull to refresh."))
                         .containerRelativeFrame(.vertical)
                 }
                 .transition(.opacity)
@@ -530,11 +607,13 @@ struct BookCollectionDetailView: View {
         .padding(.top, Space.l)
     }
 
-    /// Start the plan's first book, then queue the rest through the existing bulk
-    /// `addToQueue` (one persist, one toast; already-queued books are skipped). Replacing
-    /// the loaded book follows Book Detail's Play Instead: no confirm, the caption names it.
-    /// The rest is queued only once the start really happened, so a refused start (cellular
-    /// off, offline and not downloaded) doesn't leave a half-built queue behind.
+    /// Start the plan's first book, then put the rest at the head of Up Next in list order
+    /// (`queueRunAtHead`: one persist, one toast). Batch 509: this used to append through the
+    /// bulk `addToQueue`, so an existing queue played between book 1 and the rest of the list,
+    /// and already-queued books kept their old place; a queued book now moves up into the run.
+    /// Replacing the loaded book follows Book Detail's Play Instead: no confirm, the caption
+    /// names it. The rest is queued only once the start really happened, so a refused start
+    /// (cellular off, offline and not downloaded) doesn't leave a half-built queue behind.
     private func playInOrder(_ plan: PlayInOrderPlan) {
         let byId = Dictionary(playable.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         guard let start = byId[plan.startId] else { return }
@@ -543,14 +622,14 @@ struct BookCollectionDetailView: View {
             // Already the loaded book: resume rather than restart its session.
             if !playerViewModel.isPlaying { playerViewModel.togglePlayPause() }
             playerViewModel.showFullPlayer = true
-            if !rest.isEmpty { playerViewModel.addToQueue(rest) }
+            playerViewModel.queueRunAtHead(rest, startedId: start.id)
             return
         }
         Task {
             // Batch 490 (REVIEW 2026-11-11 L4): replacing the loaded book offers "Jump back".
             await playerViewModel.startPlaybackOfferingUndo(for: start)
-            guard playerViewModel.currentBook?.id == start.id, !rest.isEmpty else { return }
-            playerViewModel.addToQueue(rest)
+            guard playerViewModel.currentBook?.id == start.id else { return }
+            playerViewModel.queueRunAtHead(rest, startedId: start.id)
         }
     }
 
@@ -575,11 +654,12 @@ struct BookCollectionDetailView: View {
         return PlayInOrderPlan(startId: candidates[startIndex], queueIds: Array(rest))
     }
 
-    /// "Starts with Dune, then 4 more in Up Next. Plays this book instead of X."
+    /// "Starts with Dune, then 4 more at the top of Up Next. Plays this book instead of X."
     static func playInOrderCaption(startTitle: String, queuedCount: Int, loadedTitle: String?) -> String {
+        // Batch 509: "at the top of" because the rest now goes ahead of what was already queued.
         let lead = queuedCount <= 0
             ? String(localized: "Starts with \(startTitle).", comment: "Caption under Play in Order; %@ is the title of the first book to play")
-            : String(localized: "Starts with \(startTitle), then \(queuedCount) more in Up Next.", comment: "Caption under Play in Order; first %@ is the title of the first book, %lld is how many more are queued")
+            : String(localized: "Starts with \(startTitle), then \(queuedCount) more at the top of Up Next.", comment: "Caption under Play in Order; first %@ is the title of the first book, %lld is how many more go to the head of the Up Next queue, ahead of anything already queued")
         if let note = BookDetailView.playsInsteadNote(otherTitle: loadedTitle) {
             // Batch 403: two whole sentences, so no catalog key — "%@ %@" is shared with
             // verb + title and hours + minutes, which keep their space in Chinese.
@@ -593,6 +673,23 @@ struct BookCollectionDetailView: View {
         let base = isPlaylist ? playlistItemsPhrase(count) : collectionBooksPhrase(count)
         guard totalDuration >= 60 else { return base }
         return String(localized: "\(base) \u{00B7} \(totalDuration.formattedDuration)", comment: "Collection/playlist header; first %@ is a count phrase like '6 books', second %@ is the total duration like '42h 10m'")
+    }
+}
+
+// MARK: - Row artwork (Batch 505, scan B2)
+
+/// The first covers of a collection or playlist for its row's `BrowseRowArt` mosaic. Built from
+/// the books the list already carries, so no request. Pinned by `Batch505BrowseTests`.
+enum ListRowArtwork {
+    /// Up to four ids, first occurrence order, repeats dropped (a playlist can hold two
+    /// episodes of one show, which share a cover).
+    static func coverIDs(_ itemIds: [String]) -> [String] {
+        var seen = Set<String>()
+        return Array(itemIds.filter { !$0.isEmpty && seen.insert($0).inserted }.prefix(4))
+    }
+
+    static func artwork(for itemIds: [String]) -> BrowseArtwork {
+        BrowseArtwork(photoURL: nil, coverIDs: coverIDs(itemIds), bookCount: nil)
     }
 }
 
@@ -726,6 +823,7 @@ struct AddToListSheet: View {
                     }
                 }
             }
+            .readableListColumn()   // Batch 504: 720pt column on iPad
             .navigationTitle(kind == .playlist ? String(localized: "Add to Playlist") : String(localized: "Add to Collection"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -823,6 +921,7 @@ struct ListItemsEditor: View {
                 .onMove(perform: moveAction)
             }
             .environment(\.editMode, .constant(.active))
+            .readableListColumn()   // Batch 504: 720pt column on iPad
             .navigationTitle("Edit Items")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

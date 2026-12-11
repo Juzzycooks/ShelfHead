@@ -64,14 +64,14 @@ final class HistoryAndCollectionsA11yTests: XCTestCase {
         let entry = makeEntry()
         let label = PlaybackHistoryView.rowAccessibilityLabel(for: entry, undoable: true)
         XCTAssertTrue(label.hasPrefix("The Hobbit, Marked Finished, "))
-        XCTAssertFalse(label.contains("can't be undone"))
+        XCTAssertFalse(label.contains("can\u{2019}t be undone"))
     }
 
     func testSupersededEntryLabelIncludesCantUndoNote() {
         let entry = makeEntry(action: .resetProgress)
         let label = PlaybackHistoryView.rowAccessibilityLabel(for: entry, undoable: false)
         XCTAssertTrue(label.hasPrefix("The Hobbit, Progress Reset, "))
-        XCTAssertTrue(label.hasSuffix("can't be undone, changed again since"))
+        XCTAssertTrue(label.hasSuffix("can\u{2019}t be undone, changed again since"))
     }
 
     func testEntryLabelIncludesFormattedTimestamp() {

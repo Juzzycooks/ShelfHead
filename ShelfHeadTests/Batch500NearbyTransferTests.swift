@@ -89,13 +89,21 @@ final class Batch500NearbyTransferTests: XCTestCase {
     // MARK: Fingerprint, passcode, key
 
     func testFingerprintStableAndDoesNotLeakScope() {
-        let scope = DownloadPaths.scopeKey(serverURL: "https://abs.example.com", accountId: "user-1")
-        let a = NearbyTransfer.accountFingerprint(scopeKey: scope)
-        XCTAssertEqual(a, NearbyTransfer.accountFingerprint(scopeKey: scope))
+        let scope = DownloadPaths.scopeKey(serverURL: "https://abs.example.com", accountId: "local-uuid-1")
+        let a = NearbyTransfer.accountFingerprint(serverUserId: "usr_abc123", scopeKey: scope)
+        XCTAssertEqual(a, NearbyTransfer.accountFingerprint(serverUserId: "usr_abc123", scopeKey: scope))
         XCTAssertEqual(a.count, 16)
         XCTAssertTrue(a.allSatisfy { $0.isHexDigit && !$0.isUppercase })
-        XCTAssertFalse(scope.contains(a)); XCTAssertFalse(a.contains("example"))
-        XCTAssertNotEqual(a, NearbyTransfer.accountFingerprint(scopeKey: DownloadPaths.scopeKey(serverURL: "https://abs.example.com", accountId: "user-2")))
+        XCTAssertFalse(scope.contains(a)); XCTAssertFalse(a.contains("example")); XCTAssertFalse(a.contains("abc123"))
+        XCTAssertNotEqual(a, NearbyTransfer.accountFingerprint(serverUserId: "usr_other", scopeKey: scope))
+        // Batch 509: two devices hold different local account ids (so different scope keys),
+        // and may reach the server by different addresses. The tag must still match.
+        let otherDevice = DownloadPaths.scopeKey(serverURL: "http://192.168.1.20:13378", accountId: "local-uuid-2")
+        XCTAssertNotEqual(scope, otherDevice)
+        XCTAssertEqual(a, NearbyTransfer.accountFingerprint(serverUserId: " usr_abc123 ", scopeKey: otherDevice))
+        // With no stored user id the tag is device-local, so it matches nothing elsewhere.
+        XCTAssertNotEqual(NearbyTransfer.accountFingerprint(serverUserId: nil, scopeKey: scope),
+                          NearbyTransfer.accountFingerprint(serverUserId: "", scopeKey: otherDevice))
         // Known SHA-256 of "abc".
         XCTAssertEqual(NearbyTransfer.sha256Hex(Data("abc".utf8)), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
     }

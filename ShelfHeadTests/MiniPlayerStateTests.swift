@@ -67,7 +67,7 @@ final class MiniPlayerStateTests: XCTestCase {
         let l = MiniPlayerStatus.line(isStalled: true, isStreaming: true, sleepOption: .off, sleepRemaining: 0,
                                       chapterRemaining: nil, author: "A", reachability: .offline)
         XCTAssertEqual(l.kind, .stalled)
-        XCTAssertEqual(l.full, "You're offline")
+        XCTAssertEqual(l.full, "You\u{2019}re offline")
         let r = MiniPlayerStatus.line(isStalled: true, isStreaming: true, sleepOption: .off, sleepRemaining: 0,
                                       chapterRemaining: nil, author: "A", reachability: .serverUnreachable)
         XCTAssertEqual(r.full, "Waiting for your server")
@@ -85,7 +85,7 @@ final class MiniPlayerStateTests: XCTestCase {
                        "Dune, paused, loading, F")
         XCTAssertEqual(MiniPlayerStatus.accessibilityLabel(title: "Dune", isPlaying: true, isStalled: true, isStreaming: true,
                                                            sleepArmed: false, author: "F", reachability: .offline),
-                       "Dune, playing, You're offline")
+                       "Dune, playing, You\u{2019}re offline")
     }
 
     func testStopUndoPlan() {

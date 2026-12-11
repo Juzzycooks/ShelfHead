@@ -267,15 +267,42 @@ struct ListeningGoalWidgetView: View {
         }
     }
 
-    private var circular: some View {
-        Gauge(value: d.goalMinutes > 0 ? d.fraction : min(Double(d.streakDays) / 7, 1)) {
-            Image(systemName: "flame.fill")
-        } currentValueLabel: {
-            Text(verbatim: d.goalMinutes > 0 ? "\(d.minutesToday)" : "\(d.streakDays)")
+    /// Batch 505 (W9): the circular face used to show a 0 gauge with no data, a bare
+    /// number under a flame whatever that number was, and to announce the minutes summary
+    /// while drawing the streak. Now: no data is the headphones and "Open ShelfHead" (as the
+    /// home sizes say); with a goal the number is minutes and its label says "min"; without
+    /// one the number is the streak, under the flame the home sizes put beside the streak,
+    /// and VoiceOver reads the streak it shows.
+    @ViewBuilder private var circular: some View {
+        if !entry.hasData {
+            // The container background already draws `AccessoryWidgetBackground` here.
+            Image(systemName: "headphones")
+                .font(.title3.weight(.semibold))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .widgetAccentable()
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(summary)
+        } else if d.goalMinutes > 0 {
+            Gauge(value: d.fraction) {
+                Text("min", comment: "Goal widget circular gauge: unit under today's minutes")
+            } currentValueLabel: {
+                Text(verbatim: "\(d.minutesToday)")
+            }
+            .gaugeStyle(.accessoryCircular)
+            .widgetAccentable()
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(summary)
+        } else {
+            Gauge(value: min(Double(d.streakDays) / 7, 1)) {
+                Image(systemName: "flame.fill")
+            } currentValueLabel: {
+                Text(verbatim: "\(d.streakDays)")
+            }
+            .gaugeStyle(.accessoryCircular)
+            .widgetAccentable()
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(streakText)
         }
-        .gaugeStyle(.accessoryCircular)
-        .widgetAccentable()
-        .accessibilityLabel(summary)
     }
 
     private var rectangular: some View {
@@ -292,9 +319,11 @@ struct ListeningGoalWidgetView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    /// Batch 505 (W9): was "N min today" in every state, including no data at all (where the
+    /// home sizes say "Open ShelfHead") and a set goal (where they say "N of M min"). The
+    /// same summary line now, after the same glyph.
     private var inline: some View {
-        Text("\(Image(systemName: "headphones")) \(d.minutesToday) min today",
-             comment: "Goal widget inline; %lld minutes today")
+        Label { summary } icon: { Image(systemName: "headphones") }
     }
 
     private var ring: some View {
@@ -358,7 +387,7 @@ struct ListeningGoalWidget: Widget {
             ListeningGoalWidgetView(entry: entry)
         }
         .configurationDisplayName("Daily Goal")
-        .description("Today's listening against your daily goal, and your streak.")
+        .description("Today\u{2019}s listening against your daily goal, and your streak.")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline])
     }
 }

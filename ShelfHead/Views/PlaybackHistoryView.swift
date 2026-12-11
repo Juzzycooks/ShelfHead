@@ -107,6 +107,7 @@ struct PlaybackHistoryView: View {
                     }
                 }
                 .scrollContentBackground(.hidden)
+                .readableListColumn()   // Batch 507: 720pt column on iPad, as the other Settings pages
             }
         }
         .background(Color.shelfBackground.ignoresSafeArea())
@@ -124,7 +125,7 @@ struct PlaybackHistoryView: View {
                         // (polish) Through the shared nav-bar helper, as every other toolbar
                         // item, rather than a one-off `Color.primary`.
                         .monochromeToolbarItem()
-                        .accessibilityHint("Clears this log. Doesn't change any book's progress.")
+                        .accessibilityHint("Clears this log. Doesn\u{2019}t change any book\u{2019}s progress.")
                 }
             }
         }
@@ -278,11 +279,11 @@ struct PlaybackHistoryView: View {
         if !undoable {
             switch groupKind {
             case .current:
-                parts.append(String(localized: "can't be undone, changed again since", comment: "VoiceOver"))
+                parts.append(String(localized: "can\u{2019}t be undone, changed again since", comment: "VoiceOver"))
             case .otherServer(let host):
                 parts.append(String(localized: "on \(host), switch to that server to undo", comment: "VoiceOver; %@ is a server hostname"))
             case .unknownServer:
-                parts.append(String(localized: "can't be undone, server not recorded", comment: "VoiceOver"))
+                parts.append(String(localized: "can\u{2019}t be undone, server not recorded", comment: "VoiceOver"))
             }
         }
         return parts.joined(separator: ", ")

@@ -259,6 +259,7 @@ struct DownloadHealthView: View {
             .listRowBackground(Color.shelfCard)
         }
         .scrollContentBackground(.hidden)
+        .readableListColumn()   // Batch 507: 720pt column on iPad, as the other Settings pages
         .background(Color.shelfBackground.ignoresSafeArea())
         .safeAreaInset(edge: .bottom) { Color.clear.frame(height: bottomClearance) }
         .navigationTitle("Download Health")

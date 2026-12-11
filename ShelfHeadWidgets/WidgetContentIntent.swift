@@ -12,7 +12,7 @@ import WidgetKit
 /// mirroring it into the shared container.
 struct SelectWidgetContentIntent: WidgetConfigurationIntent {
     static var title: LocalizedStringResource = "Choose Book"
-    static var description = IntentDescription("Pick what this widget shows — whatever you're playing now, what's next, or a specific book.")
+    static var description = IntentDescription("Pick what this widget shows — whatever you\u{2019}re playing now, what\u{2019}s next, or a specific book.")
 
     @Parameter(title: "Show", default: .nowPlaying)
     var mode: WidgetContentMode
@@ -70,11 +70,11 @@ enum WidgetContentMode: String, AppEnum {
 
     static var caseDisplayRepresentations: [WidgetContentMode: DisplayRepresentation] = [
         .nowPlaying: DisplayRepresentation(title: "Now Playing",
-                                           subtitle: "Whatever you're listening to"),
+                                           subtitle: "Whatever you\u{2019}re listening to"),
         .upNext: DisplayRepresentation(title: "Up Next",
                                        subtitle: "The next book in your queue"),
         .specificBook: DisplayRepresentation(title: "A Specific Book",
-                                             subtitle: "Pick one you're part-way through")
+                                             subtitle: "Pick one you\u{2019}re part-way through")
     ]
 }
 

@@ -51,7 +51,7 @@ final class QuickWinsBookDetailTests: XCTestCase {
 
     func testUploadAPIErrorsKeepTheirSentences() {
         XCTAssertEqual(UploadViewModel.message(for: APIError.forbidden),
-                       "This account isn't allowed to upload to that library.")
+                       "This account isn\u{2019}t allowed to upload to that library.")
         XCTAssertFalse(UploadViewModel.message(for: APIError.httpError(418)).contains("418"))
     }
 

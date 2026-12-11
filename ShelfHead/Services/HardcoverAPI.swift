@@ -26,12 +26,12 @@ nonisolated enum HardcoverError: LocalizedError, Equatable {
 
     var errorDescription: String? {
         switch self {
-        case .notConnected: return String(localized: "Hardcover isn't connected.", comment: "Reading sites error")
+        case .notConnected: return String(localized: "Hardcover isn\u{2019}t connected.", comment: "Reading sites error")
         case .unauthorized: return String(localized: "Hardcover rejected the token. Paste a new one.", comment: "Reading sites error")
         case .rateLimited: return String(localized: "Hardcover is busy. Try again in a minute.", comment: "Reading sites error")
         case .http(let code): return String(localized: "Hardcover returned an error (\(code.formatted())).", comment: "Reading sites error; number is an HTTP status")
         case .graphQL(let message): return message
-        case .malformed: return String(localized: "Hardcover sent a reply this app couldn't read.", comment: "Reading sites error")
+        case .malformed: return String(localized: "Hardcover sent a reply this app couldn\u{2019}t read.", comment: "Reading sites error")
         }
     }
 }

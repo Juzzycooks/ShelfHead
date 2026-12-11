@@ -44,7 +44,13 @@ struct ShelfHeadControlValueProvider: ControlValueProvider {
         guard let snapshot = SharedPlayback.read() else {
             return ShelfHeadControlState(isPlaying: false, subtitle: String(localized: "Resume ShelfHead"))
         }
-        return ShelfHeadControlState(isPlaying: Self.currentKnownIsPlaying(), subtitle: snapshot.title)
+        // Batch 505 (W6): a book listened to the end says so, rather than offering it as
+        // something to resume. The toggle itself can't drop its action; turning it on asks
+        // the app as before.
+        let subtitle = snapshot.isFinished
+            ? String(localized: "Finished · \(snapshot.title)", comment: "Widget / control subtitle for a book listened to the end. %@ is the book title.")
+            : snapshot.title
+        return ShelfHeadControlState(isPlaying: Self.currentKnownIsPlaying(), subtitle: subtitle)
     }
 
     /// Whether the shared snapshot's `isPlaying` flag is still trustworthy right now

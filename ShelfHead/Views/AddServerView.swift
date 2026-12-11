@@ -115,7 +115,7 @@ enum ServerConnectionRules {
         case failed(String)
     }
 
-    static var genericSignInFailure: String { String(localized: "Couldn't sign in. Check the server address and try again.") }
+    static var genericSignInFailure: String { String(localized: "Couldn\u{2019}t sign in. Check the server address and try again.") }
 
     static func signInOutcome(succeeded: Bool, pendingInsecureConnection: Bool,
                               errorMessage: String?) -> SignInOutcome {
@@ -346,7 +346,7 @@ enum ServerConnectionRules {
         }
     }
 
-    /// Whether the "Advanced: custom HTTP headers" disclosure in step 1 should be open
+    /// Whether the "Advanced: Custom HTTP Headers" disclosure in step 1 should be open
     /// without the user having tapped it.
     ///
     /// Two cases, both of them "this user demonstrably needs it": headers already exist
@@ -385,7 +385,7 @@ enum ServerConnectionRules {
     }
 
     /// Critique 2026-10-06 (harden + clarify): the line at the top of the sign-in form when
-    /// it was opened for a saved server with no stored password ("Stay signed in" is off by
+    /// it was opened for a saved server with no stored password ("Remember password on this device" is off by
     /// default). Says what's needed instead of silently filling in the address. Pure,
     /// pinned by `ServerSwitchOutcomeTests`.
     static func passwordNeededPrompt(username: String, host: String, switchesAccount: Bool) -> String {
@@ -447,6 +447,18 @@ enum ServerConnectionRules {
     /// today's layout only while its disclosure is open. Feeds `statusRowShowsSpinner`.
     static func ssoButtonVisible(layout: SignInLayout, disclosureExpanded: Bool) -> Bool {
         layout.showsSSOButtonInline || disclosureExpanded
+    }
+
+    /// Batch 509: whether the sign-in page leads with SSO: the keyboard stays down so it
+    /// can't cover the SSO button, and the "Other sign-in options" disclosure opens when the
+    /// button lives there. Only for a form opened for an SSO session the server ended at
+    /// launch (`AuthViewModel.SessionEndedPrefill.usesSingleSignOn`), and only while the
+    /// form still holds that session's server. Pure, pinned by `SSOSessionRoutingTests`.
+    static func leadsWithSingleSignOn(endedSessionUsesSSO: Bool, endedSessionServerURL: String?,
+                                      formServerURL: String) -> Bool {
+        guard endedSessionUsesSSO, let endedSessionServerURL else { return false }
+        let trim: (String) -> String = { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+        return trim(endedSessionServerURL) == trim(formServerURL)
     }
 
     /// Batch 490 (REVIEW 2026-11-11 O6): which sign-in is in flight, so only that control
@@ -646,14 +658,14 @@ enum ServerConnectionRules {
     /// Caption under the "Remember password on this device" toggle, chosen from its
     /// current value — mirrors the on/off explanation pattern already used for the
     /// insecure-connection acknowledgement above (`"You've chosen to continue anyway."`).
-    /// Kept in sync in spirit with `AccountSecuritySettingsView`'s own footer for the same
-    /// setting ("When off, no password is kept for automatic re-login — for this server or
-    /// any other saved server."); phrased for the moment of signing in rather than for a
-    /// setting already in effect.
+    /// Kept in sync in spirit with `AccountSecuritySettingsView`'s own caption for the same
+    /// setting (Batch 505: "Keeps your password in this device's Keychain, so ShelfHead can
+    /// sign you in again…"); phrased for the moment of signing in rather than for a setting
+    /// already in effect.
     static func rememberPasswordFooter(isOn: Bool) -> String {
         isOn
-            ? String(localized: "Your password is stored in this device's Keychain and used to sign back in automatically if your session expires or you switch back to this server.")
-            : String(localized: "Your password won't be saved on this device. You'll be asked to re-enter it if your session expires or you switch back to this server.")
+            ? String(localized: "Your password is stored in this device\u{2019}s Keychain and used to sign back in automatically if your session expires or you switch back to this server.")
+            : String(localized: "Your password won\u{2019}t be saved on this device. You\u{2019}ll be asked to re-enter it if your session expires or you switch back to this server.")
     }
 }
 
@@ -670,7 +682,7 @@ enum ServerConnectionRules {
 /// page"):
 ///
 /// 1. **Server** (`serverForm`) — branding on first run, address, Test Connection, the
-///    per-outcome diagnosis, a collapsed **Advanced: custom HTTP headers** disclosure,
+///    per-outcome diagnosis, a collapsed **Advanced: Custom HTTP Headers** disclosure,
 ///    the "Sign in anyway" hatch under a failed diagnosis, and "Where do I find this?".
 /// 2. **Sign in** (`signInForm`) — a compact `serverSummarySection` (host, a lock/unlock/
 ///    question glyph matching how the connection was established, and "Change server"),
@@ -726,8 +738,8 @@ struct ServerConnectionView: View {
     /// Batch 490 (REVIEW 2026-11-11 O4): brief "Copied" state for the redirect URI.
     @State private var copiedRedirectURI = false
 
-    /// "Remember password on this device" — the same setting as Account & Security's
-    /// "Stay signed in (save password)" toggle (`SettingsKeys.storePassword`, default
+    /// "Remember password on this device" — the same setting, under the same name since
+    /// Batch 505 (scan 2026-12-11 S1), as Account & Security's toggle (`SettingsKeys.storePassword`, default
     /// off), surfaced here too so a brand-new sign-in can opt in without a trip to
     /// Settings afterwards. Bound directly to the shared `@AppStorage` key rather than a
     /// local `@State` copied in at submit time: `@AppStorage` writes to `UserDefaults`
@@ -1334,8 +1346,8 @@ struct ServerConnectionView: View {
                     // signed into. The "Sign in anyway" bypass goes with it — it was
                     // granted against one specific address and one specific failed
                     // diagnosis, neither of which still applies. Same for an opened
-                    // "Other sign-in options" disclosure (Batch 495: nothing auto-opens
-                    // it any more, so this only drops the listener's own expansion).
+                    // "Other sign-in options" disclosure (Batch 495: only the listener, or
+                    // Batch 509's ended-SSO-session prefill, opens it).
                     testResult = nil
                     acknowledgedInsecureConnection = false
                     bypassedTest = false
@@ -2027,7 +2039,7 @@ struct ServerConnectionView: View {
                     // quietly "does nothing" isn't a mystery — the user can still
                     // leave it as-is and keep filling in the rest of the form.
                     if !ServerConnectionRules.headerNameIsUsable(pair.key) {
-                        headerWarning("This header name can't be used and will be ignored — it's reserved or contains invalid characters.")
+                        headerWarning("This header name can\u{2019}t be used and will be ignored — it\u{2019}s reserved or contains invalid characters.")
                     }
                     // Item 30 (REVIEW-2026-09-09.md): `AuthStore.isValidCustomHeaderValue`
                     // existed with no UI caller — a pasted value with a trailing
@@ -2050,7 +2062,8 @@ struct ServerConnectionView: View {
         } label: {
             // Critique 2026-10-06 (clarify): quiet, not accent — it's an advanced
             // option below the flow, not a peer of Test Connection.
-            Typo.secondaryAction(Text("Advanced: custom HTTP headers"))
+            // Batch 507: title case, the name Account & Security uses (Batch 505 S2).
+            Typo.secondaryAction(Text("Advanced: Custom HTTP Headers"))
                 .foregroundStyle(Color.shelfMuted)
                 .frame(minHeight: 44)
         }
@@ -2125,7 +2138,8 @@ struct ServerConnectionView: View {
     private var otherSignInOptionsDisclosure: some View {
         // Batch 495 (O3): only for servers that didn't advertise OpenID (local-only, or
         // `authMethods` unknown), so the title is always the neutral one and nothing
-        // auto-expands; a server that advertises OpenID gets `singleSignOnButton` inline.
+        // auto-expands (except an ended SSO session's prefill, Batch 509); a server that
+        // advertises OpenID gets `singleSignOnButton` inline.
         DisclosureGroup(isExpanded: $showOtherSignInOptions) {
             singleSignOnButton(primary: nil)
             singleSignOnHelp
@@ -2284,6 +2298,14 @@ struct ServerConnectionView: View {
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 350_000_000)
             guard showsCredentials else { return }
+            // Batch 509: an ended SSO session's way back is the SSO button, not the password.
+            let prefill = authViewModel.sessionEndedPrefill
+            if ServerConnectionRules.leadsWithSingleSignOn(endedSessionUsesSSO: prefill?.usesSingleSignOn ?? false,
+                                                           endedSessionServerURL: prefill?.serverURL,
+                                                           formServerURL: serverURL) {
+                if signInLayout == .passwordWithSSODisclosure { showOtherSignInOptions = true }
+                return
+            }
             focusedField = username.trimmingCharacters(in: .whitespaces).isEmpty ? .username : .password
         }
     }

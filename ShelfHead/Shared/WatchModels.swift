@@ -775,6 +775,17 @@ enum WatchChapterSkipRule {
         }
         return nil
     }
+
+    /// Batch 509: the `previousTime` to seed when a book is loaded, before its first tick.
+    /// A start at the top of the book (within 0.5 s of the first chapter's start) counts
+    /// as *entering* the first chapter, so its start trim applies; a resume anywhere else
+    /// is not a boundary crossing. Same rule as the iPhone's `AudioPlayerService`
+    /// `startPlayback` seed (KEEP IN SYNC). Without it a fresh book's first tick had no
+    /// previous position on the Watch, and the first chapter was never start-trimmed.
+    nonisolated static func initialTickTime(firstChapterStart: Double?, startOffset: Double) -> Double {
+        if let first = firstChapterStart, abs(startOffset - first) < 0.5 { return first - 0.01 }
+        return startOffset
+    }
 }
 
 // MARK: - Watch setup report (Batch 496, REVIEW 2026-11-11 W13)

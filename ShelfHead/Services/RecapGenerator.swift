@@ -31,9 +31,9 @@ enum RecapGenerator {
         let percent = Int((f.progress * 100).rounded())
         var sentence: String
         if let series = f.seriesLine {
-            sentence = String(localized: "You're \(percent)% through \(f.title) by \(f.author) (\(series))", comment: "Recap sentence start. %lld is percent complete, then book title, author, series line")
+            sentence = String(localized: "You\u{2019}re \(percent)% through \(f.title) by \(f.author) (\(series))", comment: "Recap sentence start. %lld is percent complete, then book title, author, series line")
         } else {
-            sentence = String(localized: "You're \(percent)% through \(f.title) by \(f.author)", comment: "Recap sentence start. %lld is percent complete, then book title, author")
+            sentence = String(localized: "You\u{2019}re \(percent)% through \(f.title) by \(f.author)", comment: "Recap sentence start. %lld is percent complete, then book title, author")
         }
         if f.chapterNumber != nil || f.chapterTitle != nil {
             var chapterPart = ""

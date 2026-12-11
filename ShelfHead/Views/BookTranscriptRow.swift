@@ -4,9 +4,13 @@ import SwiftUI
 /// Bookmarks row. Since Batch 450 it is a row of Book Detail's grouped list (no card of its
 /// own) and carries its own actions rather than opening a sheet.
 ///
-/// Shown only on iOS 26+ (on-device speech), only with transcripts switched on in Settings,
-/// and only when the book is downloaded or already has a transcript; otherwise it renders
-/// nothing, so the call site is a single line.
+/// Shown only on iOS 26+ (on-device speech) and only when the book is downloaded or already has
+/// a transcript; otherwise it renders nothing, so the call site is a single line.
+///
+/// Batch 508: it no longer needs Transcripts switched on. Transcripts are off by default since
+/// Batch 507, which left a new user with no way to transcribe from a book's page. With the
+/// setting off the row says so, and its button turns the setting on and transcribes this book
+/// (one explicit tap; overnight transcribing stays as it is).
 struct BookTranscriptRow: View {
     let itemId: String
     let title: String
@@ -15,7 +19,7 @@ struct BookTranscriptRow: View {
     /// Batch 424: opens Search in Book. nil hides the Search button.
     var onSearch: (() -> Void)? = nil
 
-    @AppStorage(SettingsKeys.transcriptsEnabled) private var transcriptsEnabled = true
+    @AppStorage(SettingsKeys.transcriptsEnabled) private var transcriptsEnabled = false
     @State private var center = TranscriptionCenter.shared
     @State private var downloadManager = DownloadManager.shared
     @State private var showLanguageSheet = false
@@ -27,15 +31,36 @@ struct BookTranscriptRow: View {
 
     /// Batch 450: also asked by Book Detail, which places this row in its grouped list.
     @MainActor
-    static func isVisible(itemId: String, transcriptsEnabled: Bool) -> Bool {
+    static func isVisible(itemId: String) -> Bool {
         let center = TranscriptionCenter.shared
-        guard center.canTranscribe, transcriptsEnabled else { return false }
-        return DownloadManager.shared.isDownloaded(itemId: itemId) || center.state(for: itemId) == .complete
+        return showsRow(canTranscribe: center.canTranscribe,
+                        isDownloaded: DownloadManager.shared.isDownloaded(itemId: itemId),
+                        hasTranscript: center.state(for: itemId) == .complete)
+    }
+
+    /// Batch 508: the rule itself, pure for tests. The Transcripts setting is not part of it.
+    nonisolated static func showsRow(canTranscribe: Bool, isDownloaded: Bool, hasTranscript: Bool) -> Bool {
+        canTranscribe && (isDownloaded || hasTranscript)
     }
 
     private var isVisible: Bool {
-        guard center.canTranscribe, transcriptsEnabled else { return false }
-        return downloadManager.isDownloaded(itemId: itemId) || state == .complete
+        Self.showsRow(canTranscribe: center.canTranscribe,
+                      isDownloaded: downloadManager.isDownloaded(itemId: itemId),
+                      hasTranscript: state == .complete)
+    }
+
+    /// Batch 508: starts (or resumes, or redoes) this book's transcript. With Transcripts off
+    /// it turns the setting on first, because `transcribeNow` refuses otherwise; it never
+    /// touches Transcribe while charging, so only this book is transcribed.
+    private func startTranscribing() {
+        if !transcriptsEnabled { transcriptsEnabled = true }
+        center.transcribeNow(itemId: itemId, title: title)
+    }
+
+    /// The line under "Transcript" before anything has been made: says the setting is off and
+    /// what the button will do. nil once Transcripts is on.
+    private var offNotice: LocalizedStringResource? {
+        transcriptsEnabled ? nil : "Transcripts are off. Transcribe turns them on for this book."
     }
 
     var body: some View {
@@ -52,7 +77,7 @@ struct BookTranscriptRow: View {
                         if let pending = pendingLanguage {
                             center.setLanguageOverride(pending, for: itemId)
                             // The old transcript was invalidated; start the new one right away.
-                            center.transcribeNow(itemId: itemId, title: title)
+                            startTranscribing()
                         }
                         pendingLanguage = nil
                     }
@@ -77,10 +102,10 @@ struct BookTranscriptRow: View {
         switch state {
         case .notStarted:
             HStack {
-                header(subtitle: nil)
+                header(subtitle: offNotice)
                 Spacer(minLength: 8)
                 actionButton("Transcribe") {
-                    center.transcribeNow(itemId: itemId, title: title)
+                    startTranscribing()
                 }
             }
         case .queued:
@@ -106,7 +131,7 @@ struct BookTranscriptRow: View {
                     Spacer(minLength: 8)
                     if let onSearch { actionButton("Search", action: onSearch) }
                     actionButton("Resume") {
-                        center.transcribeNow(itemId: itemId, title: title)
+                        startTranscribing()
                     }
                 }
                 progressBar(fraction)
@@ -140,7 +165,7 @@ struct BookTranscriptRow: View {
                     header(subtitle: nil)
                     Spacer(minLength: 8)
                     actionButton("Retry") {
-                        center.transcribeNow(itemId: itemId, title: title)
+                        startTranscribing()
                     }
                 }
                 Label {

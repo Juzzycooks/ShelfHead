@@ -128,6 +128,7 @@ struct ActiveSessionsView: View {
             .listRowBackground(Color.shelfCard)
         }
         .scrollContentBackground(.hidden)
+        .readableListColumn()   // Batch 504: 720pt column on iPad
     }
 
     private func sessionRow(_ session: AuthSession) -> some View {

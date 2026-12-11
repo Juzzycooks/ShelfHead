@@ -61,11 +61,6 @@ final class ShortcutsActionsAndWidgetsTests: XCTestCase {
         XCTAssertFalse(ListeningProfileChoice.allCases.map(\.profile).contains(.bedtimeStory))
     }
 
-    func testCurrentBookSummaryLine() {
-        XCTAssertEqual(GetCurrentAudiobookIntent.summaryLine(chapter: nil, position: 65, duration: 0), (65.0).formattedTime)
-        XCTAssertTrue(GetCurrentAudiobookIntent.summaryLine(chapter: "Chapter 3", position: 65, duration: 600).hasPrefix("Chapter 3, "))
-    }
-
     // MARK: Continue Listening
 
     private func book(_ id: String, at time: Double, of duration: Double = 1000, stamp: Double) -> SharedLibrary.PinnableBook {

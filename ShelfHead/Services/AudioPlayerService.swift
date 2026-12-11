@@ -501,6 +501,7 @@ final class AudioPlayerService {
         let session = sessionResolvingChapterOverride(rawSession, itemId: newItemId)
         currentSession = session
         currentItemId = session.libraryItemId ?? session.libraryItem?.id
+        finishedSnapshotItemId = nil   // Batch 507: a loaded session (even the same book) is current again
         refreshSkipIntervals()   // Batch 499 (REVIEW 2026-11-11 F22): this book's own skip intervals
         if !mixtapeDriving { resumedFromMixtapeClip = false }   // Review 4 Low (quick play-pause): a fresh load isn't at a clip position
         // Review 3 High 3: a new session loaded by anything but the mixtape ends the post-mixtape
@@ -978,6 +979,8 @@ final class AudioPlayerService {
         // widget's toggle button on a fresh install / after Sign Out, where there's no
         // last-played book to restore. Bail before any of that happens.
         guard player != nil, currentSession != nil else { return }
+        // Batch 507: the listener asked for this book again, so its widget snapshot may return.
+        finishedSnapshotItemId = nil
         // Batch 495 (REVIEW 2026-11-11 P4): an explicit play replaces the lost-stream
         // notice. If the item itself has failed, playing it would do nothing while every
         // surface said playing, so reload it at the current position instead; the
@@ -1163,6 +1166,12 @@ final class AudioPlayerService {
         let timeline = TrackTimeline(tracks: tracks, chapters: session.chapters ?? [])
         let position = timeline.position(atAbsoluteTime: time)
         chapterSkipLastTickTime = time
+        // Batch 507: a seek back into a finished book (Library's Undo of Mark Finished, a chapter
+        // tap, skip back) makes it current again; a skip forward that stays at the end doesn't.
+        if finishedSnapshotItemId != nil,
+           !Self.keepsFinishedSnapshotHold(afterSeekTo: time, duration: duration) {
+            finishedSnapshotItemId = nil
+        }
 
         if position.trackIndex != currentTrackIndex {
             currentTrackIndex = position.trackIndex
@@ -1407,6 +1416,7 @@ final class AudioPlayerService {
         duration = 0
         currentSession = nil
         currentItemId = nil
+        finishedSnapshotItemId = nil   // Batch 507: nothing loaded, nothing to hold back
         nowPlayingArtwork = nil
         nowPlayingCoverData = nil
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
@@ -1641,6 +1651,7 @@ final class AudioPlayerService {
             sleepTimerRemaining += seconds
             sleepTimerOption = .minutes(Int((sleepTimerRemaining / 60).rounded()))
             player?.volume = 1
+            publishControlState()   // Batch 505 (W3): the Control Centre timer shows the new end
         }
     }
 
@@ -2043,6 +2054,9 @@ final class AudioPlayerService {
             // server's completion threshold.
             recordFinishedProgress()
             // Don't offer this book for resume on next launch — it's complete.
+            // Batch 507: and keep it cleared — the end-of-book sleep timer's
+            // `publishControlState()` below used to write it straight back.
+            finishedSnapshotItemId = currentItemId
             SharedPlayback.write(nil)
             if sleepAtEndOfBook {
                 // "End of book" sleep timer: stop here, do NOT roll into Up Next.
@@ -2109,6 +2123,9 @@ final class AudioPlayerService {
         if source != .library { syncProgress() }
         recordFinishedProgress()
         // Don't offer this book for resume on next launch — it's complete.
+        // Batch 507: and keep it cleared — `updateNowPlaying()` below used to write the
+        // finished book's snapshot straight back (widgets/Control Centre showed it in progress).
+        finishedSnapshotItemId = currentItemId
         SharedPlayback.write(nil)
         // Refresh lock screen / widget / CarPlay / Watch snapshot to reflect playback
         // having stopped — mirrors what pause()/moveToNextTrack already trigger, so the
@@ -3288,6 +3305,11 @@ final class AudioPlayerService {
     /// `updatedAt` current; forcing one every ~20s during long uninterrupted
     /// playback would burn through WidgetKit's reload budget for no visual benefit.
     private func writeSharedPlaybackSnapshot() {
+        // Batch 507: every snapshot write (`updateNowPlaying()`, `publishControlState()`, the
+        // periodic freshness touch) comes through here, so this one gate keeps a finished
+        // book's cleared snapshot cleared. Now Playing itself is still published.
+        guard Self.shouldWriteSharedSnapshot(currentItemId: currentItemId,
+                                             finishedItemId: finishedSnapshotItemId) else { return }
         SharedPlayback.write(.init(
             itemId: currentItemId ?? "",
             title: currentSession?.libraryItem?.title ?? "",
@@ -3305,11 +3327,50 @@ final class AudioPlayerService {
             sleepTimerDefaultMinutes: SettingsStore.defaultSleepTimerMinutes,
             // So the large widget's chapter row can show a title next to its skip
             // buttons; nil for a chapterless book/episode.
-            chapterTitle: currentChapter?.title
+            chapterTitle: currentChapter?.title,
+            // Batch 505 (W3): the Control Centre sleep timer's "Until 11:42 pm".
+            sleepTimerEndDate: sleepControlState?.endDate,
+            sleepTimerKind: sleepControlState?.kind,
+            sleepTimerWallRemaining: sleepControlState?.pausedRemaining
         ))
     }
 
-    private struct ControlState: Equatable { var isPlaying: Bool; var sleepTimerActive: Bool }
+    /// Batch 507 (W6 follow-up): the book that was finished (naturally or by Mark as Finished)
+    /// while still loaded. Its App Group snapshot was cleared, and no later write may put it
+    /// back (the widgets and the Control Centre control would show a finished book in
+    /// progress, and resume-on-launch would offer it). Set by `moveToNextTrack()`'s end-of-book
+    /// branch and `markCurrentBookFinished(source:)`; cleared by a new session
+    /// (`startPlayback`), an explicit `play()`, a seek away from the end, and `stop()`.
+    /// Only the shared snapshot is held back; sound and Now Playing are untouched.
+    @ObservationIgnored private var finishedSnapshotItemId: String?
+
+    /// Batch 507: whether the shared widget snapshot may be written. Not while the loaded book
+    /// is the one that was finished. Pure, for tests.
+    nonisolated static func shouldWriteSharedSnapshot(currentItemId: String?, finishedItemId: String?) -> Bool {
+        guard let finishedItemId else { return true }
+        return currentItemId != finishedItemId
+    }
+
+    /// Batch 507: whether a seek leaves a finished book finished, i.e. it lands where the
+    /// widgets themselves would call it finished (`SharedPlayback.isFinished`, paused). A
+    /// skip forward at the end keeps the hold; a seek back into the book lifts it. Pure, for tests.
+    nonisolated static func keepsFinishedSnapshotHold(afterSeekTo target: Double, duration: Double) -> Bool {
+        SharedPlayback.isFinished(currentTime: target, duration: duration, isPlaying: false)
+    }
+
+    /// Batch 505 (W3): the armed timer in wall-clock terms, from the sleep Live Activity's
+    /// own pure function; nil when no timer is armed.
+    private var sleepControlState: SleepTimerActivityState? {
+        LiveActivityController.sleepState(
+            option: sleepTimerOption, remaining: sleepTimerRemaining, hasMediaTarget: sleepTargetTime != nil,
+            isPlaying: isPlaying, rate: Double(playbackRate), currentTime: currentTime, duration: duration,
+            title: "", now: Date())
+    }
+
+    private struct ControlState: Equatable {
+        var isPlaying: Bool; var sleepTimerActive: Bool
+        var sleepDisplay: SharedPlayback.SleepTimerControlDisplay?   // Batch 505 (W3)
+    }
     private var lastPublishedControlState: ControlState?
 
     /// Writes the shared snapshot (when a session is loaded) and asks Control Center to
@@ -3317,7 +3378,12 @@ final class AudioPlayerService {
     /// changed — control reloads are budgeted like widget reloads.
     private func publishControlState(writeSnapshot: Bool = true) {
         if writeSnapshot, currentSession != nil { writeSharedPlaybackSnapshot() }
-        let state = ControlState(isPlaying: isPlaying, sleepTimerActive: sleepTimerOption != .off)
+        let sleep = sleepControlState
+        let state = ControlState(
+            isPlaying: isPlaying, sleepTimerActive: sleepTimerOption != .off,
+            sleepDisplay: SharedPlayback.sleepTimerControlDisplay(
+                active: sleepTimerOption != .off, kind: sleep?.kind, endDate: sleep?.endDate,
+                wallRemaining: sleep?.pausedRemaining, now: Date()))
         guard state != lastPublishedControlState else { return }
         lastPublishedControlState = state
         reloadControlCenterControls()

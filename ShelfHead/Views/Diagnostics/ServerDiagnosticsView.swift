@@ -149,6 +149,7 @@ struct ServerDiagnosticsView: View {
             .listRowBackground(Color.shelfCard)
         }
         .scrollContentBackground(.hidden)
+        .readableListColumn()   // Batch 507: 720pt column on iPad, as the other Settings pages
         .background(Color.shelfBackground.ignoresSafeArea())
         .safeAreaInset(edge: .bottom) { Color.clear.frame(height: bottomClearance) }
         .navigationTitle("Server Diagnostics")
@@ -271,7 +272,7 @@ struct ServerDiagnosticsView: View {
 
     /// Critique 2026-10-06 (harden): what to do when something other than Audiobookshelf
     /// answers — usually a reverse proxy's sign-in or block page.
-    static let notAudiobookshelfAdvice = String(localized: "Check that the address points to Audiobookshelf itself. If a sign-in page such as Cloudflare Access or Authelia sits in front, add its headers in Account & Security under Reverse Proxy Headers.")
+    static let notAudiobookshelfAdvice = String(localized: "Check that the address points to Audiobookshelf itself. If a sign-in page such as Cloudflare Access or Authelia sits in front, add its headers in Account & Security under Advanced, Custom HTTP Headers.")
 
     /// Critique 2026-10-06 (clarify): one row for token state. A valid session with a
     /// refresh token renews itself, so an elapsed expiry only reads "expired" when it can't.

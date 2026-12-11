@@ -780,6 +780,56 @@ final class PlayerViewModel {
         infoMessage = plan.message
     }
 
+    // MARK: Run at the head of the queue (Batch 509, Play in Order)
+
+    /// Batch 509: the new queue order, by entry id, when a run of books goes to the head of
+    /// Up Next in order (Play in Order on a collection or playlist). The run comes first, then
+    /// whatever was queued before, in its old order. A run book that was already queued moves
+    /// up to its place in the run instead of being added twice; `startedId` (the book Play in
+    /// Order just started) leaves the queue, since it is the loaded book now. Repeats in the
+    /// run are dropped. Episode entries (`itemId#episodeId`) never match a book id, so they
+    /// keep their place after the run.
+    nonisolated static func queueWithRunAtHead(runIds: [String], existingIds: [String],
+                                               startedId: String?) -> [String] {
+        var seen = Set<String>()
+        if let startedId { seen.insert(startedId) }
+        let run = runIds.filter { seen.insert($0).inserted }
+        let rest = existingIds.filter { seen.insert($0).inserted }
+        return run + rest
+    }
+
+    /// The toast for a run put at the head: nil when the run was empty.
+    nonisolated static func queueRunAtHeadMessage(count: Int) -> String? {
+        switch count {
+        case ..<1: return nil
+        case 1: return String(localized: "Playing next", comment: "Toast after Play Next puts a book at the head of the Up Next queue")
+        default: return String(localized: "\(count) books playing next", comment: "Toast after Play in Order puts several books at the head of Up Next, in order. %lld is the count (not 1)")
+        }
+    }
+
+    /// Batch 509: puts `items` at the head of Up Next in their order, ahead of what was already
+    /// queued, in one mutation (one persist, one toast). Used by Play in Order, which used to
+    /// append through `addToQueue(_:)` and so played the old queue before the rest of the list.
+    /// Adds nothing that plays now: the run waits in the queue behind the loaded book.
+    func queueRunAtHead(_ items: [LibraryItem], startedId: String?) {
+        let order = Self.queueWithRunAtHead(runIds: items.map(\.id), existingIds: upNext.map(\.id),
+                                            startedId: startedId)
+        var byId: [String: UpNextEntry] = [:]
+        for entry in upNext where byId[entry.id] == nil { byId[entry.id] = entry }
+        // A run book is always a book entry (entry id == item id); the fresh item replaces a
+        // queued copy of the same book.
+        for item in items { byId[item.id] = UpNextEntry(item: item) }
+        let newQueue = order.compactMap { byId[$0] }
+        let runIds = Set(items.map(\.id))
+        let runCount = order.filter { runIds.contains($0) }.count
+        if newQueue.map(\.id) != upNext.map(\.id) {
+            upNext = newQueue
+            persistQueue()
+            dropPrefetchIfQueueHeadChanged()
+        }
+        if let message = Self.queueRunAtHeadMessage(count: runCount) { infoMessage = message }
+    }
+
     func removeFromQueue(_ item: LibraryItem) {
         removeFromQueue(UpNextEntry(item: item))
     }
@@ -859,13 +909,96 @@ final class PlayerViewModel {
     /// the warmed session itself, so tapping the book that was warmed hands the session
     /// over (gapless, and no wasted session), and tapping any other queued book closes it.
     func playFromQueue(_ entry: UpNextEntry) {
+        // Batch 504: a queue tap used to drop the book it replaced, which then had no way back.
+        // Snapshot what is loaded now (as `startPlaybackOfferingUndo` does); once the tapped
+        // entry has really started, `requeueReplaced` puts it back at the head of Up Next.
+        let replaced = replacedQueueSnapshot(tapped: entry)
         // Review Low (Playback), 30 October 2026: the book used to leave the queue before
         // the start was attempted, so a start refused because another was already loading
         // dropped it and played nothing. It now leaves only once it is the current book.
         Task {
             await startEntry(entry)
             removeFromQueueIfStarted(entry)
+            if let replaced { requeueReplaced(replaced) }
         }
+    }
+
+    // MARK: Re-queue what a queue tap replaced (Batch 504)
+
+    /// What a queue tap replaced, captured before the start: the entry to put back, whether it
+    /// was finished, and the undo snapshot that returns to it.
+    struct QueueTapReplacement {
+        let previousEntry: UpNextEntry
+        let previousFinished: Bool
+        let tapped: UpNextEntry
+        /// Where the tapped entry sat, so Undo can put it back there.
+        let tappedIndex: Int
+        let undo: ReplaceUndoSnapshot
+    }
+
+    /// Batch 504: whether a queue tap should put the book (or episode) it replaced back at the
+    /// head of Up Next. Only when the tapped entry really started, something else was loaded,
+    /// it was not finished, and it is not already queued (no duplicates). A podcast whose
+    /// loaded episode is unknown (restored after a relaunch) can't be queued exactly, so it
+    /// isn't. Pure, for tests.
+    nonisolated static func shouldRequeueReplaced(previousItemId: String?, previousIsPodcast: Bool,
+                                                  previousEpisodeId: String?, previousFinished: Bool,
+                                                  tappedEntryId: String, tappedStarted: Bool,
+                                                  queuedIds: [String]) -> Bool {
+        guard tappedStarted, let previousItemId, !previousFinished else { return false }
+        if previousIsPodcast && previousEpisodeId == nil { return false }
+        let previousId = UpNextEntry.makeId(itemId: previousItemId, episodeId: previousEpisodeId)
+        return previousId != tappedEntryId && !queuedIds.contains(previousId)
+    }
+
+    /// "Playing instead of <previous>, now first in Up Next", the toast that carries Undo.
+    nonisolated static func requeueUndoMessage(previousTitle: String) -> String {
+        String(localized: "Playing instead of \(previousTitle), now first in Up Next", comment: "Toast with Undo after a tap in Up Next replaced the current book, which went back to the top of Up Next. %@ is the previous book or episode title")
+    }
+
+    private func replacedQueueSnapshot(tapped: UpNextEntry) -> QueueTapReplacement? {
+        // Nothing loaded, or a start already in flight (whose book isn't settled yet): no offer,
+        // the same rule as `startPlaybackOfferingUndo`.
+        guard let book = currentBook, pendingBook == nil,
+              let tappedIndex = upNext.firstIndex(where: { $0.id == tapped.id }) else { return nil }
+        let episode = currentEpisode
+        // Finished = within 1% of the end, or (for a book) already finished on the server: the
+        // same rule progress sync uses. An episode's item progress is the show's, so position only.
+        let finished = AudioPlayerService.queuedEntryIsFinished(
+            currentTime: currentTime, duration: duration,
+            serverFinished: episode == nil && book.isFinished)
+        let undo = ReplaceUndoSnapshot(
+            previous: StopUndoSnapshot(book: book, currentTime: currentTime, duration: duration,
+                                       wasPlaying: isPlaying, sleepOption: sleepTimerOption,
+                                       sleepRemaining: sleepTimerRemaining),
+            previousEpisode: episode,
+            replacementId: tapped.item.id)
+        return QueueTapReplacement(previousEntry: UpNextEntry(item: book, episode: episode),
+                                   previousFinished: finished, tapped: tapped,
+                                   tappedIndex: tappedIndex, undo: undo)
+    }
+
+    /// Runs after `removeFromQueueIfStarted`, so the tapped entry has already left the queue
+    /// and any warmed session has been resolved against the new head.
+    private func requeueReplaced(_ r: QueueTapReplacement) {
+        let previous = r.previousEntry
+        let started = Self.isEntryLoaded(r.tapped, currentItemId: currentBook?.id, currentEpisodeId: currentEpisode?.id)
+            && !isAwaitingResume
+        guard Self.shouldRequeueReplaced(previousItemId: previous.item.id, previousIsPodcast: previous.item.isPodcast,
+                                         previousEpisodeId: previous.episodeId, previousFinished: r.previousFinished,
+                                         tappedEntryId: r.tapped.id, tappedStarted: started,
+                                         queuedIds: upNext.map(\.id)) else { return }
+        upNext.insert(previous, at: 0)
+        persistQueue()
+        // The head changed again: a session warmed for the old head is closed here.
+        dropPrefetchIfQueueHeadChanged()
+        // The root's "Playing instead of … Undo" toast (ContentView), which also shows over the
+        // full player. Undo goes back to the previous book and restores the queue as it was.
+        var undo = r.undo
+        undo.queueSwap = ReplaceUndoSnapshot.QueueSwap(requeuedId: previous.id, tapped: r.tapped,
+                                                       tappedIndex: r.tappedIndex)
+        replaceUndo = undo
+        replaceUndoMessage = Self.requeueUndoMessage(previousTitle: previous.title)
     }
 
     /// Starts a queue entry: an episode entry starts that episode, a book entry starts the book.
@@ -1193,7 +1326,7 @@ final class PlayerViewModel {
             case .notConnectedToInternet, .networkConnectionLost, .dataNotAllowed:
                 return String(localized: "Your connection dropped while starting \(thing). Check your connection and try again.", comment: "Playback start error. %@ is 'this book' or 'this episode'")
             case .timedOut, .cannotConnectToHost, .cannotFindHost, .dnsLookupFailed:
-                return String(localized: "Couldn't reach your server. Check that it's running, then try again.", comment: "Playback start error when the server is unreachable")
+                return String(localized: "Couldn\u{2019}t reach your server. Check that it\u{2019}s running, then try again.", comment: "Playback start error when the server is unreachable")
             default:
                 break
             }
@@ -1201,18 +1334,18 @@ final class PlayerViewModel {
         if let apiError = error as? APIError {
             switch apiError {
             case .unauthorized:
-                return String(localized: "Your server didn't accept your sign-in. Sign in again in Settings, then try again.", comment: "Playback start error for a 401")
+                return String(localized: "Your server didn\u{2019}t accept your sign-in. Sign in again in Settings, then try again.", comment: "Playback start error for a 401")
             case .forbidden:
-                return String(localized: "Your account on this server doesn't have access to \(thing).", comment: "Playback start error for a 403. %@ is 'this book' or 'this episode'")
+                return String(localized: "Your account on this server doesn\u{2019}t have access to \(thing).", comment: "Playback start error for a 403. %@ is 'this book' or 'this episode'")
             case .notFound:
-                return String(localized: "Couldn't find \(thing) on your server. It may have been moved or removed.", comment: "Playback start error for a 404. %@ is 'this book' or 'this episode'")
+                return String(localized: "Couldn\u{2019}t find \(thing) on your server. It may have been moved or removed.", comment: "Playback start error for a 404. %@ is 'this book' or 'this episode'")
             case .serverError:
                 return String(localized: "Your server had a problem starting \(thing). Try again in a moment.", comment: "Playback start error for a 5xx. %@ is 'this book' or 'this episode'")
             default:
                 break
             }
         }
-        return String(localized: "Couldn't start \(thing). Try again, or check Settings > Diagnostics.", comment: "Generic playback start error. %@ is 'this book' or 'this episode'")
+        return String(localized: "Couldn\u{2019}t start \(thing). Try again, or check Settings > Diagnostics.", comment: "Generic playback start error. %@ is 'this book' or 'this episode'")
     }
 
     var estimatedFinishDate: Date? {
@@ -1261,7 +1394,7 @@ final class PlayerViewModel {
         // startPlaybackSession waits out a 30s network timeout before falling back.
         if !DownloadManager.shared.isDownloaded(itemId: item.id),
            !NetworkMonitor.shared.isConnected {
-            errorMessage = String(localized: "You're offline. Download this book to listen without a connection.", comment: "Error when starting a non-downloaded book while offline")
+            errorMessage = String(localized: "You\u{2019}re offline. Download this book to listen without a connection.", comment: "Error when starting a non-downloaded book while offline")
             if alreadyBegun { endLoading() }
             return
         }
@@ -1465,7 +1598,7 @@ final class PlayerViewModel {
                 return
             }
             if !NetworkMonitor.shared.isConnected {
-                errorMessage = String(localized: "You're offline. Download an episode to listen without a connection.", comment: "Error when starting a podcast episode that isn't downloaded while offline")
+                errorMessage = String(localized: "You\u{2019}re offline. Download an episode to listen without a connection.", comment: "Error when starting a podcast episode that isn't downloaded while offline")
                 return
             }
         }
@@ -1492,7 +1625,7 @@ final class PlayerViewModel {
         }
         // The local copy couldn't start; stream it instead when there is a connection.
         if !NetworkMonitor.shared.isConnected {
-            errorMessage = String(localized: "You're offline. Download an episode to listen without a connection.", comment: "Error when starting a podcast episode that isn't downloaded while offline")
+            errorMessage = String(localized: "You\u{2019}re offline. Download an episode to listen without a connection.", comment: "Error when starting a podcast episode that isn't downloaded while offline")
             return
         }
         await AudiobookshelfAPI.shared.ensureFreshAccessToken()
@@ -1861,7 +1994,8 @@ final class PlayerViewModel {
 
     /// `nil` when there's no book to bookmark, so callers don't confirm a save that didn't
     /// happen (critique 2026-10-05, second run: the quick bookmark used to buzz and say
-    /// "Bookmarked" regardless).
+    /// "Bookmarked" regardless). Batch 509: also `nil` when the server refused it for good
+    /// (book gone, no permission); `errorMessage` then says so.
     @discardableResult
     func addBookmark(at time: Double, note: String? = nil) async -> BookmarkSaveResult? {
         guard let id = currentBook?.id else { return nil }
@@ -1872,10 +2006,11 @@ final class PlayerViewModel {
         let chapterAtTime = chapters.last(where: { $0.start <= time })?.title ?? currentChapter?.title
         let title = (trimmed?.isEmpty == false ? trimmed! : nil)
             ?? BookmarkDefaultTitle.make(chapterTitle: chapterAtTime, time: time)
-        let synced = await BookmarkSyncService.shared.create(itemId: id, time: time, title: title)
-        if !synced { infoMessage = String(localized: "Bookmark saved — will sync when you're back online", comment: "Toast when a bookmark is queued offline") }
+        let outcome = await BookmarkSyncService.shared.createReportingOutcome(itemId: id, time: time, title: title)
+        if outcome == .queued { infoMessage = String(localized: "Bookmark saved — will sync when you\u{2019}re back online", comment: "Toast when a bookmark is queued offline") }
+        if case .rejected(let message) = outcome { errorMessage = message }   // Batch 509
         await loadBookmarks()
-        return Self.bookmarkSaveResult(synced: synced)
+        return Self.bookmarkSaveResult(outcome: outcome)
     }
 
     /// Convenience wrapper kept for callers (e.g. `WatchSessionManager`) that bookmark
@@ -1896,17 +2031,38 @@ final class PlayerViewModel {
     /// (offline: `BookmarkSyncService` holds it and replays it), `nil` when there's nothing
     /// to save it against (no item, or no signed-in server, so a queued edit could never
     /// replay). Was `Void`, and the sheet closed before the save and always said success.
+    ///
+    /// Batch 509: also `nil` when the server refused the edit for good (the bookmark or book
+    /// is gone, or no permission). It used to be queued, say "will sync" and then be dropped
+    /// silently. `bookmarkEditRejectionMessage` then holds the reason for the sheet to show.
     @discardableResult
     func updateBookmark(_ bookmark: AudioBookmark, note: String) async -> BookmarkSaveResult? {
+        bookmarkEditRejectionMessage = nil
         guard Self.canSaveBookmarkEdit(itemId: bookmark.libraryItemId,
                                        serverURL: AuthStore.shared.serverURL) else { return nil }
-        let synced = await BookmarkSyncService.shared.update(
+        let outcome = await BookmarkSyncService.shared.updateReportingOutcome(
             itemId: bookmark.libraryItemId,
             time: bookmark.time,
             title: Self.editedBookmarkTitle(note: note, time: bookmark.time))
-        if !synced { infoMessage = String(localized: "Note saved — will sync when you're back online", comment: "Toast when a bookmark note edit is queued offline") }
+        if outcome == .queued { infoMessage = String(localized: "Note saved — will sync when you\u{2019}re back online", comment: "Toast when a bookmark note edit is queued offline") }
+        if case .rejected(let message) = outcome { bookmarkEditRejectionMessage = message }
         await loadBookmarks()
-        return Self.bookmarkSaveResult(synced: synced)
+        return Self.bookmarkSaveResult(outcome: outcome)
+    }
+
+    /// Batch 509: why the last `updateBookmark` was refused by the server, for the Edit
+    /// Bookmark sheet's inline error (instead of its generic "check you're signed in"). Not a
+    /// root toast: the sheet covers it. `nil` after any other result.
+    private(set) var bookmarkEditRejectionMessage: String?
+
+    /// Batch 509: `BookmarkSyncService`'s outcome as a save result; `nil` for a refusal, so
+    /// no caller confirms a save that didn't happen. Pure, pinned by `BookmarkSyncFlushPlanTests`.
+    nonisolated static func bookmarkSaveResult(outcome: BookmarkSyncService.Outcome) -> BookmarkSaveResult? {
+        switch outcome {
+        case .saved: return .synced
+        case .queued: return .queued
+        case .rejected: return nil
+        }
     }
 
     /// An edit needs an item and a signed-in server (the offline queue is scoped to it).
@@ -2177,9 +2333,19 @@ final class PlayerViewModel {
         let previousEpisode: PodcastEpisode?
         /// The item that replaced it; the offer only stands while that item is loaded.
         let replacementId: String
+        /// Batch 504: set when the replacement was a tap in Up Next, which put the previous
+        /// entry back at the head. Undo takes that entry out again and returns the tapped one
+        /// to its old place, so the queue is as it was before the tap.
+        struct QueueSwap {
+            let requeuedId: String
+            let tapped: UpNextEntry
+            let tappedIndex: Int
+        }
+        var queueSwap: QueueSwap? = nil
         static func == (l: Self, r: Self) -> Bool {
             l.previous == r.previous && l.previousEpisode?.id == r.previousEpisode?.id
                 && l.replacementId == r.replacementId
+                && l.queueSwap?.requeuedId == r.queueSwap?.requeuedId
         }
     }
 
@@ -2251,6 +2417,15 @@ final class PlayerViewModel {
         replaceUndo = nil
         replaceUndoMessage = nil
         guard currentBook?.id == undo.replacementId, pendingBook == nil else { return }
+        // Batch 504: a queue tap's Undo also puts Up Next back as it was before the tap.
+        if let swap = undo.queueSwap {
+            upNext.removeAll { $0.id == swap.requeuedId }
+            if !upNext.contains(where: { $0.id == swap.tapped.id }) {
+                upNext.insert(swap.tapped, at: Self.queueReinsertIndex(original: swap.tappedIndex, count: upNext.count))
+            }
+            persistQueue()
+            dropPrefetchIfQueueHeadChanged()
+        }
         stop()
         // `stop()` cleared `currentBook`, which retires any stop-undo; nothing else to clear.
         let snap = undo.previous

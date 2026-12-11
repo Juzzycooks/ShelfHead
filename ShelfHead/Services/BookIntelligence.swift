@@ -421,7 +421,7 @@ final class BookIntelligence {
 
         guard !load.context.isEmpty else {
             // Nothing heard so far mentions what was asked: say so without a model call.
-            let none = String(localized: "I can't tell from what you've heard so far.",
+            let none = String(localized: "I can\u{2019}t tell from what you\u{2019}ve heard so far.",
                               comment: "Ask the Book answer when no heard passage relates to the question")
             continuation.yield(.done(answer: none, citations: []))
             return

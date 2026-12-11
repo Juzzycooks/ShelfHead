@@ -115,8 +115,14 @@ extension PlayerView {
     /// iPhone Duo (§4): `alwaysFlexible` is for the folded player, where the cover has a pane
     /// of its own that never scrolls, so the flexible branch is right at every text size.
     /// The flat layout passes nothing and gets exactly the branch it always did.
+    ///
+    /// Batch 504: `centresCover` centres the cover vertically in the flexible slot when the
+    /// slot is taller than the cover (the flat column at regular width, see
+    /// `flatColumnCoverLayout`). Off by default, so every other caller keeps the top-aligned
+    /// cover it always had. Captions fill the slot, so it changes nothing for them.
     @ViewBuilder
-    func artworkSlot(in geometry: GeometryProxy, alwaysFlexible: Bool = false, maxSide: CGFloat = 306) -> some View {
+    func artworkSlot(in geometry: GeometryProxy, alwaysFlexible: Bool = false, maxSide: CGFloat = 306,
+                     centresCover: Bool = false) -> some View {
         // Batch 490 (REVIEW 2026-11-11 G1): the scrolling column (accessibility sizes or
         // compact height) takes the explicitly sized branch.
         if usesScrollingColumnLayout && !alwaysFlexible {
@@ -173,7 +179,8 @@ extension PlayerView {
                     let hide = Self.progressCaptionsHidden(currentlyHidden: hideProgressCaptions, artworkSize: size)
                     if hide != hideProgressCaptions { hideProgressCaptions = hide }
                 }
-                .frame(width: artGeo.size.width, height: artGeo.size.height, alignment: .top)
+                .frame(width: artGeo.size.width, height: artGeo.size.height,
+                       alignment: centresCover ? .center : .top)
             }
             .frame(maxHeight: .infinity)
             .padding(.top, 8)
@@ -182,7 +189,9 @@ extension PlayerView {
 
     /// Batch 425: the current book's id when captions should replace the cover: the setting is
     /// on and the book is not a podcast and has transcript text (the same gate as the header menu).
-    private var captionsItemId: String? {
+    /// Batch 504: no longer `private` — `PlayerView.swift` reads it to turn the dismiss drag off
+    /// on the slot while captions (a scrolling list) are showing (`artworkDismissDragMask`).
+    var captionsItemId: String? {
         guard showsCaptions, let book = playerViewModel.currentBook, !book.isPodcast,
               Self.hasSearchableTranscript(TranscriptionCenter.shared.state(for: book.id)) else { return nil }
         return book.id

@@ -4,8 +4,9 @@ import SwiftUI
 /// of downloaded books (`TranscriptionCenter`, iOS 26+), kept on this iPhone. Below iOS 26
 /// the page is the explanation plus the unsupported status only: no toggles that do nothing.
 struct TranscriptsSettingsView: View {
-    @AppStorage(SettingsKeys.transcriptsEnabled) private var transcriptsEnabled = true
-    @AppStorage(SettingsKeys.transcribeWhileCharging) private var transcribeWhileCharging = true
+    // Batch 507: both default to off (`SettingsStore.registerDefaults()`, which wins over these).
+    @AppStorage(SettingsKeys.transcriptsEnabled) private var transcriptsEnabled = false
+    @AppStorage(SettingsKeys.transcribeWhileCharging) private var transcribeWhileCharging = false
     @AppStorage(SettingsKeys.transcriptDefaultLanguage) private var defaultLanguage = ""
     /// Batch 433: narrator "Previously On…" montage options.
     @AppStorage(SettingsKeys.recapSpokenLinks) private var recapSpokenLinks = false
@@ -42,9 +43,10 @@ struct TranscriptsSettingsView: View {
                 }
 
                 statusRow
-            } header: {
-                RetroSectionHeader(title: "Transcripts")
             }
+            // Batch 505 (scan 2026-12-11 S9): no "Transcripts" header on the first section; it
+            // repeated the page title. The later sections keep theirs (Options, Apple
+            // Intelligence, Storage).
             .listRowBackground(Color.shelfCard)
 
             if isSupportedOS {
@@ -53,7 +55,12 @@ struct TranscriptsSettingsView: View {
                         Toggle(isOn: $transcribeWhileCharging) {
                             settingRow("bolt.fill", "Transcribe while charging")
                         }
-                        SettingsCaption(text: "Runs overnight, only on power. Skipped in Low Power Mode or when the phone is hot.")
+                        // Batch 507: off by default now, so the caption says what turning it on does.
+                        SettingsCaption(text: "Transcribes your downloaded books overnight, only on power. Skipped in Low Power Mode or when the phone is hot.")
+                        if !transcriptsEnabled {
+                            // Batch 507: say why the switch is dimmed.
+                            SettingsCaption(text: "Turn on Book transcripts first.")
+                        }
                     }
                     .disabled(!transcriptsEnabled)
                     .settingsRowAnchor(SettingsRow.transcribeWhileCharging)
@@ -116,7 +123,9 @@ struct TranscriptsSettingsView: View {
                         Toggle(isOn: $recapAutoPlay) {
                             settingRow("play.circle.fill", "Play Recap When Resuming")
                         }
-                        SettingsCaption(text: "After a few days away, the prepared recap plays before the book. Recaps are prepared overnight while charging.")
+                        // Batch 507: recaps are prepared in the overnight transcription task, which
+                        // only runs with Transcribe while charging on (now off by default).
+                        SettingsCaption(text: "After a few days away, the prepared recap plays before the book. Recaps are prepared overnight, so this needs Transcribe while charging on.")
                     }
                     .settingsRowAnchor(SettingsRow.recapAutoPlay)
                 } header: {

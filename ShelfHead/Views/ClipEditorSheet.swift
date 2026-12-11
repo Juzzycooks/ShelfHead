@@ -254,7 +254,7 @@ struct ClipEditorSheet: View {
             }
 
             if !hasLocalAudio {
-                Typo.supporting(Text("This book isn't downloaded, so the clip shares as a quote card without audio."))
+                Typo.supporting(Text("This book isn\u{2019}t downloaded, so the clip shares as a quote card without audio."))
                     .foregroundStyle(Color.shelfMuted)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -376,7 +376,7 @@ struct ClipEditorSheet: View {
             Haptics.success()
             dismiss()
         } else {
-            errorMessage = String(localized: "Couldn't save the bookmark", comment: "Clip editor: inline error when saving the clip as a bookmark fails")
+            errorMessage = String(localized: "Couldn\u{2019}t save the bookmark", comment: "Clip editor: inline error when saving the clip as a bookmark fails")
         }
     }
 }

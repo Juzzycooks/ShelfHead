@@ -96,6 +96,12 @@ final class CarPlayCoordinator: NSObject {
     private var librariesCache: [Library]?
     /// Review 6 Medium 9: bumped by `handleAccountChanged`; async loads capture it and drop their result on mismatch.
     private var accountGeneration = 0
+    /// Batch 505 (scan 2026-12-11 W1): whether the Library tab was last built online (nil until
+    /// first built), and whether its library fetch failed — see `libraryNeedsRebuild`.
+    private var libraryBuiltOnline: Bool?
+    private var libraryLoadFailed = false
+    /// Batch 505 (W1): `NetworkMonitor` observers live for the process, so register once.
+    private var isObservingConnectivity = false
     /// Polish pass Phase 2a: the downloaded set Home last reloaded for, so a download's
     /// progress ticks don't refetch Home from the server (CP-4).
     private var homeDownloadedItems: Set<String> = []
@@ -185,6 +191,8 @@ final class CarPlayCoordinator: NSObject {
             ShelfLog.error(.carplay, "CarPlay tab bar has \(tabs.count) tabs, over the system's maximumTabCount (\(CPTabBarTemplate.maximumTabCount)); CarPlay will drop the overflow itself")
         }
         let tabBar = CPTabBarTemplate(templates: tabs)
+        // Batch 505 (W1): a tab selection re-checks the Library tab's connection state.
+        tabBar.delegate = self
 
         interfaceController.setRootTemplate(tabBar, animated: false) { [weak self] _, error in
             self?.logTemplateResult("setRootTemplate(tabBar)", error: error)
@@ -213,6 +221,7 @@ final class CarPlayCoordinator: NSObject {
 
         startObservingPlayback()
         startObservingAppState()
+        startObservingConnectivity()   // Batch 505 (W1)
 
         // C1 (REVIEW_2026-09-04_UI.md Pass 4): the single most common flow is "press
         // play at home, walk to the car, plug in" — playback is ALREADY running (in this
@@ -790,7 +799,7 @@ final class CarPlayCoordinator: NSObject {
             return ([String(localized: "Not signed in")], [String(localized: "Sign in to ShelfHead to see your library", comment: "CarPlay Home empty state when no account is signed in. States the condition only.")])
         }
         guard isOnline, !loadFailed else {
-            return ([String(localized: "You're offline")], [String(localized: "Your downloads still work — try the Downloads tab")])
+            return ([String(localized: "You\u{2019}re offline")], [String(localized: "Your downloads still work — try the Downloads tab")])
         }
         return ([String(localized: "Nothing here yet")], [String(localized: "Nothing to show yet")])
     }
@@ -941,16 +950,18 @@ final class CarPlayCoordinator: NSObject {
         // declared here rather than inferred from the row's title: matching on the
         // display string would silently stop gating the moment the row is renamed or
         // localised, and would not cover a second typing-dependent row added later.
-        var rows: [(title: String, symbol: String, needsKeyboard: Bool, action: () -> Void)] = [
-            (String(localized: "Search"),     "magnifyingglass",   true,  { [weak self] in self?.pushSearch() }),
-            (String(localized: "Series"),     "books.vertical",    false, { [weak self] in self?.pushSeries() }),
-            (String(localized: "Authors"),    "person.2",          false, { [weak self] in self?.pushAuthors() }),
-            (String(localized: "Genres"),     "theatermasks",      false, { [weak self] in self?.pushGenres() }),
+        // Batch 505 (scan 2026-12-11 W1): `needsServer` is the same kind of declaration for the
+        // rows whose list comes from the server. Downloaded and Bookmarks work offline.
+        var rows: [LibraryBrowseRow] = [
+            (String(localized: "Search"),     "magnifyingglass",   true,  true,  { [weak self] in self?.pushSearch() }),
+            (String(localized: "Series"),     "books.vertical",    false, true,  { [weak self] in self?.pushSeries() }),
+            (String(localized: "Authors"),    "person.2",          false, true,  { [weak self] in self?.pushAuthors() }),
+            (String(localized: "Genres"),     "theatermasks",      false, true,  { [weak self] in self?.pushGenres() }),
             // Batch 499 (REVIEW 2026-11-11 F16): collections and playlists, so a "Road trip" list is reachable from the car.
-            (String(localized: "Collections"), "rectangle.stack",  false, { [weak self] in self?.pushCollections() }),
-            (String(localized: "Playlists"),  "music.note.list",    false, { [weak self] in self?.pushPlaylists() }),
-            (String(localized: "Downloaded"), "arrow.down.circle", false, { [weak self] in self?.pushDownloaded() }),
-            (String(localized: "Bookmarks"),  "bookmark",          false, { [weak self] in self?.pushBookmarks() })
+            (String(localized: "Collections"), "rectangle.stack",  false, true,  { [weak self] in self?.pushCollections() }),
+            (String(localized: "Playlists"),  "music.note.list",    false, true,  { [weak self] in self?.pushPlaylists() }),
+            (String(localized: "Downloaded"), "arrow.down.circle", false, false, { [weak self] in self?.pushDownloaded() }),
+            (String(localized: "Bookmarks"),  "bookmark",          false, false, { [weak self] in self?.pushBookmarks() })
         ]
 
         // Per-row honesty, same call as `reloadSetup()`'s status rows: when the
@@ -968,22 +979,14 @@ final class CarPlayCoordinator: NSObject {
         }
         let keyboardAvailable = searchState.enabled
 
-        let browseItems: [CPListItem] = rows.map { title, symbol, needsKeyboard, action in
-            let rowDisabled = needsKeyboard && !keyboardAvailable
-            let item = CPListItem(text: title,
-                                  detailText: rowDisabled ? String(localized: "Unavailable while driving") : nil,
-                                  image: UIImage(systemName: symbol))
-            guard !rowDisabled else {
-                item.isEnabled = false
-                return item
-            }
-            item.accessoryType = .disclosureIndicator
-            item.handler = { _, completion in
-                action()
-                completion()
-            }
-            return item
-        }
+        // Batch 505 (W1): offline, the server rows are built disabled. Recorded so a tab
+        // selection or the connection coming back can tell the tab needs rebuilding.
+        let isOnline = NetworkMonitor.shared.isConnected
+        libraryBuiltOnline = isOnline
+        libraryLoadFailed = false
+        let browseRows = rows   // a `let` for the fetch `Task` below to capture
+        let browseItems = Self.libraryBrowseItems(browseRows, keyboardAvailable: keyboardAvailable,
+                                                  serverAvailable: isOnline)
 
         guard AuthStore.shared.isConfigured else {
             applyLibrarySections(libraries: [], browseItems: browseItems)
@@ -1010,15 +1013,80 @@ final class CarPlayCoordinator: NSObject {
                 let status = CPListItem(text: variants.title.first ?? "", detailText: variants.subtitle.first,
                                         image: UIImage(systemName: "exclamationmark.triangle"))
                 status.isEnabled = false
+                // Batch 505 (W1): the server didn't answer, so its rows would only dead-end in
+                // the same failure; built disabled like the offline case. Downloaded and
+                // Bookmarks stay live. Rebuilt on the next tab selection or reconnect.
+                self.libraryLoadFailed = true
+                let degraded = Self.libraryBrowseItems(browseRows, keyboardAvailable: keyboardAvailable,
+                                                       serverAvailable: false)
                 self.libraryTemplate.updateSections([
                     CPListSection(items: [status]),
-                    CPListSection(items: browseItems)
+                    CPListSection(items: degraded)
                 ])
                 return
             }
             if Self.isStaleGeneration(captured: generation, current: self.accountGeneration) { return }
             self.applyLibrarySections(libraries: libraries, browseItems: browseItems)
         }
+    }
+
+    /// Batch 505 (W1): one Library-tab row's declaration — title, SF Symbol, whether its
+    /// destination needs a keyboard, whether it needs the server, and what a tap does.
+    typealias LibraryBrowseRow = (title: String, symbol: String, needsKeyboard: Bool, needsServer: Bool,
+                                  action: () -> Void)
+
+    /// Batch 505 (W1): why a Library row is built disabled, if it is. Pure; pinned by
+    /// `Batch505CarPlayLibraryRowTests`. The connection wins over the keyboard limit: offline,
+    /// Search can't work even parked, so "Needs connection" is the more useful reason.
+    enum LibraryRowBlock: Equatable {
+        case none
+        case needsConnection
+        case keyboardLimited
+    }
+
+    nonisolated static func libraryRowBlock(needsKeyboard: Bool, keyboardAvailable: Bool,
+                                            needsServer: Bool, serverAvailable: Bool) -> LibraryRowBlock {
+        if needsServer && !serverAvailable { return .needsConnection }
+        if needsKeyboard && !keyboardAvailable { return .keyboardLimited }
+        return .none
+    }
+
+    /// Batch 505 (W1): the browse rows, live or disabled with their reason as detail text (the
+    /// pattern the Search row has used since the keyboard limit: `isEnabled = false`, no
+    /// handler — "CarPlay doesn't report interactions with disabled items and changes their
+    /// appearance to reflect their disabled state", CPListItem.isEnabled, iOS 15.0).
+    private static func libraryBrowseItems(_ rows: [LibraryBrowseRow], keyboardAvailable: Bool,
+                                           serverAvailable: Bool) -> [CPListItem] {
+        rows.map { row in
+            let block = libraryRowBlock(needsKeyboard: row.needsKeyboard, keyboardAvailable: keyboardAvailable,
+                                        needsServer: row.needsServer, serverAvailable: serverAvailable)
+            let detail: String?
+            switch block {
+            case .none: detail = nil
+            case .needsConnection: detail = String(localized: "Needs connection", comment: "CarPlay Library row detail: the row needs the server, which can't be reached")
+            case .keyboardLimited: detail = String(localized: "Unavailable while driving")
+            }
+            let item = CPListItem(text: row.title, detailText: detail, image: UIImage(systemName: row.symbol))
+            guard block == .none else {
+                item.isEnabled = false
+                return item
+            }
+            item.accessoryType = .disclosureIndicator
+            let action = row.action
+            item.handler = { _, completion in
+                action()
+                completion()
+            }
+            return item
+        }
+    }
+
+    /// Batch 505 (W1): whether the Library tab should be rebuilt because what it was built
+    /// against changed — the connection came or went, or the library fetch had failed (it is
+    /// retried: a failed fetch leaves `librariesCache` empty). Pure.
+    nonisolated static func libraryNeedsRebuild(builtOnline: Bool?, isOnlineNow: Bool, loadFailed: Bool) -> Bool {
+        guard let builtOnline else { return false }   // never built yet: `start()` will
+        return loadFailed || builtOnline != isOnlineNow
     }
 
     /// Builds and applies the Library tab's ONE final section layout — a "Library"
@@ -2295,16 +2363,16 @@ final class CarPlayCoordinator: NSObject {
     /// visible on a vehicle screen this project can't render from CI.
     nonisolated static func playbackFailureAlertVariants(isOnline: Bool) -> [String] {
         isOnline
-            ? [String(localized: "Couldn't start this book"), String(localized: "Can't play")]
-            : [String(localized: "You're offline and this book isn't downloaded"), String(localized: "Offline — not downloaded"), String(localized: "Offline")]
+            ? [String(localized: "Couldn\u{2019}t start this book"), String(localized: "Can\u{2019}t play")]
+            : [String(localized: "You\u{2019}re offline and this book isn\u{2019}t downloaded"), String(localized: "Offline — not downloaded"), String(localized: "Offline")]
     }
 
     /// C4: copy for "a list you asked for couldn't load". Deliberately does not name the
     /// list — the driver knows which screen they're on, and shorter is safer.
     nonisolated static func listLoadFailureAlertVariants(isOnline: Bool) -> [String] {
         isOnline
-            ? [String(localized: "Couldn't reach your server"), String(localized: "Server unreachable"), String(localized: "No connection")]
-            : [String(localized: "You're offline — try your downloads"), String(localized: "Offline")]
+            ? [String(localized: "Couldn\u{2019}t reach your server"), String(localized: "Server unreachable"), String(localized: "No connection")]
+            : [String(localized: "You\u{2019}re offline — try your downloads"), String(localized: "Offline")]
     }
 
     /// C4: copy for an action that needs a loaded book when there isn't one.
@@ -2314,7 +2382,7 @@ final class CarPlayCoordinator: NSObject {
 
     /// C4: the subtitle a list shows once its load has failed. Without this, a failed
     /// drill-down keeps the `"Loading…"` subtitle it was pushed with, forever.
-    private static var listLoadFailureSubtitle: String { String(localized: "Couldn't load") }
+    private static var listLoadFailureSubtitle: String { String(localized: "Couldn\u{2019}t load") }
 
     /// C4: shared tail for the four server-backed drill-downs — put the list into an
     /// honest empty state AND tell the driver, since the failure happened after the
@@ -2823,6 +2891,21 @@ final class CarPlayCoordinator: NSObject {
         }
     }
 
+    /// Batch 505 (scan 2026-12-11 W1): rebuild the Library tab when the connection comes back,
+    /// so rows built disabled offline (or after a failed fetch) come back live without the
+    /// driver doing anything. `NetworkMonitor` has no "connection lost" event; going offline is
+    /// picked up when the Library tab is next selected (`tabBarTemplate(_:didSelect:)`).
+    private func startObservingConnectivity() {
+        guard !isObservingConnectivity else { return }
+        isObservingConnectivity = true
+        NetworkMonitor.shared.addConnectivityRestoredObserver { [weak self] in
+            Task { @MainActor [weak self] in
+                guard let self, !self.isStopped else { return }
+                self.reloadLibrary()
+            }
+        }
+    }
+
     private func startObservingDownloads() {
         withObservationTracking {
             _ = DownloadManager.shared.downloadedItems
@@ -3020,6 +3103,22 @@ extension CarPlayCoordinator: CPSearchTemplateDelegate {
         } else {
             completionHandler()
         }
+    }
+}
+
+// MARK: - CPTabBarTemplateDelegate  (Batch 505, scan 2026-12-11 W1)
+
+extension CarPlayCoordinator: CPTabBarTemplateDelegate {
+    /// "The tab bar template calls this method each time the user selects a tab"
+    /// (CPTabBarTemplateDelegate.tabBarTemplate(_:didSelect:), iOS 14.0). Selecting Library
+    /// rebuilds it if the connection changed since it was built or its fetch had failed, so a
+    /// server row is never live while offline and never stays disabled once back online.
+    func tabBarTemplate(_ tabBarTemplate: CPTabBarTemplate, didSelect selectedTemplate: CPTemplate) {
+        guard !isStopped, selectedTemplate === libraryTemplate,
+              Self.libraryNeedsRebuild(builtOnline: libraryBuiltOnline,
+                                       isOnlineNow: NetworkMonitor.shared.isConnected,
+                                       loadFailed: libraryLoadFailed) else { return }
+        reloadLibrary()
     }
 }
 

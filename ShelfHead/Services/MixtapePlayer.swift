@@ -138,7 +138,7 @@ final class MixtapePlayer {
             guard await load(mixtape.clips[i], player: player) else {
                 guard !Task.isCancelled else { return }   // Review 5 Low (skip during load): a cancelled run says nothing
                 // Skip a clip whose book can't be loaded; say so.
-                message = String(localized: "Skipped a clip that couldn't be loaded.", comment: "Mixtape: a clip's book isn't on this server or failed to start")
+                message = String(localized: "Skipped a clip that couldn\u{2019}t be loaded.", comment: "Mixtape: a clip's book isn't on this server or failed to start")
                 i += 1
                 continue
             }

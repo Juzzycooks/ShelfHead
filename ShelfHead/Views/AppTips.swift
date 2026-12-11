@@ -1,5 +1,7 @@
 import TipKit
 
+/// Batch 505 adds two more (`QuickBookmarkTip`, `WholeBookScrubTip`), same pattern.
+///
 /// Stage 6 (REDESIGN_PROPOSAL_2026-08-26.md §10): three TipKit tips, each shown once,
 /// each dismissible, no in-app onboarding flow to maintain. §10's own reasoning for why
 /// this — not a first-run walkthrough — is the right amount of discoverability: this
@@ -66,7 +68,7 @@ struct CassetteFlipTip: Tip {
         Text("Tap the cover to flip it")
     }
     var message: Text? {
-        Text("Flip to the cassette view for a tape-deck look at what's playing.")
+        Text("Flip to the cassette view for a tape-deck look at what\u{2019}s playing.")
     }
     var image: Image? {
         Image(systemName: "arrow.2.squarepath")
@@ -109,5 +111,65 @@ struct DrivingModeTip: Tip {
     var rules: [Rule] {
         #Rule(Self.$minutesPlayedLifetime) { $0 >= 20 }
         #Rule(Self.$drivingModeOpened) { $0 == false }
+    }
+}
+
+/// Batch 505 (scan 2026-12-11 P1): teaches the long-press "Add Bookmark Here" on the player's
+/// Bookmarks tool. Shown only after the listener has added a bookmark the slow way (from the
+/// Bookmarks sheet's button, see `BookmarksSheet.addBookmarkNow()`), and never to someone who
+/// has already used the long-press (`PlayerView.addQuickBookmark()` sets `quickBookmarkUsed`
+/// and invalidates the tip). `MaxDisplayCount(1)` (Apple: Tip/MaxDisplayCount, iOS 17.0)
+/// retires it after one showing.
+struct QuickBookmarkTip: Tip {
+    @Parameter
+    static var sheetBookmarkCount: Int = 0
+    @Parameter
+    static var quickBookmarkUsed: Bool = false
+
+    var title: Text {
+        Text("Bookmark in one step")
+    }
+    var message: Text? {
+        Text("Touch and hold Bookmarks to save this moment without opening the list.")
+    }
+    var image: Image? {
+        Image(systemName: "bookmark")
+    }
+    var rules: [Rule] {
+        #Rule(Self.$sheetBookmarkCount) { $0 >= 1 }
+        #Rule(Self.$quickBookmarkUsed) { $0 == false }
+    }
+    var options: [any TipOption] {
+        MaxDisplayCount(1)
+    }
+}
+
+/// Batch 505 (scan 2026-12-11 P2): teaches the WHOLE BOOK rail's hold-then-drag scrub
+/// (`BookPositionRail`). Not on a first open: it needs the third full-player open (the same
+/// counter `CassetteFlipTip` uses, donated by `PlayerView`) and at least one finished chapter
+/// scrub (donated by `PlayerProgressSection`), so it arrives once the listener already moves
+/// around inside a chapter. A rail scrub sets `railScrubbed` and invalidates it.
+struct WholeBookScrubTip: Tip {
+    @Parameter
+    static var chapterScrubCount: Int = 0
+    @Parameter
+    static var railScrubbed: Bool = false
+
+    var title: Text {
+        Text("Jump anywhere in the book")
+    }
+    var message: Text? {
+        Text("Touch and hold this bar, then drag to move through the whole book.")
+    }
+    var image: Image? {
+        Image(systemName: "hand.draw")
+    }
+    var rules: [Rule] {
+        #Rule(CassetteFlipTip.$playerOpenCount) { $0 >= 3 }
+        #Rule(Self.$chapterScrubCount) { $0 >= 1 }
+        #Rule(Self.$railScrubbed) { $0 == false }
+    }
+    var options: [any TipOption] {
+        MaxDisplayCount(1)
     }
 }

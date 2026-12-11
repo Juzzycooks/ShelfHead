@@ -76,6 +76,7 @@ struct AllBookmarksView: View {
                     }
                 }
                 .scrollContentBackground(.hidden)
+                .readableListColumn()   // Batch 504: 720pt column on iPad
                 // Explicit placement — see SettingsView.swift's `.searchable` comment:
                 // iOS 26's default search placement floats near the bottom of the
                 // screen, which collides with this app's own custom floating
@@ -459,6 +460,9 @@ struct AuthorsBrowseView: View {
     var search: String = ""
     /// Critique 2026-10-05 (Library): tab re-tap scroll-to-top, as in Books.
     var scrollToTopSignal: Int = 0
+    /// Batch 505 (scan B8): clears the Library search field; the no-match state offers it
+    /// as Clear Search, as Books does. Nil hides the button.
+    var onClearSearch: (() -> Void)? = nil
     @Environment(LibraryViewModel.self) private var libraryViewModel
     /// Observed so a star toggle immediately re-renders every row (favorites are also
     /// used offline by the "New From Favourites" smart filter — see `FavoritesStore`).
@@ -503,7 +507,9 @@ struct AuthorsBrowseView: View {
                     icon: search.isEmpty ? "person.2" : "magnifyingglass",
                     title: search.isEmpty ? "No authors" : "No matches",
                     subtitle: search.isEmpty ? "Author data will appear once your library is scanned"
-                                             : "No authors match “\(search)”"
+                                             : "No authors match “\(search)”",
+                    actionTitle: search.isEmpty || onClearSearch == nil ? nil : "Clear Search",
+                    action: search.isEmpty ? nil : onClearSearch
                 )
             } else if #available(iOS 26.0, *) {
                 // Batch 496 (REVIEW 2026-11-11 L8): letter sections + section index (iOS 26+).
@@ -523,6 +529,7 @@ struct AuthorsBrowseView: View {
                     }
                 }
                 .scrollContentBackground(.hidden)
+                .readableListColumn()   // Batch 504: 720pt column on iPad
                 .transition(.opacity)
                 .scrollsToTop(signal: scrollToTopSignal,
                               firstID: BrowseLetterIndex.displayedFirst(starred: layout.starred, sections: layout.sections)?.id)
@@ -540,6 +547,7 @@ struct AuthorsBrowseView: View {
                     }
                 }
                 .scrollContentBackground(.hidden)
+                .readableListColumn()   // Batch 504: 720pt column on iPad
                 .transition(.opacity)
                 .scrollsToTop(signal: scrollToTopSignal, firstID: split.displayedFirst?.id)
             }
@@ -550,6 +558,10 @@ struct AuthorsBrowseView: View {
                 await libraryViewModel.loadFilterData()
             }
         }
+        // Batch 505 (scan B3): pull to refresh on both list branches (iOS 26 letter index and
+        // the older flat list). `loadFilterData()` always fetches, existing data or not; the
+        // list stays on screen meanwhile (the skeleton needs `filterData == nil`).
+        .refreshable { await libraryViewModel.loadFilterData() }
         .onReceive(NotificationCenter.default.publisher(for: .shelfheadAccountChanged)) { _ in artworkStore.reset() }
         .reexpandsTabBarOnAppear()
     }
@@ -644,7 +656,8 @@ struct AuthorBooksView: View {
     var body: some View {
         PersonBooksPage(kind: .author, name: author.name,
                         filter: APIFilter.encode(group: "authors", value: author.id),
-                        tileSubtitle: { AuthorBooksView.tileSubtitle(for: $0) })
+                        tileSubtitle: { AuthorBooksView.tileSubtitle(for: $0) },
+                        author: author)
     }
 }
 
@@ -734,7 +747,7 @@ enum BookDrillDownSort: String, CaseIterable, Identifiable {
     }
 }
 
-/// The shared author / narrator page: a header (name, counts), a monochrome star toggle
+/// The shared author / narrator page: a header (art, counts), a monochrome star toggle
 /// and a sort menu in the bar, then the grid. Was a bare cover grid with no actions, and
 /// starring was swipe-only on the list row.
 private struct PersonBooksPage: View {
@@ -744,9 +757,14 @@ private struct PersonBooksPage: View {
     let name: String
     let filter: String
     var tileSubtitle: ((LibraryItem) -> String)? = nil
+    /// Batch 505 (scan B9): the author, for the server photo in the header. Nil for a narrator.
+    var author: NamedEntity? = nil
 
     @Environment(LibraryViewModel.self) private var libraryViewModel
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var favorites = FavoritesStore.shared
+    /// Batch 505 (scan B9): the author's photo, the same lookup (and fallback) the Authors row uses.
+    @State private var artworkStore = BrowseArtworkStore()
     @State private var books: [LibraryItem] = []
     @State private var isLoading = true
     @State private var loadFailed = false
@@ -787,17 +805,7 @@ private struct PersonBooksPage: View {
                                subtitle: .verbatim(kind == .author ? String(localized: "Nothing found for this author") : String(localized: "Nothing found for \(name)", comment: "Empty state; %@ is a narrator\u{2019}s name")))
             } else {
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Typo.heroTitle(Text(name))
-                            .foregroundStyle(Color.shelfCream)
-                            .lineLimit(2)
-                        Typo.figure(Text(BookDrillDownSort.countText(books: books)))
-                            .foregroundStyle(Color.shelfMuted)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, Space.pageH)
-                    .padding(.top, Space.l)
-                    .accessibilityElement(children: .combine)
+                    header
 
                     LazyVGrid(columns: columns, spacing: 20) {
                         ForEach(sortedBooks) { item in
@@ -862,8 +870,33 @@ private struct PersonBooksPage: View {
         .systemChromeTint()
         .refreshable { await load() }
         .task { await load() }
+        .task { if let author { await artworkStore.loadAuthor(author) } }
         .onChange(of: sort) { _, newSort in sortedBooks = BookDrillDownSort.sorted(books, by: newSort) }
         .reexpandsTabBarOnAppear()
+    }
+
+    /// Batch 505 (scan B9): was the name again in hero type under the bar's own title, and no
+    /// picture. Now one title (the navigation bar's) and the person's art beside the counts:
+    /// the author's server photo, else a mosaic of the first covers in server (title) order, so
+    /// it doesn't reshuffle with the sort menu (no extra request
+    /// for a narrator; the author lookup is the one the Authors row already makes). Stacks at
+    /// accessibility sizes, like Series detail's hero.
+    private var header: some View {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.m))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: Space.m))
+        return layout {
+            BrowseRowArt(artwork: BrowseArtwork.personHeader(stored: author.flatMap { artworkStore.artwork[BrowseArtworkStore.authorKey($0)] },
+                                                     bookIds: books.map(\.id)),
+                         placeholderSymbol: kind == .author ? "person.fill" : "mic.fill",
+                         side: 72)
+            Typo.figure(Text(BookDrillDownSort.countText(books: books)))
+                .foregroundStyle(Color.shelfMuted)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, Space.pageH)
+        .padding(.top, Space.l)
+        .accessibilityElement(children: .combine)
     }
 
     private func load() async {
@@ -888,6 +921,16 @@ struct BrowseArtwork {
     var photoURL: URL?
     var coverIDs: [String]
     var bookCount: Int?
+
+    /// Batch 505 (scan B9): the author/narrator page header art: the author's photo when the
+    /// server has one, else the first four covers of the page (in the order shown). Pure,
+    /// pinned by `Batch505BrowseTests`.
+    static func personHeader(stored: BrowseArtwork?, bookIds: [String]) -> BrowseArtwork {
+        if let photo = stored?.photoURL {
+            return BrowseArtwork(photoURL: photo, coverIDs: [], bookCount: stored?.bookCount)
+        }
+        return BrowseArtwork(photoURL: nil, coverIDs: ListRowArtwork.coverIDs(bookIds), bookCount: nil)
+    }
 }
 
 /// Loads `BrowseArtwork` lazily, one row at a time (rows are in a `List`, so only visible rows
@@ -918,20 +961,35 @@ final class BrowseArtworkStore {
         let key = "n:\(name)"
         guard artwork[key] == nil, inFlight.insert(key).inserted else { return }
         defer { inFlight.remove(key) }
+        // Batch 505 (scan B6): the same one-page request as before, read directly so the
+        // response's `total` gives the row its book count, as Author rows have.
+        guard let libraryId = libraryViewModel.selectedLibrary?.id else { return }
         let filter = APIFilter.encode(group: "narrators", value: name)
-        guard let items = await libraryViewModel.items(filteredBy: filter, limit: 4, allPages: false) else { return }
-        artwork[key] = BrowseArtwork(photoURL: nil, coverIDs: items.map(\.id), bookCount: nil)
+        guard let response = try? await AudiobookshelfAPI.shared.getLibraryItems(
+                libraryId: libraryId, limit: 4, page: 0, filter: filter, sort: LibrarySort.title.rawValue),
+              libraryViewModel.selectedLibrary?.id == libraryId else { return }
+        artwork[key] = BrowseArtwork(photoURL: nil, coverIDs: response.results.map(\.id),
+                                     bookCount: Self.narratorBookCount(total: response.total, firstPage: response.results.count))
+    }
+
+    /// Batch 505 (scan B6): the server's `total`, unless it is missing or smaller than the page
+    /// it came with (then the page size is the floor). Nil when nothing came back, so a row
+    /// never says "0 books". Pinned by `Batch505BrowseTests`.
+    nonisolated static func narratorBookCount(total: Int, firstPage: Int) -> Int? {
+        let count = max(total, firstPage)
+        return count > 0 ? count : nil
     }
 
     static func authorKey(_ author: NamedEntity) -> String { "a:\(author.id)" }
     static func narratorKey(_ name: String) -> String { "n:\(name)" }
 }
 
-/// The 44 pt leading thumbnail for an Authors / Narrators row.
-private struct BrowseRowArt: View {
+/// The 44 pt leading thumbnail for an Authors / Narrators row. Batch 505: internal (Collections
+/// and Playlists rows use it, scan B2) and sized by `side` (the person page's 72 pt header, B9).
+struct BrowseRowArt: View {
     let artwork: BrowseArtwork?
     let placeholderSymbol: String
-    private let side: CGFloat = 44
+    var side: CGFloat = 44
 
     var body: some View {
         Group {
@@ -954,7 +1012,7 @@ private struct BrowseRowArt: View {
     @ViewBuilder
     private func mosaic(_ ids: [String]) -> some View {
         if ids.count == 1 {
-            CachedCover(url: shelfCoverURL(itemId: ids[0], width: 120))
+            CachedCover(url: shelfCoverURL(itemId: ids[0], width: max(120, Int(side * 3))))
         } else {
             let cell = side / 2
             VStack(spacing: 0) {
@@ -964,7 +1022,7 @@ private struct BrowseRowArt: View {
                             let index = row * 2 + col
                             Group {
                                 if index < ids.count {
-                                    CachedCover(url: shelfCoverURL(itemId: ids[index], width: 80))
+                                    CachedCover(url: shelfCoverURL(itemId: ids[index], width: max(80, Int(side * 1.5))))
                                 } else {
                                     Color.shelfSurface
                                 }
@@ -985,6 +1043,8 @@ struct NarratorsBrowseView: View {
     var search: String = ""
     /// Critique 2026-10-05 (Library): tab re-tap scroll-to-top, as in Books.
     var scrollToTopSignal: Int = 0
+    /// Batch 505 (scan B8): see `AuthorsBrowseView.onClearSearch`.
+    var onClearSearch: (() -> Void)? = nil
     @Environment(LibraryViewModel.self) private var libraryViewModel
     /// See `AuthorsBrowseView`'s identical property for why this is observed here too.
     @State private var favorites = FavoritesStore.shared
@@ -1035,7 +1095,9 @@ struct NarratorsBrowseView: View {
                     icon: search.isEmpty ? "mic" : "magnifyingglass",
                     title: search.isEmpty ? "No narrators" : "No matches",
                     subtitle: search.isEmpty ? "Narrator data will appear once your library is scanned"
-                                             : "No narrators match “\(search)”"
+                                             : "No narrators match “\(search)”",
+                    actionTitle: search.isEmpty || onClearSearch == nil ? nil : "Clear Search",
+                    action: search.isEmpty ? nil : onClearSearch
                 )
             } else if #available(iOS 26.0, *) {
                 // Batch 496 (REVIEW 2026-11-11 L8): letter sections + section index (iOS 26+).
@@ -1055,6 +1117,7 @@ struct NarratorsBrowseView: View {
                     }
                 }
                 .scrollContentBackground(.hidden)
+                .readableListColumn()   // Batch 504: 720pt column on iPad
                 .transition(.opacity)
                 .scrollsToTop(signal: scrollToTopSignal,
                               firstID: BrowseLetterIndex.displayedFirst(starred: layout.starred, sections: layout.sections))
@@ -1072,6 +1135,7 @@ struct NarratorsBrowseView: View {
                     }
                 }
                 .scrollContentBackground(.hidden)
+                .readableListColumn()   // Batch 504: 720pt column on iPad
                 .transition(.opacity)
                 .scrollsToTop(signal: scrollToTopSignal, firstID: split.displayedFirst)
             }
@@ -1086,6 +1150,8 @@ struct NarratorsBrowseView: View {
                 await libraryViewModel.loadFilterData()
             }
         }
+        // Batch 505 (scan B3): pull to refresh, both branches; see `AuthorsBrowseView`.
+        .refreshable { await libraryViewModel.loadFilterData() }
         .onReceive(NotificationCenter.default.publisher(for: .shelfheadAccountChanged)) { _ in artworkStore.reset() }
         .reexpandsTabBarOnAppear()
     }
@@ -1103,8 +1169,15 @@ struct NarratorsBrowseView: View {
                 // ID-3 (V5): narrators have no photos on the server; a cover mosaic.
                 BrowseRowArt(artwork: artworkStore.artwork[BrowseArtworkStore.narratorKey(narrator)],
                              placeholderSymbol: "mic.fill")
-                Typo.rowTitle(Text(narrator))
-                    .foregroundStyle(Color.shelfCream)
+                // Batch 505 (scan B6): the book count under the name, as Author rows show it.
+                VStack(alignment: .leading, spacing: 2) {
+                    Typo.rowTitle(Text(narrator))
+                        .foregroundStyle(Color.shelfCream)
+                    if let count = artworkStore.artwork[BrowseArtworkStore.narratorKey(narrator)]?.bookCount {
+                        Typo.rowSubtitle(Text(browseBookCountPhrase(count)))
+                            .foregroundStyle(Color.shelfMuted)
+                    }
+                }
                 Spacer()
                 if isFavorite {
                     // Same `.symbolEffect(.bounce, value:)` polish as

@@ -38,8 +38,8 @@ final class HomeAlsoInProgressTests: XCTestCase {
 
     func testBSideHintNamesTheBookItReplaces() {
         XCTAssertEqual(HomeBSideCard.accessibilityHint(playsInstead: nil),
-                       "Plays a random book you haven't started yet.")
+                       "Plays a random book you haven\u{2019}t started yet.")
         XCTAssertEqual(HomeBSideCard.accessibilityHint(playsInstead: "Plays instead of Dune"),
-                       "Plays a random book you haven't started yet. Plays instead of Dune.")
+                       "Plays a random book you haven\u{2019}t started yet. Plays instead of Dune.")
     }
 }

@@ -40,10 +40,10 @@ final class DrivingModeTransportTests: XCTestCase {
 
     func testBannerCopyNamesTheDownloadWhenUsingLocally() {
         XCTAssertNil(ConnectivityCopy.message(for: .ok, usingDownload: true))
-        XCTAssertEqual(ConnectivityCopy.message(for: .offline, usingDownload: false), "You're offline")
+        XCTAssertEqual(ConnectivityCopy.message(for: .offline, usingDownload: false), "You\u{2019}re offline")
         XCTAssertEqual(ConnectivityCopy.message(for: .offline, usingDownload: true), "Offline \u{00B7} using your download")
-        XCTAssertEqual(ConnectivityCopy.message(for: .serverUnreachable, usingDownload: false), "Can't reach your server")
+        XCTAssertEqual(ConnectivityCopy.message(for: .serverUnreachable, usingDownload: false), "Can\u{2019}t reach your server")
         XCTAssertEqual(ConnectivityCopy.message(for: .serverUnreachable, usingDownload: true),
-                       "Can't reach your server \u{00B7} using your download")
+                       "Can\u{2019}t reach your server \u{00B7} using your download")
     }
 }

@@ -261,7 +261,7 @@ nonisolated enum IntelligenceUnavailable: Equatable, Sendable {
             return String(localized: "Needs iOS 26 or later.",
                           comment: "Why Apple Intelligence features are unavailable: the iOS version is too old")
         case .deviceNotEligible:
-            return String(localized: "This iPhone doesn't support Apple Intelligence.",
+            return String(localized: "This iPhone doesn\u{2019}t support Apple Intelligence.",
                           comment: "Why Apple Intelligence features are unavailable: unsupported device")
         case .appleIntelligenceOff:
             return String(localized: "Turn on Apple Intelligence in Settings to use this.",
@@ -279,10 +279,10 @@ nonisolated enum IntelligenceUnavailable: Equatable, Sendable {
             return String(localized: "Too many requests just now. Try again in a minute.",
                           comment: "Why Apple Intelligence features are unavailable: rate limited")
         case .unsupportedLanguage:
-            return String(localized: "Apple Intelligence doesn't support this book's language yet.",
+            return String(localized: "Apple Intelligence doesn\u{2019}t support this book\u{2019}s language yet.",
                           comment: "Why Apple Intelligence features are unavailable: unsupported transcript language")
         case .refused:
-            return String(localized: "Apple Intelligence couldn't write this one.",
+            return String(localized: "Apple Intelligence couldn\u{2019}t write this one.",
                           comment: "Shown when the model declined or its safety guardrails blocked a recap")
         case .contextTooLarge:
             return String(localized: "This part is too long to summarise.",

@@ -347,7 +347,7 @@ final class PlaybackCoordinator {
         hasBook && (isPlaying || !isAwaitingResume)
     }
 
-    private func performSkip(forward: Bool, allowColdStart: Bool) async -> SkipAction {
+    private func performSkip(forward: Bool, allowColdStart: Bool, seconds: Double? = nil) async -> SkipAction {
         guard let vm = await ensureSomethingLoaded() else { return .nothingPlaying }
         let action = PlaybackCoordinator.skipAction(hasBook: vm.currentBook != nil,
                                                     isAwaitingResume: vm.isAwaitingResume,
@@ -357,7 +357,8 @@ final class PlaybackCoordinator {
         case .skip:
             // Review 3 Medium 4: act on the service directly (what the view model forwards to anyway).
             let service = AudioPlayerService.shared
-            if forward { service.skipForward() } else { service.skipBackward() }
+            // Batch 505 (W7): nil is the configured interval (`AudioPlayerService.skipForward(_:)`).
+            if forward { service.skipForward(seconds) } else { service.skipBackward(seconds) }
         case .coldStart:
             // Cold start: just resume rather than racing a skip against the seek to
             // the resume position that `startPlayback` performs asynchronously once
@@ -395,8 +396,9 @@ final class PlaybackCoordinator {
     }
 
     /// Review 2 Medium 3: Siri/Shortcuts skip. Never starts playback; throws a spoken error instead.
-    func skipFromIntent(forward: Bool) async throws {
-        switch await performSkip(forward: forward, allowColdStart: false) {
+    /// Batch 505 (W7): `seconds` nil skips by the configured interval, as before.
+    func skipFromIntent(forward: Bool, seconds: Double? = nil) async throws {
+        switch await performSkip(forward: forward, allowColdStart: false, seconds: seconds) {
         case .skip, .coldStart: return
         case .needsPlayFirst: throw PlaybackIntentError.pressPlayFirstToSkip
         case .nothingPlaying: throw PlaybackIntentError.nothingPlaying
@@ -810,7 +812,7 @@ extension AudiobookEntity: IndexedEntity {
 @available(iOS 18.0, *)
 struct OpenAudiobookIntent: OpenIntent {
     static var title: LocalizedStringResource = "Open Audiobook"
-    static var description = IntentDescription("Open an audiobook's page in ShelfHead.")
+    static var description = IntentDescription("Open an audiobook\u{2019}s page in ShelfHead.")
 
     @Parameter(title: "Book")
     var target: AudiobookEntity
@@ -976,15 +978,15 @@ enum FindInAudiobookOutcome: Equatable {
         case .jump:
             return IntentDialog(LocalizedStringResource("Jumping to it."))
         case .noBook:
-            return IntentDialog(LocalizedStringResource("There's no audiobook to search. Start one in ShelfHead first."))
+            return IntentDialog(LocalizedStringResource("There\u{2019}s no audiobook to search. Start one in ShelfHead first."))
         case .noTranscript:
-            return IntentDialog(LocalizedStringResource("This book doesn't have a transcript yet. Open it in ShelfHead and tap Transcribe."))
+            return IntentDialog(LocalizedStringResource("This book doesn\u{2019}t have a transcript yet. Open it in ShelfHead and tap Transcribe."))
         case .notFound:
-            return IntentDialog(LocalizedStringResource("I couldn't find that in this book."))
+            return IntentDialog(LocalizedStringResource("I couldn\u{2019}t find that in this book."))
         case .onlyAhead:
-            return IntentDialog(LocalizedStringResource("That only comes up in a part you haven't heard yet."))
+            return IntentDialog(LocalizedStringResource("That only comes up in a part you haven\u{2019}t heard yet."))
         case .couldNotPlay:
-            return IntentDialog(LocalizedStringResource("I found it, but couldn't start the book. Try again in ShelfHead."))
+            return IntentDialog(LocalizedStringResource("I found it, but couldn\u{2019}t start the book. Try again in ShelfHead."))
         }
     }
 }
@@ -1026,6 +1028,8 @@ enum PlaybackIntentError: Error, CustomLocalizedStringResourceConvertible {
     case noBookLoaded
     case sleepTimerNeedsChapters
     case chapterNavigationUnavailable
+    // Batch 509: the server refused the bookmark (the book is gone or the account can't change it).
+    case bookmarkNotSaved
 
     /// Review 2 Low (Siri): pure choice of sleep-timer failure; a loaded book that can't arm needs play first.
     nonisolated static func sleepTimerError(hasBook: Bool) -> PlaybackIntentError {
@@ -1034,8 +1038,10 @@ enum PlaybackIntentError: Error, CustomLocalizedStringResourceConvertible {
 
     var localizedStringResource: LocalizedStringResource {
         switch self {
+        case .bookmarkNotSaved:
+            return "The bookmark couldn\u{2019}t be saved. Your server no longer has this book, or your account can\u{2019}t change it."
         case .nothingPlaying:
-            return "There's no audiobook to skip in. Start one in ShelfHead first."
+            return "There\u{2019}s no audiobook to skip in. Start one in ShelfHead first."
         case .noSleepTimerTarget:
             return "Start an audiobook first, then set the sleep timer."
         case .pressPlayFirstToSkip:
@@ -1043,11 +1049,11 @@ enum PlaybackIntentError: Error, CustomLocalizedStringResourceConvertible {
         case .pressPlayFirstForSleepTimer:
             return "Press play first, then set the sleep timer."
         case .noBookLoaded:
-            return "There's no audiobook loaded. Start one in ShelfHead first."
+            return "There\u{2019}s no audiobook loaded. Start one in ShelfHead first."
         case .sleepTimerNeedsChapters:
-            return "This book has no chapters, so the timer can't stop at the end of one."
+            return "This book has no chapters, so the timer can\u{2019}t stop at the end of one."
         case .chapterNavigationUnavailable:
-            return "There's no other chapter to go to."
+            return "There\u{2019}s no other chapter to go to."
         }
     }
 }
@@ -1055,13 +1061,37 @@ enum PlaybackIntentError: Error, CustomLocalizedStringResourceConvertible {
 /// Skip back in the current book. `AudioPlaybackIntent` (not plain `AppIntent`) so this
 /// also works from the lock screen / while the app is fully terminated, matching
 /// `ResumePlaybackIntent` above — a no-op if nothing was ever loaded to skip within.
+///
+/// Batch 505 (scan 2026-12-11 W7): an optional `seconds`. Left empty (as every shortcut saved
+/// before this batch is, and as the Siri phrase leaves it) it skips by the interval set in
+/// Settings, exactly as before; set, it skips by that many seconds. Still silent on success:
+/// a spoken "Skipped back 30 seconds" would talk over the book.
 struct SkipBackIntent: AudioPlaybackIntent {
     static var title: LocalizedStringResource = "Skip Back"
     static var description = IntentDescription("Skip back in the current audiobook.")
 
+    @Parameter(title: "Seconds", description: "Leave empty to use your skip interval from Settings.")
+    var seconds: Int?
+
+    static var parameterSummary: some ParameterSummary {
+        When(\.$seconds, .hasAnyValue) {
+            Summary("Skip back \(\.$seconds) seconds")
+        } otherwise: {
+            Summary("Skip back by your skip interval") {
+                \.$seconds
+            }
+        }
+    }
+
     @MainActor
     func perform() async throws -> some IntentResult {
-        try await PlaybackCoordinator.shared.skipFromIntent(forward: false)
+        let amount: Double?
+        switch SkipIntentSeconds.choice(seconds) {
+        case .configuredInterval: amount = nil
+        case .seconds(let value): amount = value
+        case .outOfRange: throw $seconds.needsValueError("Choose from 1 to 3,600 seconds")
+        }
+        try await PlaybackCoordinator.shared.skipFromIntent(forward: false, seconds: amount)
         return .result()
     }
 }
@@ -1070,10 +1100,49 @@ struct SkipAheadIntent: AudioPlaybackIntent {
     static var title: LocalizedStringResource = "Skip Forward"
     static var description = IntentDescription("Skip forward in the current audiobook.")
 
+    @Parameter(title: "Seconds", description: "Leave empty to use your skip interval from Settings.")
+    var seconds: Int?
+
+    static var parameterSummary: some ParameterSummary {
+        When(\.$seconds, .hasAnyValue) {
+            Summary("Skip forward \(\.$seconds) seconds")
+        } otherwise: {
+            Summary("Skip forward by your skip interval") {
+                \.$seconds
+            }
+        }
+    }
+
     @MainActor
     func perform() async throws -> some IntentResult {
-        try await PlaybackCoordinator.shared.skipFromIntent(forward: true)
+        let amount: Double?
+        switch SkipIntentSeconds.choice(seconds) {
+        case .configuredInterval: amount = nil
+        case .seconds(let value): amount = value
+        case .outOfRange: throw $seconds.needsValueError("Choose from 1 to 3,600 seconds")
+        }
+        try await PlaybackCoordinator.shared.skipFromIntent(forward: true, seconds: amount)
         return .result()
+    }
+}
+
+/// Batch 505 (W7): the pure half of the skip intents' `seconds`, pinned by
+/// `Batch505SiriAndNotificationTests`.
+nonisolated enum SkipIntentSeconds {
+    static let range: ClosedRange<Int> = 1...3600
+
+    enum Choice: Equatable {
+        /// Empty: the interval from Settings (this book's override, else the global one).
+        case configuredInterval
+        case seconds(Double)
+        /// Zero, negative or over an hour: reported rather than clamped, as
+        /// `SetPlaybackSpeedIntent.validatedSpeed` does.
+        case outOfRange
+    }
+
+    static func choice(_ requested: Int?) -> Choice {
+        guard let requested else { return .configuredInterval }
+        return range.contains(requested) ? .seconds(Double(requested)) : .outOfRange
     }
 }
 
@@ -1290,9 +1359,12 @@ extension PlaybackCoordinator {
     func addBookmarkFromIntent(note: String?) async throws -> PlayerViewModel.BookmarkSaveResult {
         guard let vm = await ensureSomethingLoaded(),
               PlaybackCoordinator.canBookmark(hasBook: vm.currentBook != nil, time: vm.currentTime,
-                                              isTransientOverride: AudioPlayerService.shared.transientOverride != nil),
-              let result = await vm.addBookmarkAtCurrentTime(note: note) else {
+                                              isTransientOverride: AudioPlayerService.shared.transientOverride != nil) else {
             throw PlaybackIntentError.noBookLoaded
+        }
+        // Batch 509: a book is loaded, so a nil here is a save the server refused, not "no book".
+        guard let result = await vm.addBookmarkAtCurrentTime(note: note) else {
+            throw PlaybackIntentError.bookmarkNotSaved
         }
         return result
     }
@@ -1382,7 +1454,7 @@ struct AddBookmarkActionIntent: AppIntent {
     func perform() async throws -> some IntentResult & ProvidesDialog {
         let result = try await PlaybackCoordinator.shared.addBookmarkFromIntent(note: note)
         return .result(dialog: Self.confirmsOffline(result)
-            ? IntentDialog(LocalizedStringResource("Bookmark saved. It will sync when you're back online."))
+            ? IntentDialog(LocalizedStringResource("Bookmark saved. It will sync when you\u{2019}re back online."))
             : IntentDialog(LocalizedStringResource("Bookmark added.")))
     }
 }
@@ -1480,20 +1552,68 @@ struct GetCurrentAudiobookIntent: AppIntent {
     static var title: LocalizedStringResource = "Get Current Audiobook"
     static var description = IntentDescription("Get the audiobook you are listening to, with your position and chapter.")
 
-    /// Pure: "‹chapter› · 1:02:03 of 9:30:00", or just the position when the book has no chapters.
-    nonisolated static func summaryLine(chapter: String?, position: Double, duration: Double) -> String {
-        let at = position.formattedTime
-        let of = duration > 0 ? " / \(duration.formattedTime)" : ""
-        guard let chapter, !chapter.isEmpty else { return at + of }
-        return "\(chapter), \(at)\(of)"
+
+    /// Batch 505 (scan 2026-12-11 W2): how far in and how much is left, in words Siri can say
+    /// ("1 hour, 2 minutes"), not clock times ("1:02:03 / 9:30:00", which it read digit by
+    /// digit). Whole minutes from a minute up (rounded, so 8:27:57 left is "8 hours, 28
+    /// minutes"), seconds below that. `DateComponentsFormatter` with `.full` spells the units in
+    /// the locale's own words, so no number goes through `String(localized:)`.
+    nonisolated static func spokenDuration(_ seconds: Double, locale: Locale = .current) -> String {
+        let value = max(seconds.isFinite ? seconds : 0, 0)
+        let formatter = DateComponentsFormatter()
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.locale = locale
+        formatter.calendar = calendar
+        formatter.unitsStyle = .full
+        formatter.zeroFormattingBehavior = .dropAll
+        let rounded: Double
+        if value >= 60 {
+            formatter.allowedUnits = [.hour, .minute]
+            rounded = (value / 60).rounded() * 60
+        } else {
+            formatter.allowedUnits = [.second]
+            rounded = value.rounded()
+        }
+        if rounded == 0 {
+            // `.dropAll` would leave nothing to say for zero.
+            formatter.zeroFormattingBehavior = .default
+        }
+        return formatter.string(from: rounded) ?? rounded.formattedTime
+    }
+
+    /// Batch 505 (W2): the spoken dialog. "Dune, Chapter 3. 1 hour, 2 minutes in, 8 hours,
+    /// 28 minutes left." Chapter and "left" drop out when the book has no chapters or no length.
+    nonisolated static func spokenLine(title: String, chapter: String?, position: Double, duration: Double,
+                                       locale: Locale = .current) -> String {
+        let elapsed = spokenDuration(position, locale: locale)
+        let remainingSeconds = duration - position
+        let remaining: String? = duration > 0 && remainingSeconds >= 1
+            ? spokenDuration(remainingSeconds, locale: locale) : nil
+        let trimmedChapter = chapter?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let chapterTitle: String? = trimmedChapter.isEmpty ? nil : trimmedChapter
+        switch (chapterTitle, remaining) {
+        case let (chapter?, remaining?):
+            return String(localized: "\(title), \(chapter). \(elapsed) in, \(remaining) left.",
+                          comment: "Siri's answer to Get Current Audiobook. Book title, chapter title, time listened (e.g. '1 hour, 2 minutes'), time left.")
+        case let (chapter?, nil):
+            return String(localized: "\(title), \(chapter). \(elapsed) in.",
+                          comment: "Siri's answer to Get Current Audiobook for a book of unknown length. Book title, chapter title, time listened.")
+        case let (nil, remaining?):
+            return String(localized: "\(title). \(elapsed) in, \(remaining) left.",
+                          comment: "Siri's answer to Get Current Audiobook for a book without chapters. Book title, time listened, time left.")
+        case (nil, nil):
+            return String(localized: "\(title). \(elapsed) in.",
+                          comment: "Siri's answer to Get Current Audiobook for a book without chapters or length. Book title, time listened.")
+        }
     }
 
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<AudiobookEntity> & ProvidesDialog {
         let current = try await PlaybackCoordinator.shared.currentBookFromIntent()
-        let line = Self.summaryLine(chapter: current.chapter, position: current.position, duration: current.duration)
-        let title = current.entity.title
-        return .result(value: current.entity, dialog: IntentDialog(LocalizedStringResource("\(title): \(line)")))
+        let spoken = Self.spokenLine(title: current.entity.title, chapter: current.chapter,
+                                     position: current.position, duration: current.duration)
+        // The returned value is unchanged (the book entity), so shortcuts built on it still work.
+        return .result(value: current.entity, dialog: IntentDialog(LocalizedStringResource("\(spoken)")))
     }
 }
 
@@ -1583,9 +1703,10 @@ struct ShelfHeadShortcuts: AppShortcutsProvider {
             systemImageName: "moon.zzz.fill"
         )
         // Batch 499 (REVIEW 2026-11-11 F12): Pause, Add Bookmark and Next Chapter are the three
-        // worth saying aloud. That makes nine of the ten AppShortcuts an app may declare; Set
-        // Playback Speed, Set Listening Profile, Get Current Audiobook, Play or Pause and
-        // Previous Chapter are still actions in the Shortcuts app, without phrases.
+        // worth saying aloud. That made nine of the ten AppShortcuts an app may declare (Batch 505
+        // added Get Current Audiobook as the tenth, below); Set Playback Speed, Set Listening
+        // Profile, Play or Pause and Previous Chapter are still actions in the Shortcuts app,
+        // without phrases.
         AppShortcut(
             intent: PauseActionIntent(),
             phrases: ["Pause \(.applicationName)", "Pause my audiobook in \(.applicationName)"],
@@ -1603,6 +1724,19 @@ struct ShelfHeadShortcuts: AppShortcutsProvider {
             phrases: ["Next chapter in \(.applicationName)", "Skip to the next chapter in \(.applicationName)"],
             shortTitle: "Next Chapter",
             systemImageName: "forward.end.fill"
+        )
+        // Batch 505 (scan 2026-12-11 W2): the tenth and last App Shortcut an app may declare
+        // (HIG, App Shortcuts: "Each app can include up to 10 App Shortcuts"). Siri answers with
+        // `GetCurrentAudiobookIntent.spokenLine`. A new shortcut now means retiring one above.
+        AppShortcut(
+            intent: GetCurrentAudiobookIntent(),
+            phrases: [
+                "What am I listening to in \(.applicationName)",
+                "What's playing in \(.applicationName)",
+                "Where am I in my book in \(.applicationName)"
+            ],
+            shortTitle: "Current Audiobook",
+            systemImageName: "book.circle"
         )
     }
 }

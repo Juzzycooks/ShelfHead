@@ -55,6 +55,9 @@ final class AuthViewModel {
     }
     var isLoading = false
     var errorMessage: String?
+    /// Batch 509: set when removing a saved server failed (the account list couldn't be saved),
+    /// so the screen that asked (Account & Security, Kids) can say so. Cleared by that screen.
+    var accountRemovalFailure: String?
     var currentUser: User?
     var serverURL: String = ""
     var username: String = ""
@@ -123,6 +126,9 @@ final class AuthViewModel {
         let serverURL: String
         let username: String
         let customHeaders: [String: String]
+        /// Batch 509: the ended session was an SSO account, so the sign-in form leads with
+        /// the SSO button (`ServerConnectionRules.leadsWithSingleSignOn`).
+        var usesSingleSignOn: Bool = false
         var message: String {
             let host = URL(string: serverURL)?.host ?? serverURL
             return String(localized: "Your session on \(host) ended. Sign in again.", comment: "Sign-in screen line after a saved session was refused at launch; %@ is the server host")
@@ -788,7 +794,7 @@ final class AuthViewModel {
     private func passesParentGate(switchingTo account: ServerAccount, alreadyChecked: Bool) async -> Bool {
         guard !alreadyChecked,
               ParentGate.switchNeedsGate(from: AccountStore.currentAccountId, to: account.id) else { return true }
-        return await ParentGate.authenticate(reason: String(localized: "Open a grown-up's account", comment: "Reason shown in the Face ID / passcode prompt when leaving a child's profile"))
+        return await ParentGate.authenticate(reason: String(localized: "Open a grown-up\u{2019}s account", comment: "Reason shown in the Face ID / passcode prompt when leaving a child's profile"))
     }
 
     /// Re-attempts `switchAccount` after the user has explicitly confirmed an insecure
@@ -987,7 +993,10 @@ final class AuthViewModel {
                 guard removed else {
                     // Deliberately returns rather than continuing: the download tree must
                     // never be deleted for an account that is still in the saved list.
-                    errorMessage = String(localized: "Couldn't remove that server. Please try again.")
+                    // Batch 509: `errorMessage` is only shown on the Add Server form, so this
+                    // failure was invisible in Settings. `accountRemovalFailure` is what the
+                    // Settings screens show.
+                    accountRemovalFailure = String(localized: "Couldn\u{2019}t remove that server. Please try again.")
                     return
                 }
 
@@ -1132,13 +1141,21 @@ final class AuthViewModel {
             // loaded underneath the login screen. Re-checked after the await in case
             // the user switched account or signed in meanwhile.
             await stopPlaybackAndTransfers()
+            // Batch 509: whether the ended session was SSO, so the sign-in form leads with
+            // that button instead of raising the keyboard over it. Read from the saved
+            // account (kept by this path), the same test `switchAccount` uses.
+            var endedUsesSSO = false
+            if let endedAccount = await AccountStore.accounts().first(where: { $0.id == AccountStore.currentAccountId }) {
+                endedUsesSSO = await reauthenticationMethod(for: endedAccount) == .singleSignOn
+            }
             guard generation == sessionGeneration else { return }
             // Polish pass (J1-2): say why the sign-in screen is back, prefilled with this
             // session's server and username — captured before the store is cleared below.
             let endedServer = serverURL.isEmpty ? AuthStore.shared.serverURL : serverURL
             if !endedServer.isEmpty {
                 sessionEndedPrefill = SessionEndedPrefill(serverURL: endedServer, username: username,
-                                                          customHeaders: AuthStore.shared.customHeaders)
+                                                          customHeaders: AuthStore.shared.customHeaders,
+                                                          usesSingleSignOn: endedUsesSSO)
             }
             // Item 5: `deleteAll()` is now best-effort across every key and throws one
             // aggregate error naming the ones it couldn't clear, instead of stopping at
@@ -1254,7 +1271,7 @@ final class AuthViewModel {
                 }
                 AuthStore.shared.clear()
                 isAuthenticated = false
-                errorMessage = String(localized: "Couldn't securely save your credentials. Please try again.")
+                errorMessage = String(localized: "Couldn\u{2019}t securely save your credentials. Please try again.")
                 ShelfLog.error(.auth, "Login persistence failed; rolled back: \(error.localizedDescription)")
                 isLoading = false
                 return false
@@ -1315,9 +1332,9 @@ final class AuthViewModel {
         case .unauthorized:
             return String(localized: "Incorrect username or password.")
         case .forbidden:
-            return String(localized: "Access denied. Check your account's permissions on the server.")
+            return String(localized: "Access denied. Check your account\u{2019}s permissions on the server.")
         case .notFound:
-            return String(localized: "That server address looks reachable, but the login endpoint couldn't be found. Check the URL.")
+            return String(localized: "That server address looks reachable, but the login endpoint couldn\u{2019}t be found. Check the URL.")
         case .invalidURL:
             return String(localized: "Enter a valid server address, e.g. https://library.example.com")
         case .serverError:
@@ -1454,7 +1471,7 @@ final class AuthViewModel {
                 }
                 AuthStore.shared.clear()
                 isAuthenticated = false
-                errorMessage = String(localized: "Couldn't securely save your session. Please try again.")
+                errorMessage = String(localized: "Couldn\u{2019}t securely save your session. Please try again.")
                 ShelfLog.error(.auth, "OIDC login persistence failed; rolled back: \(error.localizedDescription)")
                 isLoading = false
                 return false
@@ -1828,6 +1845,20 @@ final class AuthViewModel {
     /// an account with no stored password has nothing to sign in with: both land on the
     /// sign-in screen, where the saved servers are listed one tap away. Pure, pinned by
     /// `SignOutRoutingTests`.
+    ///
+    /// Batch 509: re-checked against the rule "switch whenever the next server has a session
+    /// the app can use with nobody at the keys, password or SSO alike". This function already
+    /// is that rule, because a stored password is the only such thing a saved server that
+    /// isn't the live one has here. The access and refresh tokens sit in the single set of
+    /// session Keychain slots (`KeychainService.KeychainKey.authToken`/`.refreshToken`), which
+    /// hold the live account's tokens only: a switch or sign-in overwrites them, and
+    /// `finishEndingLiveSession` deletes them. No saved account keeps tokens of its own
+    /// (`ServerAccount` and `AccountStore` store none). An SSO server therefore has nothing
+    /// that could sign it in silently, and switching to it would mean the identity
+    /// provider's sheet. Letting SSO servers switch automatically would need tokens kept per
+    /// saved account, which is a decision about keeping more credentials on the device, so it
+    /// is left to the owner. The candidate stays the one `nextAccountAfterSignOut` picks: an
+    /// older password server is not tried in its place.
     nonisolated static func switchesAutomaticallyAfterSignOut(_ method: ReauthenticationMethod) -> Bool {
         if case .password = method { return true }
         return false

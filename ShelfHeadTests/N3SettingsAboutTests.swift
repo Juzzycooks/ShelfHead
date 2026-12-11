@@ -30,7 +30,9 @@ final class N3SettingsAboutTests: XCTestCase {
     func testObviousTermsFindTheRightPage() {
         XCTAssertTrue(SettingsSearchIndex.results(for: "widget").contains { $0.row == SettingsRow.featureWidget })
         XCTAssertTrue(SettingsSearchIndex.results(for: "watch").contains { $0.row == SettingsRow.featureWatch })
-        XCTAssertTrue(SettingsSearchIndex.results(for: "goal").contains { $0.row == SettingsRow.featureDailyGoal })
+        // Batch 505 (scan 2026-12-11 S4): "goal" now lands on the goal picker in Settings ›
+        // Playback, not on the Features & Tips explainer.
+        XCTAssertTrue(SettingsSearchIndex.results(for: "goal").contains { $0.row == SettingsRow.dailyGoal })
         XCTAssertTrue(SettingsSearchIndex.results(for: "year in review").contains { $0.row == SettingsRow.featureYearInReview })
         XCTAssertTrue(SettingsSearchIndex.results(for: "chapters").contains { $0.row == SettingsRow.featureAutoChapters })
         XCTAssertTrue(SettingsSearchIndex.results(for: "mixtape").contains { $0.row == SettingsRow.featureClips })

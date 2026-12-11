@@ -79,7 +79,7 @@ struct WatchManualSignInView: View {
                 Task { await signIn(acknowledgingInsecureConnection: true) }
             }
         } message: {
-            Text("\(insecureURLAwaitingConfirmation ?? String(localized: "This server")) isn't using HTTPS. Your username, password, and library could be read by others on the network.")
+            Text("\(insecureURLAwaitingConfirmation ?? String(localized: "This server")) isn\u{2019}t using HTTPS. Your username, password, and library could be read by others on the network.")
         }
     }
 

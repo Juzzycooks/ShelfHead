@@ -32,9 +32,15 @@ struct ReleaseRadarSettingsSection: View {
                 Task { await radar.refreshIfNeeded(items: libraryItems, force: true) }
             }
             if enabled {
-                Picker(selection: region) {
-                    ForEach(AudibleRegion.allCases) { r in Text(verbatim: r.displayName).tag(r) }
-                } label: { settingRow("globe", "Audible Store") }
+                // Batch 505 (scan 2026-12-11 S9): the shared row, so the picker drops below its
+                // label at accessibility text sizes instead of fighting it for one line.
+                SettingsControlRow(icon: "globe", title: "Audible Store") {
+                    Picker("Audible Store", selection: region) {
+                        ForEach(AudibleRegion.allCases) { r in Text(verbatim: r.displayName).tag(r) }
+                    }
+                    .labelsHidden()
+                    .tint(Color.shelfAmberText)
+                }
                 Button {
                     Task { await radar.refreshIfNeeded(items: libraryItems, force: true) }
                 } label: {
@@ -44,9 +50,8 @@ struct ReleaseRadarSettingsSection: View {
                     }
                 }
                 .disabled(radar.isRefreshing)
-                HStack {
-                    Text("Last checked")
-                    Spacer()
+                // Batch 505 (scan 2026-12-11 S9): an icon column like the rows above it.
+                SettingsControlRow(icon: "clock", title: "Last checked") {
                     // Batch 490 (REVIEW 2026-11-11 V4): taupe token, not `.secondary`.
                     if let last = radar.lastChecked {
                         Text(last, style: .relative).foregroundStyle(Color.shelfMuted)
@@ -56,9 +61,9 @@ struct ReleaseRadarSettingsSection: View {
                 }
                 .accessibilityElement(children: .combine)
             }
-        } header: {
-            RetroSectionHeader(title: "Release Radar")
         }
+        // Batch 505 (scan 2026-12-11 S9): no "Release Radar" section header. The page title
+        // and the toggle already say it, so the page opens on the toggle.
         .listRowBackground(Color.shelfCard)
     }
 

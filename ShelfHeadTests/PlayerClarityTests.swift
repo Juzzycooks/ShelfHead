@@ -115,8 +115,8 @@ final class PlayerTimeSchemeTests: XCTestCase {
         XCTAssertNil(PlayerView.drivingStatusLine(reachability: .ok, header: .paused, isStreaming: true))
         XCTAssertEqual(PlayerView.drivingStatusLine(reachability: .ok, header: .waitingForServer, isStreaming: true), "Waiting for your server")
         XCTAssertEqual(PlayerView.drivingStatusLine(reachability: .serverUnreachable, header: .nowPlaying, isStreaming: false),
-                       "Can't reach your server \u{00B7} using your download")
-        XCTAssertEqual(PlayerView.drivingStatusLine(reachability: .offline, header: .nowPlaying, isStreaming: true), "You're offline")
+                       "Can\u{2019}t reach your server \u{00B7} using your download")
+        XCTAssertEqual(PlayerView.drivingStatusLine(reachability: .offline, header: .nowPlaying, isStreaming: true), "You\u{2019}re offline")
     }
 
     func testHeaderSpokenTextIsSentenceCase() {

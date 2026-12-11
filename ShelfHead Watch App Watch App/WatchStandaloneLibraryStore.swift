@@ -323,7 +323,7 @@ final class WatchStandaloneLibraryStore {
     }
 
     private static func message(for error: Error) -> String {
-        (error as? WatchAPIError)?.errorDescription ?? String(localized: "Couldn't reach the server.")
+        (error as? WatchAPIError)?.errorDescription ?? String(localized: "Couldn\u{2019}t reach the server.")
     }
 }
 

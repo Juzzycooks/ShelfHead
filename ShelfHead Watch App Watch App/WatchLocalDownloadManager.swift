@@ -624,7 +624,7 @@ final class WatchLocalDownloadManager: NSObject {
                 coverTask.resume()
             }
         } catch {
-            states[itemId] = .failed((error as? WatchAPIError)?.errorDescription ?? String(localized: "Couldn't start download."))
+            states[itemId] = .failed((error as? WatchAPIError)?.errorDescription ?? String(localized: "Couldn\u{2019}t start download."))
             WatchHaptics.failure()
         }
     }
@@ -746,7 +746,7 @@ final class WatchLocalDownloadManager: NSObject {
                     case .keepWaiting:
                         self.states[itemId] = .downloading(progress: 0)
                     case .markFailed:
-                        self.states[itemId] = .failed(String(localized: "Couldn't start download."))
+                        self.states[itemId] = .failed(String(localized: "Couldn\u{2019}t start download."))
                     }
                 }
             }
@@ -1087,7 +1087,7 @@ final class WatchLocalDownloadManager: NSObject {
         }
         guard size > 0 else { return String(localized: "Downloaded file is empty.") }
         if let expectedBytes, expectedBytes > 0, size != expectedBytes {
-            return String(localized: "Downloaded file size doesn't match the server's reported size.")
+            return String(localized: "Downloaded file size doesn\u{2019}t match the server\u{2019}s reported size.")
         }
         guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
         defer { try? handle.close() }
@@ -1166,7 +1166,7 @@ extension WatchLocalDownloadManager: URLSessionDownloadDelegate {
                         if context.trackIndex != nil {
                             self.abandonDownload(
                                 itemId: context.itemId,
-                                reason: String(localized: "Couldn't confirm your session — check the connection, then retry this download."),
+                                reason: String(localized: "Couldn\u{2019}t confirm your session — check the connection, then retry this download."),
                                 removingFiles: true)
                         }
                     case .failDownloadOnly:
@@ -1208,7 +1208,7 @@ extension WatchLocalDownloadManager: URLSessionDownloadDelegate {
                 // reason as the integrity branch below: a track that can't be saved
                 // must not leave its siblings downloading toward a success path that
                 // can never legitimately complete.
-                self.abandonDownload(itemId: itemId, reason: String(localized: "Couldn't save the downloaded file."), removingFiles: false)
+                self.abandonDownload(itemId: itemId, reason: String(localized: "Couldn\u{2019}t save the downloaded file."), removingFiles: false)
             }
             return
         }

@@ -135,7 +135,7 @@ struct WatchAuthSessionsView: View {
             // from here instead of only in theory.
             dismiss()
         } catch {
-            errorMessage = String(localized: "Couldn't load sessions. Check your connection and try again.")
+            errorMessage = String(localized: "Couldn\u{2019}t load sessions. Check your connection and try again.")
         }
         isLoading = false
     }
@@ -148,7 +148,7 @@ struct WatchAuthSessionsView: View {
         } catch WatchAPIError.sessionExpired {
             dismiss()
         } catch {
-            errorMessage = String(localized: "Couldn't revoke that session. Try again.")
+            errorMessage = String(localized: "Couldn\u{2019}t revoke that session. Try again.")
         }
         revokingId = nil
     }

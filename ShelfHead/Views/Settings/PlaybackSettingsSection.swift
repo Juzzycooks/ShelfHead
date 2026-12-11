@@ -3,6 +3,13 @@ import Intents
 import AppIntents
 import UniformTypeIdentifiers
 
+/// Batch 505 (scan 2026-12-11 S4): the anchor for the daily goal row below. Declared here
+/// rather than in `SettingsSearchIndex.swift` so this batch's file ownership stays clean;
+/// same `playback.` prefix as the page's other rows.
+extension SettingsRow {
+    static let dailyGoal = "playback.dailyGoal"
+}
+
 /// The Playback page's sections: Listening Profile, Playback, Up Next, While Playing.
 /// Split out of `SettingsView`'s single giant `playbackAppearancePage` List (UI-12,
 /// REVIEW_2026-08-12.md, "Split SettingsView.swift into Views/Settings/") — the
@@ -14,6 +21,10 @@ import UniformTypeIdentifiers
 /// `SystemPrivacySettingsSection` (below); what's left is grouped by the decision it
 /// governs, and "Stream on cellular" moved in from Settings > Downloads. Every binding,
 /// key and side effect is unchanged.
+///
+/// Batch 505 (scan 2026-12-11 S3/S4): the two skip mechanisms moved into a "Skipping"
+/// section with one footer, "Stream on cellular" into a "Cellular Data" section, and a
+/// "Listening Goal" section offers the Stats tab's daily goal. Keys and defaults unchanged.
 struct PlaybackSettingsSection: View {
     @State private var listeningProfileManager = ListeningProfileManager.shared
 
@@ -34,6 +45,8 @@ struct PlaybackSettingsSection: View {
     /// Critique 2026-10-06 (distill): moved from Settings > Downloads — it governs
     /// streaming playback, not downloads. Same key and default as before.
     @AppStorage(SettingsKeys.allowCellularStreaming) private var allowCellularStreaming = true
+    /// Batch 505 (scan 2026-12-11 S4): the Stats tab's daily goal, same key and default.
+    @AppStorage(SettingsKeys.dailyListeningGoalMinutes) private var dailyGoalMinutes = 30
 
     private let skipOptions: [Double] = [10, 15, 30, 45, 60]
 
@@ -43,7 +56,9 @@ struct PlaybackSettingsSection: View {
                 ForEach(ListeningProfile.offered(active: listeningProfileManager.activeProfile)) { profile in
                     Button {
                         Haptics.selection()
-                        listeningProfileManager.activate(profile)
+                        // Batch 506: the same confirmation toast with Undo as the player's menu.
+                        guard profile != listeningProfileManager.activeProfile else { return }
+                        listeningProfileManager.activateConfirmingChanges(profile)
                     } label: {
                         HStack {
                             settingRow(profile.icon, .verbatim(profile.label))
@@ -112,18 +127,23 @@ struct PlaybackSettingsSection: View {
                                     detail: "The longer playback was paused, the further back it starts, so you pick up the thread.")
                 }
                 .settingsRowAnchor(SettingsRow.smartRewind)
+            } header: {
+                RetroSectionHeader(title: "Playback")
+            }
+            .listRowBackground(Color.shelfCard)
 
+            // Batch 505 (scan 2026-12-11 S3): the two skip mechanisms share one section and one
+            // footer that says how they interact. `AudioPlayerService`'s chapter tick runs the
+            // book's resolved trims (`SettingsStore.resolvedChapterSkip`: its own override, else
+            // these pickers) first, and title matching only when that resolves to Off.
+            Section {
                 VStack(alignment: .leading, spacing: 4) {
                     Toggle(isOn: $autoSkipIntroOutro) {
                         settingRow("forward.end.fill", "Auto-skip intro & outro")
                     }
-                    SettingsCaption(text: chapterSkipStart > 0 || chapterSkipEnd > 0
-                                        ? "Not used while chapter trims are set."
-                                        : "Skips chapters titled like credits.",
+                    SettingsCaption(text: "Skips chapters titled like credits.",
                                     topic: "Auto-skip intro & outro",
-                                    detail: chapterSkipStart > 0 || chapterSkipEnd > 0
-                                        ? "Title matching isn\u{2019}t used for any book while Skip at Chapter Start or End is set. Turn both back to Off to use it again."
-                                        : "Skips chapters that look like publisher intros and outros, such as \u{201C}Opening Credits\u{201D}, \u{201C}Also by this author\u{201D} or copyright pages. Title matching isn\u{2019}t perfect, so check it on a few of your books before leaving it on.")
+                                    detail: "Skips chapters that look like publisher intros and outros, such as \u{201C}Opening Credits\u{201D}, \u{201C}Also by this author\u{201D} or copyright pages. Title matching isn\u{2019}t perfect, so check it on a few of your books before leaving it on.")
                 }
                 .settingsRowAnchor(SettingsRow.autoSkipIntroOutro)
 
@@ -146,16 +166,14 @@ struct PlaybackSettingsSection: View {
                     }
                     SettingsCaption(text: "Trims every chapter. Books can override this from the player\u{2019}s \u{22EF} menu.",
                                     topic: "Chapter trims",
-                                    detail: "Jumps forward this many seconds when a chapter starts, and moves on to the next chapter this many seconds before one ends. When either is set it replaces title matching for every book. Choosing a chapter, scrubbing or using next and previous chapter never triggers it.")
+                                    detail: "Jumps forward this many seconds when a chapter starts, and moves on to the next chapter this many seconds before one ends. Choosing a chapter, scrubbing or using next and previous chapter never triggers it.")
                 }
                 .settingsRowAnchor(SettingsRow.chapterSkip)
-
-                Toggle(isOn: $allowCellularStreaming) {
-                    settingRow("antenna.radiowaves.left.and.right", "Stream on cellular")
-                }
-                .settingsRowAnchor(SettingsRow.cellularStreaming)
             } header: {
-                RetroSectionHeader(title: "Playback")
+                RetroSectionHeader(title: "Skipping")
+            } footer: {
+                Typo.supporting(Text("A book with chapter trims, set here or from the player\u{2019}s \u{22EF} menu, uses them instead of title matching. Title matching applies only to books whose trims are Off."))
+                    .foregroundStyle(Color.shelfMuted)
             }
             .listRowBackground(Color.shelfCard)
 
@@ -206,11 +224,55 @@ struct PlaybackSettingsSection: View {
                 }
                 .settingsRowAnchor(SettingsRow.haptics)
 
-                Toggle(isOn: $chapterHaptics) {
-                    settingRow("book.pages", "Haptic tick on chapter change")
+                // Batch 505 (scan 2026-12-11 S3): the tick goes through `Haptics.impact`, which
+                // returns early while Haptic feedback is off, so the switch does nothing then.
+                // Disabled and explained, the same pattern as Downloads' charging-only switch.
+                VStack(alignment: .leading, spacing: 4) {
+                    Toggle(isOn: $chapterHaptics) {
+                        settingRow("book.pages", "Haptic tick on chapter change")
+                    }
+                    .disabled(!hapticsEnabled)
+                    if !hapticsEnabled {
+                        SettingsCaption(text: "Needs Haptic feedback.")
+                    }
                 }
             } header: {
                 RetroSectionHeader(title: "While Playing")
+            }
+            .listRowBackground(Color.shelfCard)
+
+            // Batch 505 (scan 2026-12-11 S3): moved out of the Playback group into its own data
+            // section, with a pointer to the downloads switch it is easily confused with. Same key.
+            Section {
+                VStack(alignment: .leading, spacing: 4) {
+                    Toggle(isOn: $allowCellularStreaming) {
+                        settingRow("antenna.radiowaves.left.and.right", "Stream on cellular")
+                    }
+                    SettingsCaption(text: "Downloads have their own switch: Download on Wi-Fi only, in Settings \u{203A} Downloads.")
+                }
+                .settingsRowAnchor(SettingsRow.cellularStreaming)
+            } header: {
+                RetroSectionHeader(title: "Cellular Data")
+            }
+            .listRowBackground(Color.shelfCard)
+
+            // Batch 505 (scan 2026-12-11 S4): the daily goal was only changeable from the Stats
+            // hero's menu. Same stored setting and the same choices (`DailyListeningGoal`).
+            Section {
+                VStack(alignment: .leading, spacing: 4) {
+                    SettingsControlRow(icon: "target", title: "Daily goal") {
+                        Picker("Daily goal", selection: $dailyGoalMinutes) {
+                            ForEach(DailyListeningGoal.choices(current: dailyGoalMinutes), id: \.self) { minutes in
+                                Text(verbatim: DailyListeningGoal.valueLabel(minutes)).tag(minutes)
+                            }
+                        }
+                        .labelsHidden()
+                    }
+                    SettingsCaption(text: "The ring on the Stats tab.")
+                }
+                .settingsRowAnchor(SettingsRow.dailyGoal)
+            } header: {
+                RetroSectionHeader(title: "Listening Goal")
             }
             .listRowBackground(Color.shelfCard)
         }
@@ -516,7 +578,7 @@ struct SettingsBackupSection: View {
                 settingRow("square.and.arrow.down.on.square", "Import Settings")
             }
         } header: {
-            RetroSectionHeader(title: "Export & Import")
+            RetroSectionHeader(title: "Export & Import Settings")
         } footer: {
             Typo.supporting(Text("Carries your app preferences (playback, downloads, appearance, favourites) to another device, without any credentials."))
                 .foregroundStyle(Color.shelfMuted)

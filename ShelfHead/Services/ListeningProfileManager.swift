@@ -168,6 +168,148 @@ enum ActivationOrigin {
     case carPlay
 }
 
+/// Batch 505 (scan 2026-12-11 P3): the settings a profile can change that the listener would
+/// notice, as plain values so the confirmation is a pure comparison. Read by
+/// `ListeningProfileManager.currentListeningState()`.
+struct ListeningProfileState: Equatable {
+    var speed: Double
+    var volumeBoostDB: Double
+    var sleepTimer: SleepTimerOption
+    /// Bedtime Story chosen with no book loaded: its end-of-chapter timer arms on play.
+    var chapterEndTimerPending: Bool
+    var sleepFadeOut: Bool
+    var keepScreenAwake: Bool
+    var chapterHaptics: Bool
+    var wifiOnlyDownloads: Bool
+    var autoplayNext: Bool
+    var autoContinueSeries: Bool
+    var ambientBed: AmbientBed?
+
+    /// The timer as the listener should read it: a pending end-of-chapter timer counts as one.
+    var effectiveSleepTimer: SleepTimerOption {
+        sleepTimer == .off && chapterEndTimerPending ? .endOfChapter : sleepTimer
+    }
+}
+
+/// Batch 505 (scan 2026-12-11 P3): the toast shown when the listener picks a Listening Profile.
+/// Switching used to change speed, timer and boost with no word about it. Pure, for tests.
+enum ListeningProfileSummary {
+    /// One noticeable difference, in the order the toast lists them (most noticeable first).
+    enum Change: Equatable {
+        case speed(Double)
+        case sleepTimer(SleepTimerOption)
+        /// Whole decibels; 0 is off.
+        case volumeBoost(Int)
+        case ambient(AmbientBed?)
+        case fadeOut(Bool)
+        case screenAwake(Bool)
+        case chapterHaptics(Bool)
+        case wifiOnlyDownloads(Bool)
+        case autoplayNext(Bool)
+        case autoContinueSeries(Bool)
+    }
+
+    /// The toast holds two lines, so it names at most this many changes and counts the rest.
+    static let maxListed = 3
+
+    static func changes(before: ListeningProfileState, after: ListeningProfileState) -> [Change] {
+        var result: [Change] = []
+        if abs(after.speed - before.speed) > 0.001 { result.append(.speed(after.speed)) }
+        if after.effectiveSleepTimer != before.effectiveSleepTimer { result.append(.sleepTimer(after.effectiveSleepTimer)) }
+        let boostBefore = Int(before.volumeBoostDB.rounded()), boostAfter = Int(after.volumeBoostDB.rounded())
+        if boostAfter != boostBefore { result.append(.volumeBoost(boostAfter)) }
+        if after.ambientBed != before.ambientBed { result.append(.ambient(after.ambientBed)) }
+        if after.sleepFadeOut != before.sleepFadeOut { result.append(.fadeOut(after.sleepFadeOut)) }
+        if after.keepScreenAwake != before.keepScreenAwake { result.append(.screenAwake(after.keepScreenAwake)) }
+        if after.chapterHaptics != before.chapterHaptics { result.append(.chapterHaptics(after.chapterHaptics)) }
+        if after.wifiOnlyDownloads != before.wifiOnlyDownloads { result.append(.wifiOnlyDownloads(after.wifiOnlyDownloads)) }
+        if after.autoplayNext != before.autoplayNext { result.append(.autoplayNext(after.autoplayNext)) }
+        if after.autoContinueSeries != before.autoContinueSeries { result.append(.autoContinueSeries(after.autoContinueSeries)) }
+        return result
+    }
+
+    /// Same shape as the player's speed readout (`PlayerView.speedLabel`): "1×", "0.75×".
+    static func speedText(_ rate: Double) -> String {
+        if rate == rate.rounded() { return "\(Int(rate))×" }
+        return "\(rate.formatted(.number.precision(.fractionLength(0...2))))×"
+    }
+
+    static func text(for change: Change) -> String {
+        switch change {
+        case .speed(let rate):
+            return speedText(rate)
+        case .sleepTimer(let option):
+            switch option {
+            case .off:
+                return String(localized: "timer off", comment: "Listening profile confirmation: the sleep timer was cancelled")
+            case .minutes(let minutes):
+                return String(localized: "timer \(minutes) min", comment: "Listening profile confirmation: a sleep timer was set. %lld is minutes")
+            case .endOfChapter:
+                return String(localized: "stops at chapter end", comment: "Listening profile confirmation: playback stops at the end of the chapter")
+            default:
+                return String(localized: "timer: \(option.label)", comment: "Listening profile confirmation: the sleep timer changed. %@ is the timer, e.g. End of book")
+            }
+        case .volumeBoost(let db):
+            return db == 0
+                ? String(localized: "boost off", comment: "Listening profile confirmation: volume boost turned off")
+                : String(localized: "boost +\(db) dB", comment: "Listening profile confirmation: volume boost set. %lld is decibels")
+        case .ambient(let bed):
+            if let bed {
+                return String(localized: "ambient: \(bed.label)", comment: "Listening profile confirmation: ambient sound chosen. %@ is the sound, e.g. Rain")
+            }
+            return String(localized: "ambient off", comment: "Listening profile confirmation: ambient sound turned off")
+        case .fadeOut(let on):
+            return on
+                ? String(localized: "fade-out on", comment: "Listening profile confirmation: the sleep timer fades out")
+                : String(localized: "fade-out off", comment: "Listening profile confirmation: the sleep timer no longer fades out")
+        case .screenAwake(let on):
+            return on
+                ? String(localized: "screen stays awake", comment: "Listening profile confirmation")
+                : String(localized: "screen can sleep", comment: "Listening profile confirmation")
+        case .chapterHaptics(let on):
+            return on
+                ? String(localized: "chapter haptics on", comment: "Listening profile confirmation")
+                : String(localized: "chapter haptics off", comment: "Listening profile confirmation")
+        case .wifiOnlyDownloads(let on):
+            return on
+                ? String(localized: "Wi-Fi-only downloads", comment: "Listening profile confirmation")
+                : String(localized: "downloads on any network", comment: "Listening profile confirmation")
+        case .autoplayNext(let on):
+            return on
+                ? String(localized: "next book plays by itself", comment: "Listening profile confirmation: Up Next autoplay on")
+                : String(localized: "no automatic next book", comment: "Listening profile confirmation: Up Next autoplay off")
+        case .autoContinueSeries(let on):
+            return on
+                ? String(localized: "series continues", comment: "Listening profile confirmation: auto-continue series on")
+                : String(localized: "series won’t continue", comment: "Listening profile confirmation: auto-continue series off")
+        }
+    }
+
+    /// The parts the toast lists: the first `maxListed` changes, then "+N more" for the rest.
+    static func parts(for changes: [Change]) -> [String] {
+        var parts = changes.prefix(maxListed).map(text(for:))
+        let rest = changes.count - maxListed
+        if rest > 0 {
+            parts.append(String(localized: "+\(rest) more", comment: "Listening profile confirmation: how many further settings changed. %lld is the count"))
+        }
+        return parts
+    }
+
+    /// The toast line, e.g. "Sleep: 0.75×, timer 30 min, fade-out on".
+    static func line(profile: ListeningProfile, before: ListeningProfileState, after: ListeningProfileState) -> String {
+        let listed = Self.parts(for: changes(before: before, after: after))
+        guard !listed.isEmpty else {
+            return profile == .off
+                ? String(localized: "Listening profile off", comment: "Toast after turning the listening profile off, when no setting changed")
+                : String(localized: "\(profile.label) on", comment: "Toast after picking a listening profile that changed nothing. %@ is the profile, e.g. Work")
+        }
+        let list = listed.formatted(.list(type: .and, width: .narrow))
+        return profile == .off
+            ? String(localized: "Profile off: \(list)", comment: "Toast after turning the listening profile off. %@ lists what went back, e.g. 1×, boost off")
+            : String(localized: "\(profile.label): \(list)", comment: "Toast after picking a listening profile. First %@ is the profile, second lists what changed, e.g. 0.75×, timer 30 min")
+    }
+}
+
 /// Applies/reverts a `ListeningProfile`'s overrides against `SettingsStore`, snapshotting
 /// the user's real settings the first time any profile is activated so switching back to
 /// `.off` restores them exactly — see `ListeningProfile`'s doc comment for the Focus
@@ -181,6 +323,12 @@ final class ListeningProfileManager {
     private static let carPlayAutoDrivingKey = "settings_carPlayAutoDrivingPreference"
 
     private(set) var activeProfile: ListeningProfile
+    /// Batch 506: one-line confirmation of the last user switch ("Sleep: 0.75×, timer 30 min"),
+    /// shown by the root view as a toast with Undo. The toast clears it.
+    var switchConfirmation: String?
+    /// The profile Undo returns to, and the one that has to still be active for Undo to apply.
+    private var switchUndoProfile: ListeningProfile?
+    private var switchUndoFrom: ListeningProfile = .off
     /// P-14: see `CarPlayAutoDrivingPreference`'s doc comment. Read by
     /// `CarPlayCoordinator` on every connect; written only via
     /// `setCarPlayAutoDrivingPreference(_:)`, mirroring `activate(_:)`'s own
@@ -352,6 +500,64 @@ final class ListeningProfileManager {
         } else if previousProfile.overrides.ambientBed != nil, let baseline = storedBaseline() {
             applyAmbient(baseline)
         }
+    }
+
+    /// Batch 505 (scan 2026-12-11 P3): what the listener can notice right now, read before and
+    /// after an activation so the confirmation names only what really changed. Speed is the
+    /// loaded book's rate (what they hear) or, with nothing loaded, the default speed.
+    @MainActor
+    func currentListeningState() -> ListeningProfileState {
+        let player = AudioPlayerService.shared
+        return ListeningProfileState(
+            speed: player.currentSession != nil ? Double(player.playbackRate) : SettingsStore.defaultPlaybackSpeed,
+            volumeBoostDB: SettingsStore.volumeBoostDB,
+            sleepTimer: player.sleepTimerOption,
+            chapterEndTimerPending: pendingEndOfChapterTimer,
+            sleepFadeOut: SettingsStore.sleepFadeOut,
+            keepScreenAwake: SettingsStore.keepScreenAwake,
+            chapterHaptics: SettingsStore.chapterHapticsEnabled,
+            wifiOnlyDownloads: SettingsStore.wifiOnlyDownloads,
+            autoplayNext: SettingsStore.autoplayNext,
+            autoContinueSeries: SettingsStore.autoContinueSeries,
+            ambientBed: AmbientBedEngine.shared.bed
+        )
+    }
+
+    /// Batch 505 (scan 2026-12-11 P3): a deliberate pick from a screen that can show a toast.
+    /// Activates `profile` as `activate(_:)` does (user origin) and returns the one-line
+    /// confirmation, e.g. "Sleep: 0.75×, timer 30 min, fade-out on". Starts no sound: it only
+    /// calls `activate(_:)`, which never plays anything.
+    @MainActor
+    @discardableResult
+    func activateConfirmingChanges(_ profile: ListeningProfile) -> String {
+        let before = currentListeningState()
+        let previous = activeProfile
+        activate(profile)
+        let line = ListeningProfileSummary.line(profile: profile, before: before, after: currentListeningState())
+        // Batch 506: the root view shows this with Undo (see `undoLastSwitch`).
+        switchUndoProfile = Self.undoTarget(previous: previous, picked: profile)
+        switchUndoFrom = profile
+        switchConfirmation = line
+        return line
+    }
+
+    /// Batch 506: the profile a switch's Undo returns to; nil when the pick changed nothing.
+    nonisolated static func undoTarget(previous: ListeningProfile, picked: ListeningProfile) -> ListeningProfile? {
+        previous == picked ? nil : previous
+    }
+
+    /// Batch 506: Undo on the switch toast. Goes back to the profile that was active before the
+    /// last user pick, the same way picking it by hand would (`activate` restores from the
+    /// baseline and cancels a timer the profile armed). Does nothing once another switch,
+    /// from anywhere, has made a different profile active. Starts no sound.
+    @MainActor
+    func undoLastSwitch() {
+        let target = switchUndoProfile
+        let expected = switchUndoFrom
+        switchUndoProfile = nil
+        switchConfirmation = nil
+        guard let target, activeProfile == expected else { return }
+        activate(target)
     }
 
     /// Review Medium 12: sets the loaded book's rate (no-op with nothing loaded, or while

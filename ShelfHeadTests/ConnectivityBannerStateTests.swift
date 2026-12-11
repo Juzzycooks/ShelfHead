@@ -57,14 +57,14 @@ final class ConnectivityBannerStateTests: XCTestCase {
         for n in [1, 9, 10, 12, 50] {
             let s = state(.serverUnreachable, hasBook: true, isLocal: true, isPlaying: true, pending: n)
             XCTAssertEqual(s?.style, .quiet)
-            XCTAssertEqual(s?.message, "Can't reach your server \u{00B7} using your download")
+            XCTAssertEqual(s?.message, "Can\u{2019}t reach your server \u{00B7} using your download")
             XCTAssertFalse(s?.message.contains("\(n)") ?? true)
         }
         XCTAssertEqual(state(.offline, hasBook: true, isLocal: true, isPlaying: false, pending: 12)?.style, .quiet)
         // Streaming and playing is still the alarm, with no count either.
         let streaming = state(.offline, hasBook: true, isLocal: false, isPlaying: true, pending: 12)
         XCTAssertEqual(streaming?.style, .alarm)
-        XCTAssertEqual(streaming?.message, "You're offline")
+        XCTAssertEqual(streaming?.message, "You\u{2019}re offline")
     }
 
     func testPendingMessageCopy() {
@@ -100,7 +100,7 @@ final class ConnectivityBannerStateTests: XCTestCase {
     func testSyncOutcomeMessages() {
         XCTAssertEqual(ConnectivityCopy.syncOutcomeMessage(before: 3, after: 0), "All synced")
         XCTAssertEqual(ConnectivityCopy.syncOutcomeMessage(before: 5, after: 2), "2 still waiting to sync")
-        XCTAssertEqual(ConnectivityCopy.syncOutcomeMessage(before: 3, after: 3), "Couldn't sync \u{00B7} will keep trying")
+        XCTAssertEqual(ConnectivityCopy.syncOutcomeMessage(before: 3, after: 3), "Couldn\u{2019}t sync \u{00B7} will keep trying")
     }
 
     func testDrivingStatusSharesBannerWordingAndQuietRule() {

@@ -114,7 +114,8 @@ actor PendingBookmarkQueue {
             // is plain assignment; it only differs on a retry after an unreadable read, and
             // there anything already in `entries` is a bookmark operation the user performed
             // *after* the file was last written, so it is the newer of the two.
-            entries = decoded.merging(entries) { _, inMemory in inMemory }
+            // Batch 509: follows every scope alias first (see `rescoped(_:aliases:)`).
+            entries = Self.rescoped(decoded, aliases: ScopeAliases.all()).merging(entries) { _, inMemory in inMemory }
             hasLoadedFromDisk = true
         case .empty:
             // Nothing on disk, or the unreadable bytes are now quarantined. Whatever is
@@ -123,6 +124,42 @@ actor PendingBookmarkQueue {
         case .unavailable:
             break
         }
+    }
+
+    /// Batch 509: re-files every operation whose scope is the raw side of a scope alias
+    /// (`ScopeAliases`, `[raw: adopted]`) under the adopted scope, so it replays when that
+    /// scope is active (the same reasoning as `PendingProgressQueue.rescoped`). On a key
+    /// collision with an operation already queued there, the newer `updatedAt` wins, which is
+    /// `record(_:)`'s staleness rule. A no-op with no aliases. Pure.
+    nonisolated static func rescoped(_ entries: [String: Entry], aliases: [String: String]) -> [String: Entry] {
+        guard !aliases.isEmpty,
+              entries.values.contains(where: { aliases[$0.scope] != nil }) else { return entries }
+        var result: [String: Entry] = [:]
+        var moved: [Entry] = []
+        for (key, entry) in entries {
+            if let target = aliases[entry.scope], !target.isEmpty {
+                moved.append(Entry(scope: target, itemId: entry.itemId, time: entry.time,
+                                   title: entry.title, operation: entry.operation, updatedAt: entry.updatedAt))
+            } else {
+                result[key] = entry
+            }
+        }
+        for entry in moved {
+            let key = Self.key(scope: entry.scope, itemId: entry.itemId, time: entry.time)
+            if let existing = result[key], existing.updatedAt >= entry.updatedAt { continue }
+            result[key] = entry
+        }
+        return result
+    }
+
+    /// Batch 509: called by `DownloadManager.adoptSiblingSchemeScopeIfNeeded` right after it
+    /// records `old -> new`.
+    func rescope(from old: String, to new: String) {
+        loadFromDiskIfNeeded()
+        let result = Self.rescoped(entries, aliases: [old: new])
+        guard result != entries else { return }
+        entries = result
+        persist()
     }
 
     private func persist() {

@@ -209,6 +209,7 @@ enum SettingsExport {
         SettingsKeys.seenHomeBrowseSections,               // one-time Home migration bookkeeping
         SettingsKeys.homeBrowseSeenMigrated,                // one-time Home migration bookkeeping
         SettingsKeys.homeShelfSeedVersion,                   // one-time Home shelf seed/migration bookkeeping
+        SettingsKeys.transcriptDefaultsVersion,              // Batch 507: one-time transcript-defaults bookkeeping, per install
         // Batch 490 (REVIEW 2026-11-11 D7): every remaining key, each with its reason.
         SettingsKeys.ambientBed,                           // sound: an import must never start sound
         SettingsKeys.ambientLevel,                         // sound: goes with the bed above

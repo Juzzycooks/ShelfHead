@@ -98,11 +98,11 @@ enum OIDCAuthService {
             case .sessionFailed(let message):
                 return String(localized: "SSO sign-in failed: \(message)", comment: "%@ is the failure reason")
             case .noAuthorizationRedirect:
-                return String(localized: "The server didn't start the sign-in flow as expected. Confirm OIDC/SSO is enabled under Audiobookshelf's Authentication settings.")
+                return String(localized: "The server didn\u{2019}t start the sign-in flow as expected. Confirm OIDC/SSO is enabled under Audiobookshelf\u{2019}s Authentication settings.")
             case .stateMismatch:
                 return String(localized: "SSO sign-in failed a security check (state mismatch). Please try again.")
             case .noCodeInCallback:
-                return String(localized: "The server didn't return an authorisation code after sign-in. Make sure this app's redirect URI (\(callbackURLString)) is added to Audiobookshelf's Allowed Mobile Redirect URIs.", comment: "%@ is the redirect URI")
+                return String(localized: "The server didn\u{2019}t return an authorisation code after sign-in. Make sure this app\u{2019}s redirect URI (\(callbackURLString)) is added to Audiobookshelf\u{2019}s Allowed Mobile Redirect URIs.", comment: "%@ is the redirect URI")
             case .tokenExchangeFailed(let message):
                 return String(localized: "SSO sign-in failed while completing sign-in: \(message)", comment: "%@ is the failure reason")
             case .unexpectedCallbackURL:
@@ -277,7 +277,7 @@ enum OIDCAuthService {
             // is an acceptable tradeoff for an app whose own sessions are long-lived.
             session.prefersEphemeralWebBrowserSession = true
             if !session.start() {
-                continuation.resume(throwing: OIDCError.sessionFailed(String(localized: "Couldn't start the sign-in sheet.")))
+                continuation.resume(throwing: OIDCError.sessionFailed(String(localized: "Couldn\u{2019}t start the sign-in sheet.")))
             }
         }
 
@@ -292,7 +292,7 @@ enum OIDCAuthService {
             URLQueryItem(name: "code_verifier", value: verifier),
         ]
         guard let exchangeURL = exchangeComponents?.url else {
-            throw OIDCError.tokenExchangeFailed(String(localized: "Couldn't build the token exchange request."))
+            throw OIDCError.tokenExchangeFailed(String(localized: "Couldn\u{2019}t build the token exchange request."))
         }
         var exchangeRequest = URLRequest(url: exchangeURL)
         exchangeRequest.applyCustomHeaders(customHeaders)
@@ -317,7 +317,7 @@ enum OIDCAuthService {
         // "accessToken"/"refreshToken": ... } }` — so `LoginResponse` decodes it as-is.
         guard let decoded = try? JSONDecoder().decode(LoginResponse.self, from: data),
               let accessToken = decoded.user.effectiveAccessToken, !accessToken.isEmpty else {
-            throw OIDCError.tokenExchangeFailed(String(localized: "The server didn't return a session token."))
+            throw OIDCError.tokenExchangeFailed(String(localized: "The server didn\u{2019}t return a session token."))
         }
         return Result(accessToken: accessToken, refreshToken: decoded.user.refreshToken)
     }
