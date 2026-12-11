@@ -2,6 +2,7 @@ import SwiftUI
 
 /// Batch 442: opt-in release radar. Drop into a Form/List as a `Section` group (like
 /// `TranscriptsSettingsView`'s content). `libraryItems` feeds "Check now".
+/// Batch 511: hosted on Settings › Services, after `ReadingSitesView`.
 struct ReleaseRadarSettingsSection: View {
     let libraryItems: [LibraryItem]
 
@@ -61,9 +62,12 @@ struct ReleaseRadarSettingsSection: View {
                 }
                 .accessibilityElement(children: .combine)
             }
+        } header: {
+            // Batch 505 (scan 2026-12-11 S9) dropped this header while Release Radar had a page
+            // of its own. Batch 511: it is one of two sections on Services, below Reading Sites,
+            // so it says which one it is again.
+            RetroSectionHeader(title: "Release Radar")
         }
-        // Batch 505 (scan 2026-12-11 S9): no "Release Radar" section header. The page title
-        // and the toggle already say it, so the page opens on the toggle.
         .listRowBackground(Color.shelfCard)
     }
 

@@ -168,7 +168,6 @@ struct PlayerView: View {
     @State var showChapters = false
     @State var showBookmarks = false
     @State var showQueue = false
-    @State var showChapterSkip = false
     /// Batch 424: Search in Book (transcript search).
     @State var showTranscriptSearch = false
     /// Batch 499 (REVIEW 2026-11-11 F24): the full transcript sheet.
@@ -585,13 +584,8 @@ struct PlayerView: View {
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
         }
-        .sheet(isPresented: $showChapterSkip) {
-            if let book = playerViewModel.currentBook {
-                ChapterSkipSheet(itemId: book.id, bookTitle: book.title)
-                    .presentationDetents([.medium, .large])
-                    .presentationDragIndicator(.visible)
-            }
-        }
+        // Batch 511: the Skipping sheet that was here is now the Skipping page of
+        // `PlaybackSettingsSheet`, presented by `PlaybackSettingsSheetHost` behind the ⋯ menu.
         .sheet(isPresented: $showTranscriptSearch) {
             if let book = playerViewModel.currentBook {
                 TranscriptSearchSheet(itemId: book.id, bookTitle: book.title, chapters: playerViewModel.chapters,

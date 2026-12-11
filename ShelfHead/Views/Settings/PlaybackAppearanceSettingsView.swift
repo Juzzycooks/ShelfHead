@@ -74,21 +74,28 @@ struct SettingsDestinationView: View {
             SettingsCategoryPage(title: .verbatim(page.title), bottomInset: bottomInset, focusRow: focusRow) {
                 ServerToolsSettingsSection(bottomInset: bottomInset)
             }
-        // Batch 492 (N1 part 3): Release Radar's own page (was a section of System & Privacy).
-        case .releaseRadar:
-            SettingsCategoryPage(title: .verbatim(page.title), bottomInset: bottomInset, focusRow: focusRow) {
+        // Batch 492 (N1 part 3): Release Radar had its own page (was a section of System & Privacy).
+        // Batch 511: Reading Sites and Release Radar share the Services page, two titled sections,
+        // every control and caption as before. `.readingSites` lands at the top; `.releaseRadar`
+        // (Home's Customise row, More Features) scrolls to its section unless a search row is given.
+        case .services, .readingSites, .releaseRadar:
+            SettingsCategoryPage(title: .verbatim(SettingsPage.services.title), bottomInset: bottomInset,
+                                 focusRow: focusRow ?? (page == .releaseRadar ? SettingsRow.releaseRadar : nil)) {
+                ReadingSitesView()
+                    .settingsRowAnchor(SettingsRow.readingSites)
                 ReleaseRadarSettingsSection(libraryItems: libraryViewModel.items)
                     .settingsRowAnchor(SettingsRow.releaseRadar)
                     .listRowBackground(Color.shelfCard)
             }
+        // Batch 511: the optional features not set up yet.
+        case .moreFeatures:
+            MoreFeaturesSettingsView(bottomInset: bottomInset, focusRow: focusRow)
+        // Batch 511: Recent Changes, Diagnostics and feedback, from About.
+        case .support:
+            SupportSettingsView(bottomInset: bottomInset, focusRow: focusRow)
         case .transcripts:
             SettingsCategoryPage(title: .verbatim(page.title), bottomInset: bottomInset, focusRow: focusRow) {
                 TranscriptsSettingsView()
-            }
-        case .readingSites:
-            SettingsCategoryPage(title: .verbatim(page.title), bottomInset: bottomInset, focusRow: focusRow) {
-                ReadingSitesView()
-                    .settingsRowAnchor(SettingsRow.readingSites)
             }
         case .appleWatch:
             // Batch 496 (REVIEW 2026-11-11 W13): what the Watch can do and whether it is signed in.

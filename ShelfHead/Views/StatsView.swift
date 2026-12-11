@@ -219,9 +219,9 @@ enum StatsScreenPhase: Equatable {
 
 /// Batch 495 (REVIEW 2026-11-11 E3): which blocks the screen shows in which phase. The failed
 /// phase keeps the scroll view with a compact failure block, Year in Review (it fetches its own
-/// stats and has its own failure state) and More (Bookmarks fetch for themselves, Mixtapes are
-/// local, the Wall and Passport use the finished-book cache). Everything fed by the stats
-/// response stays out until it loads.
+/// stats and has its own failure state) and More (Bookmarks fetch for themselves, Finished Books
+/// uses the finished-book cache). Everything fed by the stats response stays out until it loads.
+/// Batch 511: which rows More holds is `StatsMoreRow.rows`.
 enum StatsScreenSection: Equatable {
     case failureBlock, hero, figures, yearInReview, listening, history, mostListened, yourLibrary, more
 
@@ -237,6 +237,41 @@ enum StatsScreenSection: Equatable {
 
     private static let content: [StatsScreenSection] =
         [.hero, .figures, .yearInReview, .listening, .history, .mostListened, .yourLibrary, .more]
+}
+
+/// Batch 511 (declutter): the rows under Stats' "More". Mixtapes left (it lives on Home since
+/// Batch 507); Cassette Wall and Listening Passport became one Finished Books page, shown once a
+/// book is finished. All Bookmarks always shows: whether there are any isn't known without
+/// fetching `/api/me` (and the offline queue), and its page has its own empty state.
+enum StatsMoreRow: Equatable {
+    case allBookmarks, finishedBooks, exportHistory
+
+    /// `finishedBooks`: how many books are known to be finished, or nil when that isn't known
+    /// (`finishedBooksSignal`). Unknown shows the row: the page has its own loading, empty and
+    /// failed states, and offline it still shows the cached wall.
+    static func rows(finishedBooks: Int?, canExportHistory: Bool) -> [StatsMoreRow] {
+        var rows: [StatsMoreRow] = [.allBookmarks]
+        if (finishedBooks ?? 1) > 0 { rows.append(.finishedBooks) }
+        if canExportHistory { rows.append(.exportHistory) }
+        return rows
+    }
+
+    /// A "More" header over a single row (or none) labels nothing; the row stands on its own,
+    /// as Year in Review's does.
+    static func showsHeader(for rows: [StatsMoreRow]) -> Bool { rows.count > 1 }
+
+    /// The finished count `rows` gets. Any source that has seen a finished book (the shared
+    /// finished-book catalog, the progress map, or the cached figure the screen shows) wins.
+    /// Zero is trusted only once the stats loaded (`load()` has fetched progress by then); in
+    /// the failed phase with nothing cached, zero only means nothing has loaded, so it's nil.
+    static func finishedBooksSignal(phase: StatsScreenPhase, figureCount: Int, catalogCount: Int) -> Int? {
+        let known = max(figureCount, catalogCount)
+        if known > 0 { return known }
+        switch phase {
+        case .content, .failedWithCache: return 0
+        case .failed, .skeleton: return nil
+        }
+    }
 }
 
 /// Batch 496 (REVIEW 2026-11-11 E3): the last successful Stats load, kept in `Library/Caches/stats/` so
@@ -1512,44 +1547,56 @@ struct StatsView: View {
 
     // MARK: - More
 
+    @ViewBuilder
     private var moreSection: some View {
-        VStack(alignment: .leading, spacing: Space.s) {
-            RetroSectionHeader(title: LocalizedStringResource("More", comment: "Stats section header for extra links"))
-            // Stage 3: All Bookmarks used to be its own row on the Settings root menu —
-            // moved here alongside the rest of the listening retrospective.
-            NavigationLink(destination: AllBookmarksView()) {
-                quietLinkRow(icon: "bookmark", title: "All Bookmarks",
-                             subtitle: "Every bookmark, across every book")
-            }
-            .buttonStyle(.plain)
-            // Batch 459: every finished book as a cassette on a shelf, grouped by year.
-            NavigationLink(destination: CassetteWallView()) {
-                quietLinkRow(icon: "books.vertical", title: "Cassette Wall",
-                             subtitle: "Every book you’ve finished, on a shelf")
-            }
-            .buttonStyle(.plain)
-            // Batch 463: stamps for every genre, narrator and decade you have finished a book in.
-            NavigationLink(destination: ListeningPassportView()) {
-                quietLinkRow(icon: "airplane.departure", title: "Listening Passport",
-                             subtitle: "Stamps for the genres, narrators and decades you’ve finished")
-            }
-            .buttonStyle(.plain)
-            // Batch 458: clips from different books, played in order and shared as a link.
-            NavigationLink(destination: MixtapesView()) {
-                quietLinkRow(icon: "music.note.list", title: "Mixtapes",
-                             subtitle: "Your favourite moments, played in order")
-            }
-            .buttonStyle(.plain)
-            // Batch 490 (REVIEW 2026-11-11 F27): the per-day listening map as a CSV.
-            // Batch 496 (REVIEW 2026-11-11 E3): live figures only; cached days aren't offered for export.
-            if let days = StatsCache.exportableDays(stats?.days, statsAreCached: statsAreCached), !days.isEmpty {
-                ShareLink(item: ListeningHistoryCSVFile(days: days),
-                          preview: SharePreview(Text("Listening history"))) {
-                    quietLinkRow(icon: "tablecells", title: "Export listening history",
-                                 subtitle: "Minutes listened each day, as a CSV file",
-                                 trailingSymbol: "square.and.arrow.up")
+        // Batch 496 (REVIEW 2026-11-11 E3): live figures only; cached days aren't offered for export.
+        let exportDays = StatsCache.exportableDays(stats?.days, statsAreCached: statsAreCached)
+        // Batch 511 (declutter): the rows come from the pure `StatsMoreRow.rows`.
+        let phase = StatsScreenPhase.resolve(isLoading: isLoading, loadFailed: loadFailed,
+                                             hasStats: stats != nil, statsAreCached: statsAreCached)
+        let finished = StatsMoreRow.finishedBooksSignal(
+            phase: phase,
+            figureCount: StatsCache.finishedCount(live: libraryViewModel.finishedBooksCount,
+                                                  cached: cachedFinishedBooks, statsAreCached: statsAreCached),
+            catalogCount: finishedCatalog.books.count)
+        let rows = StatsMoreRow.rows(finishedBooks: finished, canExportHistory: !(exportDays ?? [:]).isEmpty)
+        if !rows.isEmpty {
+            VStack(alignment: .leading, spacing: Space.s) {
+                if StatsMoreRow.showsHeader(for: rows) {
+                    RetroSectionHeader(title: LocalizedStringResource("More", comment: "Stats section header for extra links"))
                 }
-                .buttonStyle(.plain)
+                ForEach(rows, id: \.self) { row in
+                    switch row {
+                    case .allBookmarks:
+                        // Stage 3: All Bookmarks used to be its own row on the Settings root menu —
+                        // moved here alongside the rest of the listening retrospective.
+                        NavigationLink(destination: AllBookmarksView()) {
+                            quietLinkRow(icon: "bookmark", title: "All Bookmarks",
+                                         subtitle: "Every bookmark, across every book")
+                        }
+                        .buttonStyle(.plain)
+                    case .finishedBooks:
+                        // Batch 511: Cassette Wall (Batch 459) and Listening Passport (Batch 463) on one
+                        // page, switched by a segmented control. Mixtapes (Batch 458) left Stats: its
+                        // place is Home (Batch 507).
+                        NavigationLink(destination: FinishedBooksView()) {
+                            quietLinkRow(icon: "books.vertical", title: "Finished Books",
+                                         subtitle: "Your cassette wall and listening passport")
+                        }
+                        .buttonStyle(.plain)
+                    case .exportHistory:
+                        // Batch 490 (REVIEW 2026-11-11 F27): the per-day listening map as a CSV.
+                        if let days = exportDays {
+                            ShareLink(item: ListeningHistoryCSVFile(days: days),
+                                      preview: SharePreview(Text("Listening history"))) {
+                                quietLinkRow(icon: "tablecells", title: "Export listening history",
+                                             subtitle: "Minutes listened each day, as a CSV file",
+                                             trailingSymbol: "square.and.arrow.up")
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
             }
         }
     }

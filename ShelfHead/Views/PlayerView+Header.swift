@@ -76,6 +76,61 @@ extension PlayerView {
         }
     }
 
+    /// Batch 511: the ⋯ menu's top-level rows, in order. The owner found the menu cluttered (about
+    /// 12 top-level rows in five sections); it is now at most six in three groups, with nothing
+    /// removed: sharing folds into the icon row's Share submenu, Show Captions moves inside
+    /// Explore the Story, and Sound… + Skipping… are one Playback Settings… sheet.
+    enum PlayerMenuRow: Equatable {
+        /// Book Details and Share (a submenu when there is more than one way to share).
+        case iconRow
+        /// One row whatever the transcript state: the submenu (with Show Captions), the
+        /// "Explore the Story…" offer, or the transcribing progress (`ExploreStoryMenuRow`).
+        case exploreStory
+        case drivingMode
+        case upNext
+        case listeningProfile
+        /// The Sound and Skipping pages in one sheet (`PlaybackSettingsSheet`).
+        case playbackSettings
+    }
+
+    /// Batch 511: pure, for tests. Mixtape playback, SharePlay, Driving Mode and the iPad
+    /// side-by-side layout are deliberately not inputs: a mixtape plays clips of real books, so the
+    /// menu acts on the clip's book as it did before; a live SharePlay session changes no row; Driving
+    /// Mode covers the player, so this menu isn't on screen; the side-by-side layout puts the same
+    /// menu in the same corner. The household and kids' rules only change the Share submenu
+    /// (`playerShareActions`), never the row count.
+    static func playerMenuRows(exploreStory: ExploreStoryMenuRow) -> [PlayerMenuRow] {
+        var rows: [PlayerMenuRow] = [.iconRow]
+        if exploreStory != .hidden { rows.append(.exploreStory) }
+        rows += [.drivingMode, .upNext, .listeningProfile, .playbackSettings]
+        return rows
+    }
+
+    /// Batch 511: what the icon row's Share control offers, in order.
+    enum PlayerShareAction: Equatable {
+        /// The share card composer (`presentShare()`).
+        case shareProgress
+        /// Batch 426: the quote-clip editor.
+        case clip
+        /// Batch 455: a post to this book's household club at the current moment.
+        case postToBookClub
+        /// Batch 456: SharePlay (`ListenTogetherButton`).
+        case listenTogether
+    }
+
+    /// Batch 511: the same conditions each row had in its old place: Clip and SharePlay for books
+    /// (not podcasts), Book Club also only in a household and never on a kid's profile
+    /// (`HouseholdStore.isSocialAvailable`). With one action left (a podcast, or no book) Share stays
+    /// a plain button, so it is still one tap. Pure, for tests.
+    static func playerShareActions(hasBook: Bool, isPodcast: Bool, isSocialAvailable: Bool) -> [PlayerShareAction] {
+        var actions: [PlayerShareAction] = [.shareProgress]
+        guard hasBook, !isPodcast else { return actions }
+        actions.append(.clip)
+        if isSocialAvailable { actions.append(.postToBookClub) }
+        actions.append(.listenTogether)
+        return actions
+    }
+
     /// Batch 504: opens the explainer for `book` (hosted by `ExploreStorySheetHost`).
     func requestExploreStory(_ book: LibraryItem) {
         ExploreStoryPrompt.shared.request = ExploreStoryRequest(
@@ -84,153 +139,35 @@ extension PlayerView {
 
     var playerHeaderMenu: some View {
         Menu {
-            // Batch 492 (REVIEW 2026-11-11 P1): the menu was 15 undivided rows. It is now short
-            // sections: an icon row, the Explore the Story submenu, then grouped settings.
-            // Section 1: Book Details, Share and Clip as one row of icons (`ControlGroup` in a
-            // menu, as Book Detail's ⋯ menu does).
-            ControlGroup {
-                Button {
-                    Haptics.selection()
-                    showBookDetails = true
-                } label: { Label("Book Details", systemImage: "info.circle") }
-                Button {
-                    Task { await presentShare() }
-                } label: { Label("Share\u{2026}", systemImage: "square.and.arrow.up") }
-                // Batch 426: cut a short quote clip from the current book.
-                if let book = playerViewModel.currentBook, !book.isPodcast {
-                    Button {
-                        Haptics.selection()
-                        showClipEditor = true
-                    } label: { Label("Clip\u{2026}", systemImage: "scissors") }
-                }
-            }
-
-            // Section 2: everything that needs the book's transcript. Same condition the rows
-            // had before (Batch 424). Batch 504: without transcript text, one row in its place
-            // says what a transcript unlocks (or how far one has got), when one can be made.
-            if let book = playerViewModel.currentBook {
-                switch Self.exploreStoryMenuRow(
-                    isPodcast: book.isPodcast,
-                    state: TranscriptionCenter.shared.state(for: book.id),
+            // Batch 492 (REVIEW 2026-11-11 P1): the menu was 15 undivided rows, then short sections.
+            // Batch 511: still too long (about 12 top-level rows in five sections). Now at most six
+            // rows in three groups (`playerMenuRows`): the icon row, Explore the Story, and the
+            // listening group. HIG Menus: "Be mindful of menu length", "Prefer listing important or
+            // frequently used menu items first", and submenus kept to one level.
+            let book = playerViewModel.currentBook
+            let exploreStory: ExploreStoryMenuRow = book.map { item in
+                Self.exploreStoryMenuRow(
+                    isPodcast: item.isPodcast,
+                    state: TranscriptionCenter.shared.state(for: item.id),
                     canTranscribe: TranscriptionCenter.shared.canTranscribe,
-                    isDownloaded: DownloadManager.shared.isDownloaded(itemId: book.id)) {
-                case .tools:
-                    exploreStoryTools(book)
-                case .transcribing(let percent):
-                    Section {
-                        Button {
-                            Haptics.selection()
-                            requestExploreStory(book)
-                        } label: {
-                            if let percent {
-                                Label("Transcribing\u{2026} \(percent)%", systemImage: "text.quote")
-                            } else {
-                                Label("Waiting to transcribe", systemImage: "text.quote")
-                            }
-                        }
-                    }
-                case .offer:
-                    Section {
-                        Button {
-                            Haptics.selection()
-                            requestExploreStory(book)
-                        } label: { Label("Explore the Story\u{2026}", systemImage: "sparkles") }
-                    }
-                case .hidden:
-                    EmptyView()
-                }
+                    isDownloaded: DownloadManager.shared.isDownloaded(itemId: item.id))
+            } ?? .hidden
+            let rows = Self.playerMenuRows(exploreStory: exploreStory)
+
+            // Group 1: Book Details and Share as a row of icons (`ControlGroup` in a menu, as Book
+            // Detail's ⋯ menu does). Batch 511: Share holds every way to share (Clip, Post to Book
+            // Club and SharePlay used to be an icon and a section of their own at the bottom).
+            if rows.contains(.iconRow) {
+                menuIconRow(book)
             }
 
-            // Section 3: Driving Mode (moved here from the bottom toolbar so that row holds only
-            // the five core actions), Up Next (Batch 490, REVIEW 2026-11-11 P9: the queue had no
-            // way in from the player except the Up Next chip, which only shows while something is
-            // queued) and the Listening Profile switcher.
-            Section {
-                Button {
-                    Haptics.selection()
-                    openDrivingMode()
-                } label: { Label("Driving Mode", systemImage: "car.fill") }
-                Button {
-                    Haptics.selection()
-                    showQueue = true
-                } label: { Label("Up Next", systemImage: "text.line.first.and.arrowtriangle.forward") }
-                // P-14 (REVIEW_2026-09-14_DESIGN.md): the Listening Profile switcher lived
-                // only at Settings → Playback & Appearance → scroll, which is three levels
-                // away from the one screen whose settings it changes — and the moments it
-                // exists for ("I'm about to drive", "I'm going to sleep") are precisely the
-                // moments nobody is going to go looking for it in Settings.
-                //
-                // A `Picker` inside a `Menu` renders as a submenu with the current choice
-                // checked, so this stays one row in the "…" menu rather than four. Labels and
-                // icons come from `ListeningProfile` itself, which is also what
-                // `PlaybackSettingsSection` renders from — so the two surfaces can't drift.
-                Picker(selection: Binding(
-                    get: { listeningProfileManager.activeProfile },
-                    set: { profile in
-                        guard profile != listeningProfileManager.activeProfile else { return }
-                        Haptics.selection()
-                        // Batch 505 (scan 2026-12-11 P3): the switch changed speed, timer and
-                        // boost silently. The shared info toast now names what changed, e.g.
-                        // "Sleep: 0.75×, timer 30 min, fade-out on". Batch 506: the root view
-                        // shows it for 6 s with Undo (`ListeningProfileManager.switchConfirmation`).
-                        listeningProfileManager.activateConfirmingChanges(profile)
-                        // Critique 2026-10-05 (adapt): picking Commute here means "I'm about
-                        // to drive", and Driving Mode is the screen for that — it used to be a
-                        // separate trip back into this same menu, in its hardest-to-reach
-                        // corner. Only from the player: Settings and CarPlay's auto-switch
-                        // change the profile without opening anything.
-                        if profile == .driving { openDrivingMode() }
-                    }
-                )) {
-                    ForEach(ListeningProfile.offered(active: listeningProfileManager.activeProfile)) { profile in
-                        Label(profile.label, systemImage: profile.icon).tag(profile)
-                    }
-                } label: {
-                    // Batch 505 (scan 2026-12-11 P3): the active profile as the row's subtitle
-                    // (Picker docs: a second `Text` in the label is the subtitle), so the
-                    // menu says which one is on without opening the submenu.
-                    Label("Listening Profile", systemImage: listeningProfileManager.activeProfile.icon)
-                    Text(verbatim: listeningProfileManager.activeProfile.label)
-                }
-                // Explicit, so it is a submenu as the comment above says (MenuPickerStyle docs:
-                // "as a submenu when nested within a larger menu").
-                .pickerStyle(.menu)
+            // Group 2: everything that needs the book's transcript, as one row in every state.
+            if rows.contains(.exploreStory), let book {
+                exploreStorySlot(book, row: exploreStory)
             }
 
-            // Section 4: sound and skipping.
-            Section {
-                // Batch 496 (REVIEW 2026-11-11 P3): one Sound… row (volume, tone, voices, spatial and
-                // the Batch 439 ambient bed). The glyph still shows the current bed, as the old row did.
-                Button {
-                    Haptics.selection()
-                    AmbientBedEngine.shared.pickerRequested = true
-                } label: {
-                    Label("Sound\u{2026}", systemImage: AmbientBedEngine.shared.bed?.icon ?? "waveform")
-                }
-                Button {
-                    Haptics.selection()
-                    showChapterSkip = true
-                } label: { Label("Skipping\u{2026}", systemImage: "forward.end") }   // Batch 505 (P4): was "Chapter Skip…"
-            }
-
-            // Section 5: sharing with other people. Rows keep their own conditions.
-            Section {
-                // Batch 455: post to this book's household club, pinned to where you are now.
-                if HouseholdStore.shared.isSocialAvailable, let book = playerViewModel.currentBook, !book.isPodcast {
-                    Button {
-                        Haptics.selection()
-                        showBookClub = true
-                    } label: {
-                        // Batch 490 (REVIEW 2026-11-11 P5): the same moment wording as a bookmark
-                        // ("12:04 · Chapter 7"), chapter-relative, instead of the whole-book clock.
-                        Label("Post to Book Club at \(BookmarksSheet.momentLabel(time: playerViewModel.currentTime, chapter: playerViewModel.currentChapter))", systemImage: "person.3")
-                    }
-                }
-                // Batch 456: listen along with someone over SharePlay (FaceTime, Messages or nearby).
-                if let book = playerViewModel.currentBook, !book.isPodcast {
-                    ListenTogetherButton(item: book)
-                }
-            }
+            // Group 3: what people change while listening.
+            menuListeningSection()
         } label: {
             // iOS 26/27 Liquid Glass polish pass (26 August 2026): this button used to
             // be a bare `ellipsis.circle.fill` glyph with no background at all — a
@@ -262,7 +199,8 @@ extension PlayerView {
         .systemChromeTint()
         .accessibilityLabel("More options")
         // Batch 439/496: hosts the Sound sheet without new state in PlayerView.swift.
-        .background(AmbientSheetHost())
+        // Batch 511: now the Playback Settings sheet (Sound and Skipping), the same way.
+        .background(PlaybackSettingsSheetHost())
         // Batch 504: hosts the Explore the Story explainer the same way.
         .background(ExploreStorySheetHost())
         // Stage 6 (REDESIGN_PROPOSAL_2026-08-26.md §10, §5.3): Driving Mode's only
@@ -271,11 +209,112 @@ extension PlayerView {
         .popoverTip(DrivingModeTip())
     }
 
-    /// Batch 504: the transcript tools (the Explore the Story submenu and Show Captions),
-    /// moved verbatim out of `playerHeaderMenu` so its slot can switch on `exploreStoryMenuRow`.
-    @ViewBuilder func exploreStoryTools(_ book: LibraryItem) -> some View {
+    /// Batch 511: Book Details and Share as one row of icons. Share is a submenu holding every way
+    /// to share when there is more than one (`playerShareActions`); otherwise it stays the plain
+    /// Share… button, so a podcast's share is still one tap.
+    @ViewBuilder func menuIconRow(_ book: LibraryItem?) -> some View {
+        let actions = Self.playerShareActions(hasBook: book != nil, isPodcast: book?.isPodcast ?? false,
+                                              isSocialAvailable: HouseholdStore.shared.isSocialAvailable)
+        ControlGroup {
+            Button {
+                Haptics.selection()
+                showBookDetails = true
+            } label: { Label("Book Details", systemImage: "info.circle") }
+            if actions.count > 1, let book {
+                Menu {
+                    shareMenuItems(book, actions: actions)
+                } label: { Label("Share", systemImage: "square.and.arrow.up") }
+            } else {
+                Button {
+                    Task { await presentShare() }
+                } label: { Label("Share\u{2026}", systemImage: "square.and.arrow.up") }
+            }
+        }
+    }
+
+    /// Batch 511: the Share submenu. Each row keeps the action and condition it had before; the
+    /// share card is first because it is the one Share… opened on its own.
+    @ViewBuilder func shareMenuItems(_ book: LibraryItem, actions: [PlayerShareAction]) -> some View {
+        if actions.contains(.shareProgress) {
+            Button {
+                Task { await presentShare() }
+            } label: { Label("Share Progress\u{2026}", systemImage: "square.and.arrow.up") }
+        }
+        // Batch 426: cut a short quote clip from the current book.
+        if actions.contains(.clip) {
+            Button {
+                Haptics.selection()
+                showClipEditor = true
+            } label: { Label("Clip\u{2026}", systemImage: "scissors") }
+        }
+        if actions.contains(.postToBookClub) || actions.contains(.listenTogether) {
+            Section {
+                // Batch 455: post to this book's household club, pinned to where you are now.
+                if actions.contains(.postToBookClub) {
+                    Button {
+                        Haptics.selection()
+                        showBookClub = true
+                    } label: {
+                        // Batch 490 (REVIEW 2026-11-11 P5): the same moment wording as a bookmark
+                        // ("12:04 · Chapter 7"), chapter-relative, instead of the whole-book clock.
+                        Label("Post to Book Club at \(BookmarksSheet.momentLabel(time: playerViewModel.currentTime, chapter: playerViewModel.currentChapter))", systemImage: "person.3")
+                    }
+                }
+                // Batch 456: listen along with someone over SharePlay (FaceTime, Messages or nearby).
+                if actions.contains(.listenTogether) {
+                    ListenTogetherButton(item: book)
+                }
+            }
+        }
+    }
+
+    /// Batch 504: the Explore the Story slot. Batch 511: one row in every state; Show Captions
+    /// moved inside the submenu, so tools, offer and progress each take a single row.
+    @ViewBuilder func exploreStorySlot(_ book: LibraryItem, row: ExploreStoryMenuRow) -> some View {
         Section {
-            Menu {
+            switch row {
+            case .tools:
+                exploreStoryTools(book)
+            case .transcribing(let percent):
+                Button {
+                    Haptics.selection()
+                    requestExploreStory(book)
+                } label: {
+                    if let percent {
+                        Label("Transcribing\u{2026} \(percent)%", systemImage: "text.quote")
+                    } else {
+                        Label("Waiting to transcribe", systemImage: "text.quote")
+                    }
+                }
+            case .offer:
+                Button {
+                    Haptics.selection()
+                    requestExploreStory(book)
+                } label: { Label("Explore the Story\u{2026}", systemImage: "sparkles") }
+            case .hidden:
+                EmptyView()
+            }
+        }
+    }
+
+    /// Batch 504: the transcript tools, moved out of `playerHeaderMenu` so its slot can switch on
+    /// `exploreStoryMenuRow`. Batch 511: Show Captions is the submenu's first item, in a group of
+    /// its own (it is a display setting, the rest are actions), instead of a second top-level row.
+    @ViewBuilder func exploreStoryTools(_ book: LibraryItem) -> some View {
+        Menu {
+            // Batch 425: live captions in place of the cover.
+            Section {
+                Toggle(isOn: Binding(
+                    get: { showsCaptions },
+                    set: { newValue in
+                        Haptics.selection()
+                        showsCaptions = newValue
+                    }
+                )) {
+                    Label("Show Captions", systemImage: showsCaptions ? "captions.bubble.fill" : "captions.bubble")
+                }
+            }
+            Section {
                 // Batch 424: only when the book has transcript text to search.
                 Button {
                     Haptics.selection()
@@ -286,46 +325,112 @@ extension PlayerView {
                     Haptics.selection()
                     showFullTranscript = true
                 } label: { Label("Read Transcript\u{2026}", systemImage: "text.alignleft") }
-                // Batch 428: on-device recap and "I zoned out" (iOS 26+). Shown even when Apple
-                // Intelligence is off; the sheet then says why (HIG: explain, don't hide).
-                if #available(iOS 26.0, *) {
-                    Button {
-                        Haptics.selection()
-                        showRecap = true
-                    } label: { Label("Previously On\u{2026}", systemImage: "sparkles") }
-                    Button {
-                        Haptics.selection()
-                        showZonedOut = true
-                    } label: { Label("I Zoned Out", systemImage: "arrow.counterclockwise") }
-                    // Batch 429: X-Ray (people, places, terms) and Ask the Book.
-                    Button {
-                        Haptics.selection()
-                        showXRay = true
-                    } label: { Label("X-Ray", systemImage: "person.2") }
-                    Button {
-                        Haptics.selection()
-                        showAskBook = true
-                    } label: { Label("Ask the Book\u{2026}", systemImage: "questionmark.circle") }
-                    // Batch 431: the ebook, highlighting the sentence being spoken.
-                    if book.media?.ebookFile?.metadata?.normalizedExtension == "epub" {
-                        Button {
-                            Haptics.selection()
-                            showReadAlong = true
-                        } label: { Label("Read Along", systemImage: "book") }
-                    }
-                }
-            } label: { Label("Explore the Story", systemImage: "sparkles") }
-            // Batch 425: live captions in place of the cover.
-            Toggle(isOn: Binding(
-                get: { showsCaptions },
-                set: { newValue in
+                exploreStoryIntelligenceItems(book)
+            }
+        } label: { Label("Explore the Story", systemImage: "sparkles") }
+    }
+
+    /// Batch 428–431 items of the Explore the Story submenu, split out (Batch 511) to keep each
+    /// builder small for the type checker. Unchanged.
+    @ViewBuilder func exploreStoryIntelligenceItems(_ book: LibraryItem) -> some View {
+        // Batch 428: on-device recap and "I zoned out" (iOS 26+). Shown even when Apple
+        // Intelligence is off; the sheet then says why (HIG: explain, don't hide).
+        if #available(iOS 26.0, *) {
+            Button {
+                Haptics.selection()
+                showRecap = true
+            } label: { Label("Previously On\u{2026}", systemImage: "sparkles") }
+            Button {
+                Haptics.selection()
+                showZonedOut = true
+            } label: { Label("I Zoned Out", systemImage: "arrow.counterclockwise") }
+            // Batch 429: X-Ray (people, places, terms) and Ask the Book.
+            Button {
+                Haptics.selection()
+                showXRay = true
+            } label: { Label("X-Ray", systemImage: "person.2") }
+            Button {
+                Haptics.selection()
+                showAskBook = true
+            } label: { Label("Ask the Book\u{2026}", systemImage: "questionmark.circle") }
+            // Batch 431: the ebook, highlighting the sentence being spoken.
+            if book.media?.ebookFile?.metadata?.normalizedExtension == "epub" {
+                Button {
                     Haptics.selection()
-                    showsCaptions = newValue
-                }
-            )) {
-                Label("Show Captions", systemImage: showsCaptions ? "captions.bubble.fill" : "captions.bubble")
+                    showReadAlong = true
+                } label: { Label("Read Along", systemImage: "book") }
             }
         }
+    }
+
+    /// Group 3: Driving Mode (moved here from the bottom toolbar so that row holds only the five
+    /// core actions), Up Next (Batch 490, REVIEW 2026-11-11 P9: the queue had no way in from the
+    /// player except the Up Next chip, which only shows while something is queued), the Listening
+    /// Profile switcher, and (Batch 511) Playback Settings…, which replaces Sound… and Skipping….
+    @ViewBuilder func menuListeningSection() -> some View {
+        Section {
+            Button {
+                Haptics.selection()
+                openDrivingMode()
+            } label: { Label("Driving Mode", systemImage: "car.fill") }
+            Button {
+                Haptics.selection()
+                showQueue = true
+            } label: { Label("Up Next", systemImage: "text.line.first.and.arrowtriangle.forward") }
+            listeningProfilePicker()
+            // Batch 511: one row for the Sound sheet (Batch 496: volume, tone, voices, spatial and
+            // the Batch 439 ambient bed) and the per-book Skipping sheet (Batch 505 P4), now two
+            // pages of one sheet. It opens on Sound, the one used most; nothing changes on open.
+            Button {
+                Haptics.selection()
+                AmbientBedEngine.shared.pickerRequested = true
+            } label: { Label("Playback Settings\u{2026}", systemImage: "slider.horizontal.3") }
+        }
+    }
+
+    /// The Listening Profile switcher, moved verbatim (Batch 511) into its own builder.
+    @ViewBuilder func listeningProfilePicker() -> some View {
+        // P-14 (REVIEW_2026-09-14_DESIGN.md): the Listening Profile switcher lived
+        // only at Settings → Playback & Appearance → scroll, which is three levels
+        // away from the one screen whose settings it changes — and the moments it
+        // exists for ("I'm about to drive", "I'm going to sleep") are precisely the
+        // moments nobody is going to go looking for it in Settings.
+        //
+        // A `Picker` inside a `Menu` renders as a submenu with the current choice
+        // checked, so this stays one row in the "…" menu rather than four. Labels and
+        // icons come from `ListeningProfile` itself, which is also what
+        // `PlaybackSettingsSection` renders from — so the two surfaces can't drift.
+        Picker(selection: Binding(
+            get: { listeningProfileManager.activeProfile },
+            set: { profile in
+                guard profile != listeningProfileManager.activeProfile else { return }
+                Haptics.selection()
+                // Batch 505 (scan 2026-12-11 P3): the switch changed speed, timer and
+                // boost silently. The shared info toast now names what changed, e.g.
+                // "Sleep: 0.75×, timer 30 min, fade-out on". Batch 506: the root view
+                // shows it for 6 s with Undo (`ListeningProfileManager.switchConfirmation`).
+                listeningProfileManager.activateConfirmingChanges(profile)
+                // Critique 2026-10-05 (adapt): picking Commute here means "I'm about
+                // to drive", and Driving Mode is the screen for that — it used to be a
+                // separate trip back into this same menu, in its hardest-to-reach
+                // corner. Only from the player: Settings and CarPlay's auto-switch
+                // change the profile without opening anything.
+                if profile == .driving { openDrivingMode() }
+            }
+        )) {
+            ForEach(ListeningProfile.offered(active: listeningProfileManager.activeProfile)) { profile in
+                Label(profile.label, systemImage: profile.icon).tag(profile)
+            }
+        } label: {
+            // Batch 505 (scan 2026-12-11 P3): the active profile as the row's subtitle
+            // (Picker docs: a second `Text` in the label is the subtitle), so the
+            // menu says which one is on without opening the submenu.
+            Label("Listening Profile", systemImage: listeningProfileManager.activeProfile.icon)
+            Text(verbatim: listeningProfileManager.activeProfile.label)
+        }
+        // Explicit, so it is a submenu as the comment above says (MenuPickerStyle docs:
+        // "as a submenu when nested within a larger menu").
+        .pickerStyle(.menu)
     }
 
     /// Loads the cover, builds the card data for the current book, and opens the
@@ -573,7 +678,7 @@ struct ExploreStoryRequest: Identifiable, Equatable {
 }
 
 /// Batch 504: the ⋯ menu sets `request`; `ExploreStorySheetHost` presents it. The same shape
-/// as the Sound sheet (`AmbientBedEngine.pickerRequested` + `AmbientSheetHost`), so the
+/// as the Playback Settings sheet (`AmbientBedEngine.pickerRequested` + `PlaybackSettingsSheetHost`), so the
 /// explainer needs no new state in PlayerView.swift.
 @MainActor
 @Observable

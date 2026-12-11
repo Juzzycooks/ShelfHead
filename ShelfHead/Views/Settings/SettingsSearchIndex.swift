@@ -15,10 +15,11 @@ enum SettingsPage: Hashable, CaseIterable {
     /// The undo log (`PlaybackHistoryView`). Lands on the page; it has no anchored rows.
     case recentChanges
     /// Stage 6 (REDESIGN_PROPOSAL_2026-08-26.md §7d, §10): the destination for
-    /// features that don't live on a Settings page at all (Driving Mode, cassette
-    /// view, B-Side all live in the Player/Home/Library) — `FeaturesTipsView`
+    /// features that don't live on a Settings page at all (captions, X-Ray, widgets,
+    /// Control Centre live in the Player or around iOS) — `FeaturesTipsView`
     /// explains each of them in plain language, so a search for one of these
-    /// deep-links there instead of to a toggle that doesn't exist.
+    /// deep-links there instead of to a toggle that doesn't exist. Batch 511: only the
+    /// features nothing else explains are listed now.
     case featuresTips
     /// Batch 422: on-device book transcripts (`TranscriptsSettingsView`).
     case transcripts
@@ -36,6 +37,18 @@ enum SettingsPage: Hashable, CaseIterable {
     /// Batch 496 (REVIEW 2026-11-11 W13): what the Watch does and whether this account is
     /// set up on it (`AppleWatchSettingsSection`). On the root only with a Watch paired.
     case appleWatch
+    /// Batch 511: Reading Sites and Release Radar on one page, two titled sections. Both look
+    /// books up in a third-party catalogue (Hardcover/Goodreads/StoryGraph, Audible).
+    /// `.readingSites` and `.releaseRadar` stay as entry points into it (Home's Release Radar
+    /// row, More Features): each opens this page at its own section.
+    case services
+    /// Batch 511: the optional features not set up yet (Household, Kids & Profiles, Reading
+    /// Sites, Release Radar), each with a line saying what it does. Each takes its own root
+    /// row once set up (`SettingsSetupState`).
+    case moreFeatures
+    /// Batch 511: Recent Changes, Diagnostics and the two feedback rows, moved off the root
+    /// list into About › Support.
+    case support
 
     /// Critique 2026-10-06 (clarify): the destination page's own navigation title, shown as
     /// each search result's subtitle so a result says where it leads before it's tapped.
@@ -58,7 +71,16 @@ enum SettingsPage: Hashable, CaseIterable {
         case .kids: return String(localized: "Kids & Profiles", comment: "Settings page title: child accounts and the profile picker")
         case .releaseRadar: return String(localized: "Release Radar", comment: "Settings page title: opt-in check for upcoming books in your series")
         case .appleWatch: return String(localized: "Apple Watch", comment: "Settings page title: the ShelfHead Watch app, what it can do and whether it is signed in")
+        case .services: return String(localized: "Services", comment: "Settings page title: Reading Sites (Hardcover, Goodreads, StoryGraph) and Release Radar (Audible's public catalogue)")
+        case .moreFeatures: return String(localized: "More Features", comment: "Settings page title: optional features that aren't set up yet (Household, Kids, Reading Sites, Release Radar)")
+        case .support: return String(localized: "Support", comment: "Settings page title: Recent Changes, Diagnostics and sending feedback")
         }
+    }
+
+    /// Batch 511: a section of the Services page rather than a page of its own. Kept as cases
+    /// so existing callers (Home's Customise list pushes `.releaseRadar`) still land there.
+    var isServicesEntryPoint: Bool {
+        self == .readingSites || self == .releaseRadar
     }
 
     /// Whether ShelfHead's own Settings code can scroll this page to a row. Recent
@@ -113,12 +135,14 @@ enum SettingsRow {
     static let volumeBoost = "sound.volumeBoost"
     // Phase 2 (Batches 436–442)
     static let ambientSound = "sound.ambient"
-    static let releaseRadar = "releaseRadar.root"
+    // Batch 511: both are sections of the Services page now (were `releaseRadar.root` and
+    // `readingSites.hardcover`, each on a page of its own).
+    static let releaseRadar = "services.releaseRadar"
     static let libraryDoctor = "serverTools.libraryDoctor"
     static let dialogue = "sound.dialogue"
     static let upload = "serverTools.upload"
     static let spatialAudio = "sound.spatial"
-    static let readingSites = "readingSites.hardcover"
+    static let readingSites = "services.readingSites"
 
     // Transcripts
     static let transcriptsEnabled = "transcripts.enabled"
@@ -175,11 +199,10 @@ enum SettingsRow {
     static let downloadHealth = "diagnostics.downloadHealth"
 
     // Features & Tips
-    static let featureBSide = "features.bSide"
-    static let featureCassette = "features.cassette"
-    static let featureFineScrub = "features.fineScrub"
-    static let featureDrivingMode = "features.drivingMode"
-    static let featureSleepShake = "features.sleepShake"
+    // Batch 511: shortened to the features nothing else explains. Dropped (a tip, a visible
+    // setting or a labelled row already covers them): B-Side, Cassette view, Fine scrubbing,
+    // Driving Mode, shake to extend, Quote clips and Mixtapes, Cassette Wall, Listening
+    // Passport, Daily listening goal, Deck skins, Live Activities, Household, Year in Review.
     static let featureWidget = "features.widget"
     static let featureWatch = "features.watch"
     // Batch 490 (REVIEW 2026-11-11 N3): the features Features & Tips gained.
@@ -188,19 +211,18 @@ enum SettingsRow {
     static let featureRecaps = "features.recaps"
     static let featureXRay = "features.xRay"
     static let featureAskTheBook = "features.askTheBook"
-    static let featureClips = "features.clips"
     static let featureReadAlong = "features.readAlong"
-    static let featureCassetteWall = "features.cassetteWall"
-    static let featurePassport = "features.passport"
-    static let featureDailyGoal = "features.dailyGoal"
-    static let featureDeckSkins = "features.deckSkins"
-    static let featureLiveActivities = "features.liveActivities"
     static let featureControls = "features.controls"
     static let featureSiri = "features.siri"
-    static let featureHousehold = "features.household"
-    // Batch 493 (REVIEW 2026-11-11 N3): auto-chapters and Year in Review, the last Phase 1–3 features without a row.
+    // Batch 493 (REVIEW 2026-11-11 N3): auto-chapters, the last Phase 1 feature without a row.
     static let featureAutoChapters = "features.autoChapters"
-    static let featureYearInReview = "features.yearInReview"
+
+    // More Features (Batch 511): the first row of its list.
+    static let moreFeatures = "moreFeatures.list"
+
+    // Support (Batch 511): the feedback rows, moved here from About.
+    static let feedbackReport = "support.feedbackReport"
+    static let sendFeedback = "support.sendFeedback"
 
     // Apple Watch (Batch 496, REVIEW 2026-11-11 W13)
     static let watchStatus = "appleWatch.status"
@@ -232,6 +254,8 @@ struct SettingsSearchEntry: Equatable, Identifiable {
         case transcriptsSupported
         /// Batch 496 (W13): Settings › Apple Watch is only on the root with a Watch paired.
         case watchPaired
+        /// Batch 511: More Features only has rows while something is still to set up.
+        case moreFeaturesListed
     }
 
     /// Batch 490 (REVIEW 2026-11-11 N3): the live state the conditions read. Every flag
@@ -245,6 +269,8 @@ struct SettingsSearchEntry: Equatable, Identifiable {
         var isInHousehold: Bool = true
         var transcriptsSupported: Bool = true
         var hasPairedWatch: Bool = true
+        /// Batch 511: at least one optional feature isn't set up, so More Features lists it.
+        var hasMoreFeatures: Bool = true
     }
 
     let title: String
@@ -295,6 +321,7 @@ struct SettingsSearchEntry: Equatable, Identifiable {
         case .inHousehold: return state.isInHousehold
         case .transcriptsSupported: return state.transcriptsSupported
         case .watchPaired: return state.hasPairedWatch
+        case .moreFeaturesListed: return state.hasMoreFeatures
         }
     }
 }
@@ -396,10 +423,13 @@ enum SettingsSearchIndex {
         SettingsSearchEntry(title: String(localized: "Spatial Audio"), keywords: ["spatial", "headphones", "airpods", "beats", "surround", "head tracking", "3d"], localizedKeywords: String(localized: "spatial, headphones, AirPods, Beats, surround, head tracking, 3D", comment: "Settings search keywords for 'Spatial Audio', comma-separated. Keep AirPods and Beats untranslated; translate the other terms and add common synonyms."), page: .sound, row: SettingsRow.spatialAudio),
         SettingsSearchEntry(title: String(localized: "Clearer voices"), keywords: ["dialogue", "voice", "clarity", "speech", "enhance", "voices"], localizedKeywords: String(localized: "dialogue, voice, clarity, speech, enhance", comment: "Settings search keywords for 'Clearer voices', comma-separated. Translate each term and add common synonyms; keep commas between terms."), page: .sound, row: SettingsRow.dialogue),
         SettingsSearchEntry(title: String(localized: "Even volume across books"), keywords: ["loudness", "leveller", "leveler", "normalise", "normalize", "volume", "quiet", "loud", "lufs"], localizedKeywords: String(localized: "loudness, leveller, normalise, volume, quiet, loud", comment: "Settings search keywords for 'Even volume across books', comma-separated. Translate each term and add common synonyms; keep commas between terms."), page: .sound, row: SettingsRow.dialogue),
-        SettingsSearchEntry(title: String(localized: "Reading Sites"), keywords: ["hardcover", "goodreads", "storygraph", "reading", "sync", "csv", "want to read", "rate", "export", "import"], localizedKeywords: String(localized: "hardcover, goodreads, storygraph, reading, sync, csv, want to read, rate, export, import", comment: "Settings search keywords for 'Reading Sites', comma-separated. Keep the site names Hardcover, Goodreads and StoryGraph untranslated; translate the other terms."), page: .readingSites, row: SettingsRow.readingSites),
+        SettingsSearchEntry(title: String(localized: "Reading Sites"), keywords: ["hardcover", "goodreads", "storygraph", "reading", "sync", "csv", "want to read", "rate", "export", "import"], localizedKeywords: String(localized: "hardcover, goodreads, storygraph, reading, sync, csv, want to read, rate, export, import", comment: "Settings search keywords for 'Reading Sites', comma-separated. Keep the site names Hardcover, Goodreads and StoryGraph untranslated; translate the other terms."), page: .services, row: SettingsRow.readingSites),
 
         // Appearance
         SettingsSearchEntry(title: String(localized: "Theme & accent colour"), keywords: ["theme", "dark mode", "light mode", "accent", "colour", "color"], localizedKeywords: String(localized: "theme, dark mode, light mode, accent, colour, color", comment: "Settings search keywords for 'Theme & accent colour', comma-separated. Translate each term and add common synonyms; keep commas between terms."), page: .appearance, row: SettingsRow.theme),
+        // Batch 511: Household, Kids and the two Services entries stay unconditional. Their pages
+        // have no root row until they're set up (More Features lists them), and search still
+        // opens them directly.
         SettingsSearchEntry(title: String(localized: "Household"), keywords: ["household", "family", "share", "invite", "recommend", "book club", "icloud"], localizedKeywords: String(localized: "household, family, share, invite, recommend, book club, icloud", comment: "Settings search keywords for 'Household', comma-separated. Translate each term and add common synonyms; keep commas between terms."), page: .household, row: SettingsRow.household),
         SettingsSearchEntry(title: String(localized: "Kids"), keywords: ["child", "kids", "children", "profile", "parental", "bedtime", "picker", "family"], localizedKeywords: String(localized: "child, kids, children, profile, parental, bedtime, picker, family", comment: "Settings search keywords for 'Kids', comma-separated. Translate each term and add common synonyms; keep commas between terms."), page: .kids, row: SettingsRow.kids),
         SettingsSearchEntry(title: String(localized: "Share what I’m listening to"), keywords: ["household", "now listening", "share", "presence"], localizedKeywords: String(localized: "household, now listening, share, presence", comment: "Settings search keywords for 'Share what I'm listening to', comma-separated. Translate each term and add common synonyms; keep commas between terms."), page: .household, row: SettingsRow.householdSharing, condition: .inHousehold),
@@ -448,23 +478,24 @@ enum SettingsSearchIndex {
         SettingsSearchEntry(title: String(localized: "Server backups"), keywords: ["backup", "back up", "restore"], localizedKeywords: String(localized: "backup, back up, restore", comment: "Settings search keywords for 'Server backups', comma-separated. Translate each term and add common synonyms; keep commas between terms."), page: .serverTools, row: SettingsRow.serverBackups, condition: .isAdmin),
         SettingsSearchEntry(title: String(localized: "Library Doctor"), keywords: ["doctor", "duplicates", "missing cover", "series", "chapters", "metadata", "fix"], localizedKeywords: String(localized: "doctor, duplicates, missing cover, series, chapters, metadata, fix", comment: "Settings search keywords for 'Library Doctor', comma-separated. Translate each term and add common synonyms; keep commas between terms."), page: .serverTools, row: SettingsRow.libraryDoctor, condition: .canUpdateLibrary),
         SettingsSearchEntry(title: String(localized: "Upload"), keywords: ["upload", "add book", "import", "epub", "m4b", "audiobook"], localizedKeywords: String(localized: "upload, add book, import, epub, m4b, audiobook", comment: "Settings search keywords for 'Upload', comma-separated. Translate each term and add common synonyms; keep commas between terms."), page: .serverTools, row: SettingsRow.upload, condition: .canUpload),
-        SettingsSearchEntry(title: String(localized: "Release Radar"), keywords: ["release radar", "upcoming", "new releases", "audible", "series", "reminder"], localizedKeywords: String(localized: "release radar, upcoming, new releases, audible, series, reminder", comment: "Settings search keywords for 'Release Radar', comma-separated. Translate each term and add common synonyms; keep commas between terms."), page: .releaseRadar, row: SettingsRow.releaseRadar),
+        SettingsSearchEntry(title: String(localized: "Release Radar"), keywords: ["release radar", "upcoming", "new releases", "audible", "series", "reminder"], localizedKeywords: String(localized: "release radar, upcoming, new releases, audible, series, reminder", comment: "Settings search keywords for 'Release Radar', comma-separated. Translate each term and add common synonyms; keep commas between terms."), page: .services, row: SettingsRow.releaseRadar),
         // Batch 496 (REVIEW 2026-11-11 W13): Settings › Apple Watch, only with a Watch paired.
         SettingsSearchEntry(title: String(localized: "Set up Apple Watch"), keywords: ["watch", "apple watch", "set up watch", "watch sign in", "sign in on watch", "send sign-in"], localizedKeywords: String(localized: "watch, apple watch, set up watch, watch sign in, sign in on watch, send sign-in", comment: "Settings search keywords for 'Set up Apple Watch', comma-separated. Translate each term and add common synonyms; keep commas between terms."), page: .appleWatch, row: SettingsRow.watchStatus, condition: .watchPaired),
         SettingsSearchEntry(title: String(localized: "What the Watch can do"), keywords: ["watch", "standalone", "without iphone", "remote", "wrist", "run"], localizedKeywords: String(localized: "watch, standalone, without iphone, remote, wrist, run", comment: "Settings search keywords for 'What the Watch can do', comma-separated. Translate each term and add common synonyms; keep commas between terms."), page: .appleWatch, row: SettingsRow.watchCapabilities, condition: .watchPaired),
 
-        // Critique 2026-10-06 (clarify): Recent Changes is on the Settings root now.
+        // Critique 2026-10-06 (clarify): Recent Changes was on the Settings root; Batch 511 moved
+        // its row to About › Support. The page itself is unchanged.
         SettingsSearchEntry(title: String(localized: "Recent Changes"), keywords: ["recent changes", "undo", "history", "playback history", "changed position", "mark finished"], localizedKeywords: String(localized: "recent changes, undo, history, playback history, changed position, mark finished", comment: "Settings search keywords for 'Recent Changes', comma-separated. Translate each term and add common synonyms; keep commas between terms."), page: .recentChanges),
 
-        // Stage 6 (REDESIGN_PROPOSAL_2026-08-26.md §7d): these three features live
-        // in the Player/Home/Library, not on any Settings page — see `SettingsPage
-        // .featuresTips`'s own doc comment for why they route there instead.
-        SettingsSearchEntry(title: String(localized: "Driving Mode"), keywords: ["driving", "car", "big buttons"], localizedKeywords: String(localized: "driving, car, big buttons", comment: "Settings search keywords for 'Driving Mode', comma-separated. Translate each term and add common synonyms; keep commas between terms."), page: .featuresTips, row: SettingsRow.featureDrivingMode),
-        SettingsSearchEntry(title: String(localized: "Cassette view"), keywords: ["cassette", "tape", "flip cover"], localizedKeywords: String(localized: "cassette, tape, flip cover", comment: "Settings search keywords for 'Cassette view', comma-separated. Translate each term and add common synonyms; keep commas between terms."), page: .featuresTips, row: SettingsRow.featureCassette),
-        SettingsSearchEntry(title: String(localized: "B-Side"), keywords: ["b-side", "bside", "shuffle", "random book"], localizedKeywords: String(localized: "b-side, bside, shuffle, random book", comment: "Settings search keywords for 'B-Side', comma-separated. Translate each term and add common synonyms; keep commas between terms."), page: .featuresTips, row: SettingsRow.featureBSide),
-        // Batch 490 (REVIEW 2026-11-11 N3): every Features & Tips row is searchable, except
-        // the ones whose own Settings row is already indexed (see QuickWinsSettingsTests).
-        SettingsSearchEntry(title: String(localized: "Fine scrubbing"), keywords: ["scrub", "scrubber", "precise", "slow scrub", "seek bar"], localizedKeywords: String(localized: "scrub, scrubber, precise, slow scrub, seek bar", comment: "Settings search keywords for 'Fine scrubbing', comma-separated. Translate each term and add common synonyms; keep commas between terms."), page: .featuresTips, row: SettingsRow.featureFineScrub),
+        // Batch 511: Support and More Features.
+        SettingsSearchEntry(title: String(localized: "Share Feedback Report"), keywords: ["feedback", "feedback report", "report a problem", "bug", "support"], localizedKeywords: String(localized: "feedback, feedback report, report a problem, bug, support", comment: "Settings search keywords for 'Share Feedback Report', comma-separated. Translate each term and add common synonyms; keep commas between terms."), page: .support, row: SettingsRow.feedbackReport),
+        SettingsSearchEntry(title: String(localized: "Send Feedback"), keywords: ["feedback", "github", "issue", "bug", "contact", "support"], localizedKeywords: String(localized: "feedback, github, issue, bug, contact, support", comment: "Settings search keywords for 'Send Feedback', comma-separated. Keep GitHub untranslated; translate the other terms."), page: .support, row: SettingsRow.sendFeedback),
+        SettingsSearchEntry(title: String(localized: "More Features"), keywords: ["more features", "optional", "set up", "extras"], localizedKeywords: String(localized: "more features, optional, set up, extras", comment: "Settings search keywords for 'More Features', comma-separated. Translate each term and add common synonyms; keep commas between terms."), page: .moreFeatures, row: SettingsRow.moreFeatures, condition: .moreFeaturesListed),
+
+        // Stage 6 (REDESIGN_PROPOSAL_2026-08-26.md §7d): features that live in the Player or
+        // around iOS, not on any Settings page, land on their Features & Tips explainer.
+        // Batch 490 (REVIEW 2026-11-11 N3): every Features & Tips row is searchable. Batch 511
+        // dropped the rows a tip or a visible setting already explains, with their entries.
         SettingsSearchEntry(title: String(localized: "Home Screen widgets"), keywords: ["widget", "widgets", "home screen", "lock screen widget"], localizedKeywords: String(localized: "widget, widgets, home screen, lock screen widget", comment: "Settings search keywords for 'Home Screen widgets', comma-separated. Translate each term and add common synonyms; keep commas between terms."), page: .featuresTips, row: SettingsRow.featureWidget),
         SettingsSearchEntry(title: String(localized: "Apple Watch app"), keywords: ["watch", "apple watch", "wrist"], localizedKeywords: String(localized: "watch, apple watch, wrist", comment: "Settings search keywords for 'Apple Watch app', comma-separated. Translate each term and add common synonyms; keep commas between terms."), page: .featuresTips, row: SettingsRow.featureWatch),
         SettingsSearchEntry(title: String(localized: "Search inside a book"), keywords: ["search in book", "find a line", "transcript search", "quote"], localizedKeywords: String(localized: "search in book, find a line, transcript search, quote", comment: "Settings search keywords for 'Search inside a book', comma-separated. Translate each term and add common synonyms; keep commas between terms."), page: .featuresTips, row: SettingsRow.featureTranscriptSearch),
@@ -472,17 +503,13 @@ enum SettingsSearchIndex {
         SettingsSearchEntry(title: String(localized: "Previously On and I Zoned Out"), keywords: ["previously on", "zoned out", "catch up", "summary", "recap", "what happened"], localizedKeywords: String(localized: "previously on, zoned out, catch up, summary, recap, what happened", comment: "Settings search keywords for 'Previously On and I Zoned Out', comma-separated. Translate each term and add common synonyms; keep commas between terms."), page: .featuresTips, row: SettingsRow.featureRecaps),
         SettingsSearchEntry(title: String(localized: "X-Ray"), keywords: ["x-ray", "xray", "characters", "who is", "places", "people"], localizedKeywords: String(localized: "x-ray, xray, characters, who is, places, people", comment: "Settings search keywords for 'X-Ray', comma-separated. Translate each term and add common synonyms; keep commas between terms."), page: .featuresTips, row: SettingsRow.featureXRay),
         SettingsSearchEntry(title: String(localized: "Ask the Book"), keywords: ["ask the book", "question", "ask", "apple intelligence"], localizedKeywords: String(localized: "ask the book, question, ask, apple intelligence", comment: "Settings search keywords for 'Ask the Book', comma-separated. Translate each term and add common synonyms; keep commas between terms."), page: .featuresTips, row: SettingsRow.featureAskTheBook),
-        SettingsSearchEntry(title: String(localized: "Quote clips and Mixtapes"), keywords: ["clip", "quote", "mixtape", "favourite moments", "favorite moments", "highlight"], localizedKeywords: String(localized: "clip, quote, mixtape, favourite moments, favorite moments, highlight", comment: "Settings search keywords for 'Quote clips and Mixtapes', comma-separated. Translate each term and add common synonyms; keep commas between terms."), page: .featuresTips, row: SettingsRow.featureClips),
         SettingsSearchEntry(title: String(localized: "Read Along"), keywords: ["read along", "epub", "ebook", "follow the text", "highlight words"], localizedKeywords: String(localized: "read along, epub, ebook, follow the text, highlight words", comment: "Settings search keywords for 'Read Along', comma-separated. Translate each term and add common synonyms; keep commas between terms."), page: .featuresTips, row: SettingsRow.featureReadAlong),
-        SettingsSearchEntry(title: String(localized: "Cassette Wall"), keywords: ["cassette wall", "finished books", "shelf", "trophy"], localizedKeywords: String(localized: "cassette wall, finished books, shelf, trophy", comment: "Settings search keywords for 'Cassette Wall', comma-separated. Translate each term and add common synonyms; keep commas between terms."), page: .featuresTips, row: SettingsRow.featureCassetteWall),
-        SettingsSearchEntry(title: String(localized: "Listening Passport"), keywords: ["passport", "stamps", "genres", "narrators", "decades"], localizedKeywords: String(localized: "passport, stamps, genres, narrators, decades", comment: "Settings search keywords for 'Listening Passport', comma-separated. Translate each term and add common synonyms; keep commas between terms."), page: .featuresTips, row: SettingsRow.featurePassport),
         // Batch 505 (scan 2026-12-11 S4): leads to the goal picker on Settings › Playback, not the Features & Tips explainer.
         SettingsSearchEntry(title: String(localized: "Daily listening goal"), keywords: ["goal", "listening goal", "minutes a day", "streak", "ring"], localizedKeywords: String(localized: "goal, listening goal, minutes a day, streak, ring", comment: "Settings search keywords for 'Daily listening goal', comma-separated. Translate each term and add common synonyms; keep commas between terms."), page: .playback, row: SettingsRow.dailyGoal),
         SettingsSearchEntry(title: String(localized: "Control Centre controls"), keywords: ["control centre", "control center", "controls", "action button", "lock screen controls"], localizedKeywords: String(localized: "control centre, control center, controls, action button, lock screen controls", comment: "Settings search keywords for 'Control Centre controls', comma-separated. Translate each term and add common synonyms; keep commas between terms."), page: .featuresTips, row: SettingsRow.featureControls),
         SettingsSearchEntry(title: String(localized: "Siri and Shortcuts"), keywords: ["shortcuts", "shortcut", "automation", "siri phrase"], localizedKeywords: String(localized: "shortcuts, shortcut, automation, siri phrase", comment: "Settings search keywords for 'Siri and Shortcuts', comma-separated. Translate each term and add common synonyms; keep commas between terms."), page: .featuresTips, row: SettingsRow.featureSiri),
         // Batch 493 (REVIEW 2026-11-11 N3)
         SettingsSearchEntry(title: String(localized: "Suggested chapters"), keywords: ["chapters", "auto chapters", "suggest chapters", "no chapters", "long chapter", "silence"], localizedKeywords: String(localized: "chapters, auto chapters, suggest chapters, no chapters, long chapter, silence", comment: "Settings search keywords for 'Suggested chapters', comma-separated. Translate each term and add common synonyms; keep commas between terms."), page: .featuresTips, row: SettingsRow.featureAutoChapters),
-        SettingsSearchEntry(title: String(localized: "Year in Review"), keywords: ["year in review", "wrapped", "yearly", "share card", "annual", "recap of the year"], localizedKeywords: String(localized: "year in review, wrapped, yearly, share card, annual, recap of the year", comment: "Settings search keywords for 'Year in Review', comma-separated. Translate each term and add common synonyms; keep commas between terms."), page: .featuresTips, row: SettingsRow.featureYearInReview),
     ]
 
     /// Case-insensitive match against each entry's title or any of its keywords. Empty

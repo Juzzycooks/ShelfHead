@@ -44,15 +44,9 @@ struct SettingsView: View {
         return "\(v) (\(b))"
     }
 
-    // Computed once (in `.task`), not inline in `body` — `ShareLink(item:)` evaluates
-    // its `item` argument on every render of the containing view, so calling
-    // `ShelfLog.exportDiagnostics()` there directly re-assembled and re-redacted the
-    // whole report (including scanning the in-memory log buffer) every time ANY
-    // `@AppStorage` toggle anywhere in Settings changed, not just when the user
-    // actually taps Export.
-    /// Batch 493 (N3): the report being shared; built when the row is tapped.
-    @State private var diagnosticsShare: DiagnosticsShare?
-    @State private var isBuildingDiagnostics = false
+    /// Batch 511: which optional features are set up, read when the root appears (and again
+    /// on coming back from a page), so a row never vanishes from under a page it pushed.
+    @State private var setup = SettingsSetupState.everything
 
     /// Critique 2026-10-06 (clarify): filtered by live state — "Remove All Servers from
     /// This Device" is only offered when that row is shown (more than one saved server).
@@ -67,7 +61,8 @@ struct SettingsView: View {
             isAdmin: user?.isAdmin == true,
             isInHousehold: HouseholdStore.shared.isInHousehold,
             transcriptsSupported: TranscriptionCenter.shared.isSupportedOS,
-            hasPairedWatch: watchSetup.showsSettingsPage)
+            hasPairedWatch: watchSetup.showsSettingsPage,
+            hasMoreFeatures: !OptionalSettingsFeature.unset(in: setup).isEmpty)
         return SettingsSearchIndex.results(for: searchText, state: state)
     }
 
@@ -75,21 +70,15 @@ struct SettingsView: View {
     private var watchSetup: WatchSetupModel { WatchSetupModel.shared }
 
     /// Batch 490 (REVIEW 2026-11-11 N3): public pages for the About section.
+    /// Batch 511: the feedback link moved to `SupportSettingsView`.
     private static let privacyPolicyURL = URL(string: "https://github.com/Juzzycooks/ShelfHead/blob/main/ShelfHead/AppStore/PRIVACY.md")!
-    private static let issuesURL = URL(string: "https://github.com/Juzzycooks/ShelfHead/issues/new")!
     private static let licenceURL = URL(string: "https://github.com/Juzzycooks/ShelfHead/blob/main/LICENSE")!
     @State private var showsWhatsNew = false
 
-    /// Batch 493 (N3): the server's version from `/status`, or nil when it can't be reached.
-    private static func fetchServerVersion(rawURL: String) async -> String? {
-        guard !rawURL.isEmpty else { return nil }
-        let result = await ReachabilityStore.testConnection(rawURL: rawURL)
-        return result.serverStatus?.serverVersion
-    }
-
     /// One About row: muted glyph, cream title, optional muted subtitle (IC-3).
-    private func aboutRow(_ icon: String, _ title: LocalizedStringResource,
-                          subtitle: LocalizedStringResource? = nil) -> some View {
+    /// Batch 511: shared with `SupportSettingsView`.
+    static func aboutRow(_ icon: String, _ title: LocalizedStringResource,
+                         subtitle: LocalizedStringResource? = nil) -> some View {
         HStack {
             Image(systemName: icon)
                 .foregroundStyle(Color.shelfMuted)
@@ -146,15 +135,38 @@ struct SettingsView: View {
     /// Tools is left out for an account that has none of the permissions its rows need.
     /// Batch 496 (REVIEW 2026-11-11 W13): Apple Watch joins Sharing & Services (the one group
     /// with room), shown only with a Watch paired or the Watch app installed.
-    static func rootGroups(showsServerTools: Bool, showsAppleWatch: Bool = true) -> [RootGroup] {
-        [
-            RootGroup(title: "Server",
-                      pages: [.account, .downloads] + (showsServerTools ? [.serverTools] : []) + [.kids]),
+    ///
+    /// Batch 511 (owner: "the app feels cluttered"; HIG Settings, "Minimize the number of
+    /// settings you offer"): Household, Kids & Profiles and Services take a row only once set
+    /// up. Until then they are listed on one More Features row, last in Sharing & Services.
+    /// When that group would hold More Features alone (no Watch, nothing set up) it is dropped
+    /// and More Features ends the App group instead, so no group is one odd row. Recent Changes
+    /// and Diagnostics moved to About › Support, so App is Appearance and System & Privacy.
+    static func rootGroups(showsServerTools: Bool, showsAppleWatch: Bool = true,
+                           setup: SettingsSetupState = .everything) -> [RootGroup] {
+        let server: [SettingsPage] = [.account, .downloads]
+            + (showsServerTools ? [.serverTools] : [])
+            + (setup.kids ? [.kids] : [])
+        var sharing: [SettingsPage] = (setup.household ? [.household] : [])
+            + (setup.services ? [.services] : [])
+            + (showsAppleWatch ? [.appleWatch] : [])
+        var app: [SettingsPage] = [.appearance, .systemPrivacy]
+        if !OptionalSettingsFeature.unset(in: setup).isEmpty {
+            if sharing.isEmpty {
+                app.append(.moreFeatures)
+            } else {
+                sharing.append(.moreFeatures)
+            }
+        }
+        var groups = [
+            RootGroup(title: "Server", pages: server),
             RootGroup(title: "Listening", pages: [.playback, .sleepTimer, .sound, .transcripts]),
-            RootGroup(title: "Sharing & Services",
-                      pages: [.household, .readingSites, .releaseRadar] + (showsAppleWatch ? [.appleWatch] : [])),
-            RootGroup(title: "App", pages: [.appearance, .systemPrivacy, .recentChanges, .diagnostics]),
         ]
+        if !sharing.isEmpty {
+            groups.append(RootGroup(title: "Sharing & Services", pages: sharing))
+        }
+        groups.append(RootGroup(title: "App", pages: app))
+        return groups
     }
 
     private var showsServerTools: Bool {
@@ -190,10 +202,13 @@ struct SettingsView: View {
             categoryLink(.transcripts, icon: "text.quote", subtitle: "On-device, search and captions")
         case .household:
             categoryLink(.household, icon: "person.2.fill", subtitle: "Recommendations and book clubs")
-        case .readingSites:
-            categoryLink(.readingSites, icon: "books.vertical.fill", subtitle: "Hardcover, Goodreads, StoryGraph")
-        case .releaseRadar:
-            categoryLink(.releaseRadar, icon: "calendar.badge.clock", subtitle: "Upcoming books in your series")
+        case .services:
+            // Batch 511: Reading Sites and Release Radar, one page.
+            categoryLink(.services, icon: "books.vertical.fill", subtitle: "Reading sites and Release Radar")
+        case .moreFeatures:
+            // Batch 511: names what is waiting to be set up, so the row says what's behind it.
+            categoryLink(.moreFeatures, icon: "square.grid.2x2",
+                         subtitle: .verbatim(OptionalSettingsFeature.summary(of: OptionalSettingsFeature.unset(in: setup))))
         case .appleWatch:
             // Batch 496 (REVIEW 2026-11-11 W13): the row says whether this account is set up there.
             categoryLink(.appleWatch, icon: "applewatch",
@@ -202,12 +217,10 @@ struct SettingsView: View {
             categoryLink(.appearance, icon: "circle.lefthalf.filled", subtitle: "Theme, accent colour")
         case .systemPrivacy:
             categoryLink(.systemPrivacy, icon: "lock.shield", subtitle: "Spotlight, iCloud, reminders")
-        case .recentChanges:
-            categoryLink(.recentChanges, icon: "arrow.uturn.backward.circle", subtitle: "Undo a position change")
-        case .diagnostics:
-            categoryLink(.diagnostics, icon: "stethoscope", subtitle: "Server and download health")
-        case .featuresTips:
-            // Not a root row: reached from the About section below.
+        case .featuresTips, .support, .recentChanges, .diagnostics, .readingSites, .releaseRadar:
+            // Not root rows. Features & Tips and Support are in the About section below;
+            // Batch 511 moved Recent Changes and Diagnostics into Support, and Reading Sites and
+            // Release Radar are the two sections of Services.
             EmptyView()
         }
     }
@@ -277,7 +290,8 @@ struct SettingsView: View {
                     // into five pages; P-7 (REVIEW_2026-09-14_DESIGN.md) → the tiles carry no amber
                     // `tint`, `menuRow`'s quiet tile is the default (DESIGN.md, One Light Rule).
                     ForEach(Self.rootGroups(showsServerTools: showsServerTools,
-                                            showsAppleWatch: watchSetup.showsSettingsPage)) { group in
+                                            showsAppleWatch: watchSetup.showsSettingsPage,
+                                            setup: setup)) { group in
                         Section {
                             ForEach(group.pages, id: \.self) { page in
                                 rootRow(page)
@@ -328,6 +342,9 @@ struct SettingsView: View {
                 watchSetup.refresh()   // Batch 496 (W13)
                 await authViewModel.loadAccounts()
             }
+            // Batch 511: read on every appearance, so a feature set up on its page has its own
+            // row when the root shows again, and More Features no longer lists it.
+            .onAppear { setup = .current() }
             .reexpandsTabBarOnAppear()
     }
 
@@ -350,69 +367,28 @@ struct SettingsView: View {
                 }
             }
 
-            // Redacted diagnostics (app/OS/server versions + recent redacted
-            // log lines). Never contains tokens, passwords, or audio.
             // Batch 490 (REVIEW 2026-11-11 N3): this release's notes, on demand.
             Button {
                 showsWhatsNew = true
             } label: {
-                aboutRow("gift", "What’s New")
+                Self.aboutRow("gift", "What’s New")
             }
             .sheet(isPresented: $showsWhatsNew) {
                 WhatsNewSheet()
             }
 
-            // Batch 493 (N3): the short, redacted `FeedbackDiagnostics` report, not the raw log.
-            // Built on tap, so the one `/status` request for the server version is made only
-            // when the listener asks to share, not every time Settings opens.
-            Button {
-                guard !isBuildingDiagnostics else { return }
-                isBuildingDiagnostics = true
-                Task {
-                    let serverURL = authViewModel.serverURL
-                    let serverVersion = await Self.fetchServerVersion(rawURL: serverURL)
-                    diagnosticsShare = DiagnosticsShare(text: FeedbackDiagnostics.report(serverVersion: serverVersion,
-                                                                                        serverURL: serverURL))
-                    isBuildingDiagnostics = false
-                }
-            } label: {
-                HStack {
-                    Image(systemName: "square.and.arrow.up")
-                        .foregroundStyle(Color.shelfMuted)
-                        .frame(width: 24)
-                    // Batch 505 (scan 2026-12-11 S7): was "Share Diagnostics", which read as
-                    // part of the unrelated Diagnostics page. This shares the short, redacted
-                    // report to paste into feedback.
-                    Text("Share Feedback Report")
-                        .foregroundStyle(Color.shelfCream)
-                    Spacer()
-                    if isBuildingDiagnostics { ProgressView() }
-                }
-            }
-            .accessibilityLabel("Share Feedback Report")
-            .sheet(item: $diagnosticsShare) { share in
-                ActivityView(items: [share.text])
+            // Batch 511: Share Feedback Report and Send Feedback moved into Support, with Recent
+            // Changes and Diagnostics from the root list. Each page and action is unchanged.
+            NavigationLink { destination(for: .support) } label: {
+                Self.aboutRow("lifepreserver", "Support", subtitle: "Recent changes, diagnostics and feedback")
             }
 
-            // Batch 490 (REVIEW 2026-11-11 N3): where to report a problem, the privacy
-            // policy the App Store links to, and the licence. All open in Safari.
-            Link(destination: Self.issuesURL) {
-                HStack {
-                    aboutRow("exclamationmark.bubble", "Send Feedback",
-                             subtitle: "Opens a GitHub issue. You can paste in a feedback report; it leaves out your server address.")
-                    Image(systemName: "arrow.up.right")
-                        .scaledFont(13, relativeTo: .footnote)
-                        .foregroundStyle(Color.shelfMuted)
-                        .accessibilityHidden(true)
-                }
-            }
-            .accessibilityHint("Opens in Safari")
             Link(destination: Self.privacyPolicyURL) {
-                aboutRow("hand.raised", "Privacy Policy")
+                Self.aboutRow("hand.raised", "Privacy Policy")
             }
             .accessibilityHint("Opens in Safari")
             Link(destination: Self.licenceURL) {
-                aboutRow("doc.text", "Licence", subtitle: "Open source under the MIT Licence")
+                Self.aboutRow("doc.text", "Licence", subtitle: "Open source under the MIT Licence")
             }
             .accessibilityHint("Opens in Safari")
 
@@ -444,6 +420,243 @@ struct SettingsView: View {
                 .textSelection(.enabled)
         }
         .listRowBackground(Color.shelfCard)
+    }
+}
+
+// MARK: - Optional features (Batch 511)
+
+/// Batch 511: which optional features this device has set up. Pure, so the root's rows and the
+/// More Features list can be pinned by a test (`Batch511SettingsDeclutterTests`); `current()`
+/// reads the live state.
+struct SettingsSetupState: Equatable {
+    /// In a household (owner or member), or a household notice is waiting to be read
+    /// (an invite just accepted, or removed from one).
+    var household = false
+    /// At least one child profile, or the profile picker is on.
+    var kids = false
+    /// Hardcover connected, or a Want to Read list imported.
+    var readingSites = false
+    /// Release Radar switched on.
+    var releaseRadar = false
+
+    /// The Services page takes its root row when either of its two sections is in use.
+    var services: Bool { readingSites || releaseRadar }
+
+    static let nothing = SettingsSetupState()
+    static let everything = SettingsSetupState(household: true, kids: true, readingSites: true, releaseRadar: true)
+
+    @MainActor
+    static func current(defaults: UserDefaults = .standard) -> SettingsSetupState {
+        let household = HouseholdStore.shared
+        return SettingsSetupState(
+            household: household.isInHousehold || household.notice != nil,
+            kids: KidProfileStore(defaults: defaults).hasAnyKid
+                || defaults.bool(forKey: SettingsKeys.showProfilePickerAtLaunch),
+            readingSites: defaults.bool(forKey: SettingsKeys.readingSiteConnected) || !WantToReadStore.load().isEmpty,
+            releaseRadar: defaults.bool(forKey: SettingsKeys.releaseRadarEnabled))
+    }
+}
+
+/// Batch 511: one row on Settings › More Features. Each opens the same page it always did
+/// (Reading Sites and Release Radar open their section of Services).
+enum OptionalSettingsFeature: CaseIterable, Identifiable {
+    case household, kids, readingSites, releaseRadar
+
+    var id: Self { self }
+
+    var page: SettingsPage {
+        switch self {
+        case .household: return .household
+        case .kids: return .kids
+        case .readingSites: return .readingSites
+        case .releaseRadar: return .releaseRadar
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .household: return "person.2.fill"
+        case .kids: return "figure.and.child.holdinghands"
+        case .readingSites: return "books.vertical.fill"
+        case .releaseRadar: return "calendar.badge.clock"
+        }
+    }
+
+    var title: LocalizedStringResource {
+        switch self {
+        case .household: return "Household"
+        case .kids: return "Kids & Profiles"
+        case .readingSites: return "Reading Sites"
+        case .releaseRadar: return "Release Radar"
+        }
+    }
+
+    /// One line on what it does. Reuses the Features & Tips sentences these rows replace.
+    var detail: LocalizedStringResource {
+        switch self {
+        case .household: return "Share recommendations and run book clubs with family and friends over iCloud."
+        case .kids: return "Child accounts and the profile picker"
+        case .readingSites: return "Sync with Hardcover, or import and export Goodreads and StoryGraph lists."
+        case .releaseRadar: return "Opt in to hear when the next book in a series you follow is announced."
+        }
+    }
+
+    /// What More Features lists for this state, in this order. Reading Sites and Release Radar
+    /// share the Services page, so once either is in use Services has a root row and both
+    /// leave this list.
+    static func unset(in state: SettingsSetupState) -> [OptionalSettingsFeature] {
+        allCases.filter { feature in
+            switch feature {
+            case .household: return !state.household
+            case .kids: return !state.kids
+            case .readingSites, .releaseRadar: return !state.services
+            }
+        }
+    }
+
+    /// The More Features row's subtitle: the names, joined for the current language.
+    static func summary(of features: [OptionalSettingsFeature]) -> String {
+        ListFormatter.localizedString(byJoining: features.map { String(localized: $0.title) })
+    }
+}
+
+/// Batch 511: Settings › More Features. The list is read when the page appears, not live, so a
+/// feature set up on the page it pushed doesn't pull the row out from under it; coming back
+/// re-reads it.
+struct MoreFeaturesSettingsView: View {
+    var bottomInset: CGFloat = 0
+    var focusRow: String? = nil
+    @State private var features: [OptionalSettingsFeature] = []
+    @State private var didLoad = false
+
+    var body: some View {
+        SettingsCategoryPage(title: .verbatim(SettingsPage.moreFeatures.title), bottomInset: bottomInset, focusRow: focusRow) {
+            Section {
+                if didLoad && features.isEmpty {
+                    Typo.supporting(Text("Everything here is set up."))
+                        .foregroundStyle(Color.shelfMuted)
+                        .settingsRowAnchor(SettingsRow.moreFeatures)
+                }
+                ForEach(features) { feature in
+                    NavigationLink {
+                        SettingsDestinationView(page: feature.page, bottomInset: bottomInset)
+                    } label: {
+                        menuRow(feature.icon, feature.title, subtitle: feature.detail)
+                    }
+                    .settingsRowAnchor(ifPresent: feature == features.first ? SettingsRow.moreFeatures : nil)
+                }
+            } footer: {
+                Typo.supporting(Text("Each one gets its own row in Settings once it’s set up."))
+                    .foregroundStyle(Color.shelfMuted)
+            }
+            .listRowBackground(Color.shelfCard)
+        }
+        .onAppear {
+            features = OptionalSettingsFeature.unset(in: .current())
+            didLoad = true
+        }
+    }
+}
+
+// MARK: - Support (Batch 511)
+
+/// Batch 511: About › Support. Recent Changes and Diagnostics (from the root's App group) and
+/// the two feedback rows (from About), so the root list holds only settings. Each destination
+/// and action is the same as before.
+struct SupportSettingsView: View {
+    var bottomInset: CGFloat = 0
+    var focusRow: String? = nil
+    @Environment(AuthViewModel.self) private var authViewModel
+
+    // Computed once (in `.task`), not inline in `body` — `ShareLink(item:)` evaluates
+    // its `item` argument on every render of the containing view, so calling
+    // `ShelfLog.exportDiagnostics()` there directly re-assembled and re-redacted the
+    // whole report (including scanning the in-memory log buffer) every time ANY
+    // `@AppStorage` toggle anywhere in Settings changed, not just when the user
+    // actually taps Export.
+    /// Batch 493 (N3): the report being shared; built when the row is tapped.
+    @State private var diagnosticsShare: DiagnosticsShare?
+    @State private var isBuildingDiagnostics = false
+
+    /// Batch 490 (REVIEW 2026-11-11 N3): where to report a problem.
+    private static let issuesURL = URL(string: "https://github.com/Juzzycooks/ShelfHead/issues/new")!
+
+    /// Batch 493 (N3): the server's version from `/status`, or nil when it can't be reached.
+    private static func fetchServerVersion(rawURL: String) async -> String? {
+        guard !rawURL.isEmpty else { return nil }
+        let result = await ReachabilityStore.testConnection(rawURL: rawURL)
+        return result.serverStatus?.serverVersion
+    }
+
+    var body: some View {
+        SettingsCategoryPage(title: .verbatim(SettingsPage.support.title), bottomInset: bottomInset, focusRow: focusRow) {
+            Section {
+                NavigationLink {
+                    SettingsDestinationView(page: .recentChanges, bottomInset: bottomInset)
+                } label: {
+                    menuRow("arrow.uturn.backward.circle", "Recent Changes", subtitle: "Undo a position change")
+                }
+                NavigationLink {
+                    SettingsDestinationView(page: .diagnostics, bottomInset: bottomInset)
+                } label: {
+                    menuRow("stethoscope", "Diagnostics", subtitle: "Server and download health")
+                }
+            }
+            .listRowBackground(Color.shelfCard)
+
+            Section {
+                // Batch 493 (N3): the short, redacted `FeedbackDiagnostics` report, not the raw log.
+                // Built on tap, so the one `/status` request for the server version is made only
+                // when the listener asks to share, not every time Settings opens.
+                Button {
+                    guard !isBuildingDiagnostics else { return }
+                    isBuildingDiagnostics = true
+                    Task {
+                        let serverURL = authViewModel.serverURL
+                        let serverVersion = await Self.fetchServerVersion(rawURL: serverURL)
+                        diagnosticsShare = DiagnosticsShare(text: FeedbackDiagnostics.report(serverVersion: serverVersion,
+                                                                                            serverURL: serverURL))
+                        isBuildingDiagnostics = false
+                    }
+                } label: {
+                    HStack {
+                        Image(systemName: "square.and.arrow.up")
+                            .foregroundStyle(Color.shelfMuted)
+                            .frame(width: 24)
+                        // Batch 505 (scan 2026-12-11 S7): was "Share Diagnostics", which read as
+                        // part of the unrelated Diagnostics page. This shares the short, redacted
+                        // report to paste into feedback.
+                        Text("Share Feedback Report")
+                            .foregroundStyle(Color.shelfCream)
+                        Spacer()
+                        if isBuildingDiagnostics { ProgressView() }
+                    }
+                    .contentShape(Rectangle())
+                }
+                .accessibilityLabel("Share Feedback Report")
+                .sheet(item: $diagnosticsShare) { share in
+                    ActivityView(items: [share.text])
+                }
+                .settingsRowAnchor(SettingsRow.feedbackReport)
+
+                // Batch 490 (REVIEW 2026-11-11 N3): opens in Safari.
+                Link(destination: Self.issuesURL) {
+                    HStack {
+                        SettingsView.aboutRow("exclamationmark.bubble", "Send Feedback",
+                                              subtitle: "Opens a GitHub issue. You can paste in a feedback report; it leaves out your server address.")
+                        Image(systemName: "arrow.up.right")
+                            .scaledFont(13, relativeTo: .footnote)
+                            .foregroundStyle(Color.shelfMuted)
+                            .accessibilityHidden(true)
+                    }
+                }
+                .accessibilityHint("Opens in Safari")
+                .settingsRowAnchor(SettingsRow.sendFeedback)
+            } header: {
+                RetroSectionHeader(title: "Feedback")
+            }
+            .listRowBackground(Color.shelfCard)
+        }
     }
 }
 

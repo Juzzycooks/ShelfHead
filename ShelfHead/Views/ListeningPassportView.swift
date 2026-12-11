@@ -136,6 +136,9 @@ struct PassportCardView: View {
 // MARK: - Screen
 
 struct ListeningPassportView: View {
+    /// Batch 511: true inside `FinishedBooksView`, which owns the navigation title.
+    var isEmbedded = false
+
     @State private var catalog = FinishedBookCatalog.shared
     @State private var openBook: OpenBook?
     @State private var cardImage: UIImage?
@@ -148,6 +151,18 @@ struct ListeningPassportView: View {
     private let columns = [GridItem(.adaptive(minimum: 140), spacing: Space.m)]
 
     var body: some View {
+        // Batch 511: standalone the passport names itself; inside Finished Books the page's own
+        // title stays. The Share Passport toolbar button shows either way.
+        if isEmbedded {
+            screen
+        } else {
+            screen
+                .navigationTitle("Listening Passport")
+                .navigationBarTitleDisplayMode(.inline)
+        }
+    }
+
+    private var screen: some View {
         ZStack {
             Color.shelfBackground.ignoresSafeArea()
             // Batch 490 (REVIEW 2026-11-11 E2): a failed load no longer reads as "no stamps yet".
@@ -168,8 +183,6 @@ struct ListeningPassportView: View {
                 content
             }
         }
-        .navigationTitle("Listening Passport")
-        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if cardImage != nil {
                 ToolbarItem(placement: .topBarTrailing) {

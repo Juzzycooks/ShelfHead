@@ -96,7 +96,8 @@ final class Batch505SettingsWordingTests: XCTestCase {
 
     func testSinglePurposePagesDontRepeatTheirTitleAsAHeader() throws {
         let pages: [(file: String, title: String)] = [
-            ("Views/Settings/ReleaseRadarSettingsSection.swift", "Release Radar"),
+            // Batch 511: Release Radar is now the second section of Services, so its header is
+            // needed and the file left this list.
             ("Views/Settings/SleepTimerSettingsSection.swift", "Sleep Timer"),
             ("Views/Settings/HouseholdSettingsView.swift", "Household"),
             ("Views/Settings/TranscriptsSettingsView.swift", "Transcripts"),

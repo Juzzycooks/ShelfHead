@@ -6,7 +6,8 @@ import TipKit
 /// does that you'd otherwise have to stumble into, plus a way to see the three TipKit
 /// tips (`AppTips.swift`) again. Deliberately not a tour or a carousel: just a list,
 /// reached from Settings > About, for the person who wants to go looking rather than
-/// wait to be told.
+/// wait to be told. Batch 511: shortened to the features no tip, setting or row explains
+/// (see `groups`).
 struct FeaturesTipsView: View {
     var bottomInset: CGFloat = 0
     /// Critique 2026-10-06 (clarify): the `SettingsRow` a search result opened, if any.
@@ -57,29 +58,31 @@ struct FeaturesTipsView: View {
     // features added since Stage 6 (transcripts, Apple Intelligence, Stats extras, system
     // surfaces). Each title matches its `SettingsSearchIndex` entry so a search result
     // names the row it lands on. Keep this list and the index in step.
+    //
+    // Batch 511: only what nothing else explains. Kept: features behind a prerequisite this
+    // page names (a transcript, Apple Intelligence, an EPUB, a download), and features outside
+    // the app (widgets, Control Centre, Siri, the Watch). Dropped, with their search entries:
+    // Driving Mode, Cassette view and Fine scrubbing (each has a TipKit tip, and "Show tips
+    // again" below brings it back); shake to extend, Deck skins, Live Activities and Daily
+    // listening goal (each is a visible setting with its own search entry); B-Side, Quote clips
+    // and Mixtapes, Cassette Wall, Listening Passport and Year in Review (each is a labelled row
+    // on Home, the player's menu or Stats); Release Radar, Hardcover and Household (More
+    // Features lists them, with a line each, until they're set up). "Just for Fun" went with them.
     private let groups: [FeatureGroup] = [
         FeatureGroup(id: "player", title: "In the Player", features: [
-            Feature(id: SettingsRow.featureDrivingMode, icon: "car.fill", title: "Driving Mode",
-                    detail: "Big buttons, one glance — in the full player’s ⋯ menu."),
-            Feature(id: SettingsRow.featureCassette, icon: "arrow.2.squarepath", title: "Cassette view",
-                    detail: "Tap the cover in the full player to flip to a tape-deck view of what’s playing."),
-            Feature(id: SettingsRow.featureFineScrub, icon: "hand.draw", title: "Fine scrubbing",
-                    detail: "While dragging the scrubber, drag down for slower, more precise seeking."),
-            Feature(id: SettingsRow.featureSleepShake, icon: "moon.zzz.fill", title: "Sleep timer, shake to extend",
-                    detail: "With a sleep timer running, shake your phone to extend it.",
-                    settingsPage: .sleepTimer, settingsRow: SettingsRow.shakeGesture),
-            Feature(id: SettingsRow.featureClips, icon: "scissors", title: "Quote clips and Mixtapes",
-                    detail: "Save a favourite moment with Clip… in the player’s ⋯ menu. Mixtapes collect them, under Stats › More."),
             Feature(id: SettingsRow.featureTranscriptSearch, icon: "text.magnifyingglass", title: "Search inside a book",
-                    detail: "Find a line you heard and jump to it, with Search in Book… in the player’s ⋯ menu. Needs a transcript.",
+                    detail: "Find a line you heard and jump to it, with Search in Book…, under Explore the Story in the player’s ⋯ menu. Needs a transcript.",
                     settingsPage: .transcripts, settingsRow: SettingsRow.transcriptsEnabled, requirement: .iOS26),
             Feature(id: SettingsRow.featureCaptions, icon: "captions.bubble", title: "Live captions",
-                    detail: "Read along with the narrator in place of the cover, with Show Captions in the player’s ⋯ menu. Needs a transcript.",
+                    detail: "Read along with the narrator in place of the cover, with Show Captions, under Explore the Story in the player’s ⋯ menu. Needs a transcript.",
                     settingsPage: .transcripts, settingsRow: SettingsRow.transcriptsEnabled, requirement: .iOS26),
+            // Batch 493 (REVIEW 2026-11-11 N3); Batch 511 moved it here from About the Book.
+            Feature(id: SettingsRow.featureAutoChapters, icon: "list.bullet.indent", title: "Suggested chapters",
+                    detail: "For a book with no chapters, or one very long chapter, tap Suggest Chapters… at the foot of the player’s chapter list. Needs the book downloaded."),
         ]),
         FeatureGroup(id: "book", title: "About the Book", features: [
             Feature(id: SettingsRow.featureRecaps, icon: "sparkles", title: "Previously On and I Zoned Out",
-                    detail: "A short catch-up on what you’ve heard so far, or on the last few minutes. In the player’s ⋯ menu; needs a transcript and Apple Intelligence.",
+                    detail: "A short catch-up on what you’ve heard so far, or on the last few minutes. Under Explore the Story in the player’s ⋯ menu; needs a transcript and Apple Intelligence.",
                     requirement: .iOS26),
             Feature(id: SettingsRow.featureXRay, icon: "person.2", title: "X-Ray",
                     detail: "The people, places and terms you’ve met so far, each with a jump back to where they came up. Only uses what you’ve already heard.",
@@ -90,23 +93,10 @@ struct FeaturesTipsView: View {
             Feature(id: SettingsRow.featureReadAlong, icon: "book", title: "Read Along",
                     detail: "Follow the book’s EPUB as it plays, with the sentence being read highlighted. For books with an EPUB and a transcript.",
                     requirement: .iOS26),
-            // Batch 493 (REVIEW 2026-11-11 N3): Phase 1–3 features that had no row. The two
-            // linked rows use plain ids: their pages are already in Settings search.
-            Feature(id: SettingsRow.featureAutoChapters, icon: "list.bullet.indent", title: "Suggested chapters",
-                    detail: "For a book with no chapters, or one very long chapter, tap Suggest Chapters… at the foot of the player’s chapter list. Needs the book downloaded."),
-            Feature(id: "features.releaseRadar", icon: "calendar.badge.clock", title: "Release Radar",
-                    detail: "Opt in to hear when the next book in a series you follow is announced.",
-                    settingsPage: .releaseRadar, settingsRow: SettingsRow.releaseRadar),
-            Feature(id: "features.readingSites", icon: "books.vertical.fill", title: "Hardcover and reading lists",
-                    detail: "Sync with Hardcover, or import and export Goodreads and StoryGraph lists.",
-                    settingsPage: .readingSites, settingsRow: SettingsRow.readingSites),
         ]),
         FeatureGroup(id: "system", title: "Around iOS", features: [
             Feature(id: SettingsRow.featureWidget, icon: "apps.iphone.badge.plus", title: "Home Screen widgets",
                     detail: "Add the ShelfHead widget for at-a-glance progress and quick controls."),
-            Feature(id: SettingsRow.featureLiveActivities, icon: "platter.filled.bottom.iphone", title: "Live Activities",
-                    detail: "Sleep timer and downloads on the Lock Screen.",
-                    settingsPage: .systemPrivacy, settingsRow: SettingsRow.liveActivities),
             Feature(id: SettingsRow.featureControls, icon: "switch.2", title: "Control Centre controls",
                     detail: "Add Playback, Resume Last Book, Sleep Timer or Open Now Playing to Control Centre, the Lock Screen or the Action button.",
                     requirement: .iOS18),
@@ -118,24 +108,6 @@ struct FeaturesTipsView: View {
             Feature(id: SettingsRow.featureWatch, icon: "applewatch", title: "Apple Watch app",
                     detail: "With your iPhone nearby, the Watch is a remote for it. Set it up once and it plays downloaded books on its own, with your iPhone left behind.",
                     settingsPage: .appleWatch, settingsRow: SettingsRow.watchStatus),
-        ]),
-        FeatureGroup(id: "fun", title: "Just for Fun", features: [
-            Feature(id: SettingsRow.featureBSide, icon: "shuffle", title: "B-Side",
-                    detail: "Play a random book you haven’t started — from Home, or the shuffle row in Library."),
-            Feature(id: SettingsRow.featureDailyGoal, icon: "target", title: "Daily listening goal",
-                    detail: "Set a goal from the ⋯ button on the Stats tab’s top card, and keep your streak going."),
-            Feature(id: SettingsRow.featureCassetteWall, icon: "books.vertical", title: "Cassette Wall",
-                    detail: "Every book you’ve finished, as a wall of tapes. Under Stats › More."),
-            Feature(id: SettingsRow.featurePassport, icon: "airplane.departure", title: "Listening Passport",
-                    detail: "Stamps for the genres, narrators and decades you’ve finished. Under Stats › More."),
-            Feature(id: SettingsRow.featureYearInReview, icon: "calendar", title: "Year in Review",
-                    detail: "Your year of listening in numbers, with cards to share. Open it from the Stats tab."),
-            Feature(id: SettingsRow.featureDeckSkins, icon: "paintpalette", title: "Deck skins",
-                    detail: "Restyle the player’s tape deck.",
-                    settingsPage: .appearance, settingsRow: SettingsRow.deckSkin),
-            Feature(id: SettingsRow.featureHousehold, icon: "person.2.fill", title: "Household",
-                    detail: "Share recommendations and run book clubs with family and friends over iCloud.",
-                    settingsPage: .household, settingsRow: SettingsRow.household),
         ]),
     ]
 

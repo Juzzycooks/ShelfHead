@@ -1052,15 +1052,16 @@ struct ExploreStorySheet: View {
 
 // MARK: - Skipping Sheet (per-book chapter skip and skip-button lengths)
 
-/// Batch 505 (P4): titled "Skipping" (was "Chapter Skip"); the type keeps its name.
+/// Batch 505 (P4): titled "Skipping" (was "Chapter Skip").
 /// Per-book override for Settings > Playback > Skip at Chapter Start / End. "Use default timing"
 /// removes the override; turning it off seeds the override with the current default so
 /// nothing changes until a picker is touched. Every change is written immediately.
-struct ChapterSkipSheet: View {
+/// Batch 511: was `ChapterSkipSheet`; now the form only, the Skipping page of
+/// `PlaybackSettingsSheet`. The navigation stack, title and close button moved to that sheet.
+struct ChapterSkipForm: View {
     let itemId: String
     var bookTitle: String?
 
-    @Environment(\.dismiss) private var dismiss
     @State private var useDefault: Bool
     @State private var start: Int
     @State private var end: Int
@@ -1125,76 +1126,159 @@ struct ChapterSkipSheet: View {
     }
 
     var body: some View {
-        NavigationStack {
-            ZStack {
-                Color.shelfBackground.ignoresSafeArea()
-                Form {
-                    // Batch 505 (scan 2026-12-11 P4): two titled sections, one per kind of
-                    // skipping, each with its own footer. The empty section that only carried
-                    // the "this book only" footer is gone; that line is the first footer now.
-                    // Same state, bindings and writes as before.
-                    Section {
-                        Toggle("Use default timing", isOn: binding($useDefault) {
-                            if !useDefault { start = defaults.start; end = defaults.end }
-                        })
-                        Typo.supporting(Text("Default: start \(ChapterSkip.label(defaults.start)) \u{00B7} end \(ChapterSkip.label(defaults.end))"))
-                            .foregroundStyle(Color.shelfMuted)
-                        if !useDefault {
-                            Picker("Chapter start", selection: binding($start)) {
-                                ForEach(ChapterSkip.options, id: \.self) { Text(ChapterSkip.label($0)).tag($0) }
-                            }
-                            Picker("Chapter end", selection: binding($end)) {
-                                ForEach(ChapterSkip.options, id: \.self) { Text(ChapterSkip.label($0)).tag($0) }
-                            }
-                        }
-                    } header: {
-                        Text("Chapter start and end")
-                    } footer: {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("Skips the seconds you choose at the start and end of every chapter. Applies to this book only \u{00B7} deliberate seeks never skip.")
-                            if let bookTitle, !bookTitle.isEmpty {
-                                Text(bookTitle)
-                            }
-                        }
+        Form {
+            // Batch 505 (scan 2026-12-11 P4): two titled sections, one per kind of
+            // skipping, each with its own footer. The empty section that only carried
+            // the "this book only" footer is gone; that line is the first footer now.
+            // Same state, bindings and writes as before.
+            Section {
+                Toggle("Use default timing", isOn: binding($useDefault) {
+                    if !useDefault { start = defaults.start; end = defaults.end }
+                })
+                Typo.supporting(Text("Default: start \(ChapterSkip.label(defaults.start)) \u{00B7} end \(ChapterSkip.label(defaults.end))"))
+                    .foregroundStyle(Color.shelfMuted)
+                if !useDefault {
+                    Picker("Chapter start", selection: binding($start)) {
+                        ForEach(ChapterSkip.options, id: \.self) { Text(ChapterSkip.label($0)).tag($0) }
                     }
-                    .listRowBackground(Color.shelfCard)
-
-                    // Batch 499 (REVIEW 2026-11-11 F22): per-book skip button lengths.
-                    Section {
-                        Toggle("Use default lengths", isOn: skipBinding($skipUseDefault) {
-                            if !skipUseDefault {
-                                let g = SettingsStore.resolvedSkipIntervals(forItem: nil)
-                                skipBack = g.back; skipForward = g.forward
-                            }
-                        })
-                        if !skipUseDefault {
-                            Picker("Skip back", selection: skipBinding($skipBack)) {
-                                ForEach(skipOptions(including: skipBack), id: \.self) { Text("\(Int($0)) seconds").tag($0) }
-                            }
-                            Picker("Skip forward", selection: skipBinding($skipForward)) {
-                                ForEach(skipOptions(including: skipForward), id: \.self) { Text("\(Int($0)) seconds").tag($0) }
-                            }
-                        }
-                    } header: {
-                        Text("Skip buttons")
-                    } footer: {
-                        Text("Skip back and forward for this book only, on the player, lock screen and widgets.")
+                    Picker("Chapter end", selection: binding($end)) {
+                        ForEach(ChapterSkip.options, id: \.self) { Text(ChapterSkip.label($0)).tag($0) }
                     }
-                    .listRowBackground(Color.shelfCard)
                 }
-                .scrollContentBackground(.hidden)
+            } header: {
+                Text("Chapter start and end")
+            } footer: {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Skips the seconds you choose at the start and end of every chapter. Applies to this book only \u{00B7} deliberate seeks never skip.")
+                    if let bookTitle, !bookTitle.isEmpty {
+                        Text(bookTitle)
+                    }
+                }
             }
-            // Batch 505 (scan 2026-12-11 P4): was "Chapter Skip", though the sheet also holds the
-            // skip buttons' lengths. Matches the player menu's "Skipping…".
-            .navigationTitle("Skipping")
+            .listRowBackground(Color.shelfCard)
+
+            // Batch 499 (REVIEW 2026-11-11 F22): per-book skip button lengths.
+            Section {
+                Toggle("Use default lengths", isOn: skipBinding($skipUseDefault) {
+                    if !skipUseDefault {
+                        let g = SettingsStore.resolvedSkipIntervals(forItem: nil)
+                        skipBack = g.back; skipForward = g.forward
+                    }
+                })
+                if !skipUseDefault {
+                    Picker("Skip back", selection: skipBinding($skipBack)) {
+                        ForEach(skipOptions(including: skipBack), id: \.self) { Text("\(Int($0)) seconds").tag($0) }
+                    }
+                    Picker("Skip forward", selection: skipBinding($skipForward)) {
+                        ForEach(skipOptions(including: skipForward), id: \.self) { Text("\(Int($0)) seconds").tag($0) }
+                    }
+                }
+            } header: {
+                Text("Skip buttons")
+            } footer: {
+                Text("Skip back and forward for this book only, on the player, lock screen and widgets.")
+            }
+            .listRowBackground(Color.shelfCard)
+        }
+        .scrollContentBackground(.hidden)
+        .background(Color.shelfBackground)
+        // Batch 511: the sheet applies `systemChromeTint()` (as the Sound sheet did), so the
+        // switches keep the accent here, as `SoundSettingsList` does (CO-7).
+        .tint(Color.shelfAmberText)
+    }
+}
+
+// MARK: - Playback Settings Sheet (Batch 511)
+
+/// Batch 511: the ⋯ menu's Playback Settings… row. The Sound sheet (Batch 496) and the per-book
+/// Skipping sheet (Batch 505) were two rows; they are two pages of this one sheet, switched by a
+/// segmented control, each page unchanged. Two pages rather than one long list so each keeps its own
+/// footers, and so the line under the control can say plainly which settings are global and which
+/// are for this book only. Opening it, or switching pages, changes nothing.
+struct PlaybackSettingsSheet: View {
+    enum Page: Hashable { case sound, skipping }
+
+    @Environment(\.dismiss) private var dismiss
+    @Environment(PlayerViewModel.self) private var playerViewModel
+    @State private var page: Page = .sound
+
+    /// Pure, for tests: which settings the page's scope line describes.
+    static func appliesToEveryBook(_ page: Page) -> Bool { page == .sound }
+
+    var body: some View {
+        let book = playerViewModel.currentBook
+        // Without a book there is nothing for Skipping to apply to, so only Sound shows.
+        let current: Page = book == nil ? .sound : page
+        NavigationStack {
+            VStack(spacing: 0) {
+                if book != nil {
+                    pagePicker
+                }
+                scopeLine(current)
+                switch current {
+                case .sound:
+                    SoundSettingsList()
+                case .skipping:
+                    if let book {
+                        ChapterSkipForm(itemId: book.id, bookTitle: book.title)
+                            .id(book.id)
+                    }
+                }
+            }
+            .background(Color.shelfBackground.ignoresSafeArea())
+            .navigationTitle("Playback Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                // Batch 490 (REVIEW 2026-11-11 V1): the shared close button, as the player's sheets use.
                 ToolbarItem(placement: .topBarTrailing) {
-                    SheetCloseButton { dismiss() }.monochromeToolbarItem()
+                    SheetCloseButton { dismiss() }
+                        .monochromeToolbarItem()
                 }
                 .shelfVisibilityPriority(.high)   // iPhone Duo (§2)
             }
         }
+        .systemChromeTint()
+    }
+
+    private var pagePicker: some View {
+        Picker(selection: $page) {
+            Text("Sound").tag(Page.sound)
+            Text("Skipping").tag(Page.skipping)
+        } label: {
+            Text("Playback Settings")
+        }
+        .pickerStyle(.segmented)
+        .padding(.horizontal, 20)
+        .padding(.top, 8)
+    }
+
+    /// The "applies to every book" / "applies to this book only" distinction, stated above the
+    /// page so it is visible before anything is changed. Each page's own footers still say it too.
+    private func scopeLine(_ page: Page) -> some View {
+        Typo.supporting(Self.appliesToEveryBook(page)
+                        ? Text("These apply to every book.")
+                        : Text("These apply to this book only."))
+            .foregroundStyle(Color.shelfMuted)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 20)
+            .padding(.top, 8)
+    }
+}
+
+/// Batch 511: presents `PlaybackSettingsSheet` when the ⋯ menu raises
+/// `AmbientBedEngine.pickerRequested` (the flag keeps its Batch 439 name; `AmbientBedEngine` isn't
+/// part of this change). Was `AmbientSheetHost` (Batch 496), which presented the Sound sheet the same
+/// way. Used as a `.background` so `PlayerView.swift` needs no new state.
+struct PlaybackSettingsSheetHost: View {
+    @State private var engine = AmbientBedEngine.shared
+
+    var body: some View {
+        Color.clear
+            .sheet(isPresented: $engine.pickerRequested) {
+                PlaybackSettingsSheet()
+                    .presentationDetents([.medium, .large])
+                    .presentationDragIndicator(.visible)
+            }
     }
 }
 

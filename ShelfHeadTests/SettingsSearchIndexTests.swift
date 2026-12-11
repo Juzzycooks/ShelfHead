@@ -71,12 +71,13 @@ final class SettingsSearchIndexTests: XCTestCase {
                       "\"commute\" should surface the renamed Listening Profile preset.")
     }
 
-    func testDrivingReturnsBothPlaybackAndFeaturesTipsHits() {
+    /// Batch 511: Driving Mode left Features & Tips (it has its own button in the player), so
+    /// "driving" lands only on the Listening Profile picker.
+    func testDrivingReturnsThePlaybackHit() {
         let results = SettingsSearchIndex.results(for: "driving")
         XCTAssertTrue(results.contains { $0.page == .playback },
                       "\"driving\" should still surface the Listening Profile picker.")
-        XCTAssertTrue(results.contains { $0.page == .featuresTips },
-                      "\"driving\" should still surface Driving Mode (the player UI).")
+        XCTAssertFalse(results.contains { $0.page == .featuresTips })
     }
 
     // Cleanup 2026-10-30: this entry pointed at the Household page's first section, and
@@ -197,9 +198,11 @@ final class SettingsSearchIndexTests: XCTestCase {
             .account: "account.", .playback: "playback.", .sleepTimer: "sleep.",
             .sound: "sound.", .appearance: "appearance.", .systemPrivacy: "system.",
             .downloads: "downloads.", .diagnostics: "diagnostics.", .featuresTips: "features.",
-            .transcripts: "transcripts.", .readingSites: "readingSites.", .household: "household.",
+            .transcripts: "transcripts.", .household: "household.",
             // Batch 492 (REVIEW 2026-11-11 N2/N1): the pages the rows moved to.
-            .serverTools: "serverTools.", .kids: "kids.", .releaseRadar: "releaseRadar.",
+            .serverTools: "serverTools.", .kids: "kids.",
+            // Batch 511: Reading Sites and Release Radar are one Services page; feedback is on Support.
+            .services: "services.", .moreFeatures: "moreFeatures.", .support: "support.",
             // Batch 496 (REVIEW 2026-11-11 W13)
             .appleWatch: "appleWatch.",
         ]

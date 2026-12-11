@@ -36,7 +36,7 @@
         <dict>
             <!-- Disk space: `.volumeAvailableCapacityForImportantUsageKey` on the downloads
                  root, read from the single call site
-                 `DownloadManager.hasSpaceAvailable(atLeast:)` (DownloadManager.swift:597-604),
+                 `DownloadManager.hasSpaceAvailable(atLeast:)` (DownloadManager+Bulk.swift),
                  which `startDownload` consults before enqueuing so the user gets "Not enough
                  free space to download …" up front instead of a failure after fetching the
                  whole book.

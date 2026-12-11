@@ -920,6 +920,14 @@ struct MainTabView: View {
             // magnifying glass and sits apart at the trailing edge; the four tabs stay as they are.
             Tab(value: 4, role: .search) {
                 NavigationStack(path: $searchPath) { LibrarySearchTabView(model: searchTab) }
+                    // Batch 511: the Search tab's field is attached to the Search tab's own stack.
+                    // On the `TabView` it also reached every tab without a `.searchable` of its own,
+                    // so Stats showed "Search books, authors, series…" under its title.
+                    // Apple's "Adding a search interface to your app": apply searchable to a
+                    // navigation stack "or to a view inside one", and the field shows in that
+                    // stack's toolbar. A search link that fills the field before this tab first
+                    // mounts still runs: `LibrarySearchTabView.onAppear` calls `model.resync`.
+                    .librarySearchTab(searchTab, libraryViewModel: libraryViewModel)
                     .environment(\.shelfTabIndex, 4)
             }
         }
@@ -928,7 +936,6 @@ struct MainTabView: View {
         // `TabViewCustomization`, so users can't reorder or hide tabs; the Search-role tab keeps
         // its place at the trailing end.
         .tabViewStyle(.sidebarAdaptable)
-        .librarySearchTab(searchTab, libraryViewModel: libraryViewModel)
     }
 
     /// iPhone Duo (§3, docs/iphone-duo-readiness-2026-10-22.md; user decision "Split view,

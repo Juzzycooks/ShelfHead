@@ -19,7 +19,7 @@
       }
     },
     "%lld%% · %@" : {
-      "comment" : "Watch complication subtitle. %1$lld is the progress percentage, %2$@ is the author.",
+      "comment" : "Watch complication text: %1$lld is the progress percentage; %2$@ is the author (rectangular) or the book title (inline).",
       "localizations" : {
         "en" : {
           "stringUnit" : {

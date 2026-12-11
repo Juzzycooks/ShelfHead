@@ -145,11 +145,8 @@ final class QuickWinsSettingsTests: XCTestCase {
     private let unindexedRows: Set<String> = [
         SettingsRow.accentColour,          // covered by "Theme & accent colour" (lands on `theme`)
         SettingsRow.securityLink,          // a link row to Account & Security, which has its own entries
-        SettingsRow.featureSleepShake,     // "Shake to reset or extend" on Sleep Timer is the setting; a second "shake" hit breaks the one-page rule
-        SettingsRow.featureDeckSkins,      // the Appearance "Deck skin" entry is the setting
-        SettingsRow.featureLiveActivities, // the System & Privacy "Live Activities" entry is the setting
-        SettingsRow.featureHousehold,      // the Household page entries are the setting
-        SettingsRow.featureDailyGoal,      // Batch 505: Playback's "Listening Goal" picker is the setting
+        // Batch 511: featureSleepShake, featureDeckSkins, featureLiveActivities, featureHousehold
+        // and featureDailyGoal left with their Features & Tips rows.
     ]
 
     func testEverySettingsRowIsIndexedOrExempt() throws {

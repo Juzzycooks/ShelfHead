@@ -85,8 +85,9 @@ enum SoundSheetLayout {
 /// Batch 496 (REVIEW 2026-11-11 P3): the player's "Sound…" sheet — the Settings › Sound sections
 /// (and the ambient picker) next to the book you are hearing. Opening it changes nothing; the
 /// sections' own `onChange` handlers call `refreshAudioProcessing()`, so edits apply live.
-struct SoundSheet: View {
-    @Environment(\.dismiss) private var dismiss
+/// Batch 511: the list only, now the Sound page of `PlaybackSettingsSheet` (the ⋯ menu's
+/// Playback Settings…); the navigation stack, title and close button moved to that sheet.
+struct SoundSettingsList: View {
     @Environment(PlayerViewModel.self) private var playerViewModel
     @AppStorage(SettingsKeys.spatialAudioEnabled) private var spatialEnabled = false
     @State private var spatial = SpatialAudioObserver.shared
@@ -97,49 +98,20 @@ struct SoundSheet: View {
                                                  spatialEnabled: spatialEnabled)
         let showsNotice = SoundSheetLayout.showsFormatNotice(hasBook: playerViewModel.currentBook != nil,
                                                              formatUnsupported: processingStatus.formatUnsupportedThisSession)
-        NavigationStack {
-            List {
-                ForEach(sections, id: \.self) { section in
-                    switch section {
-                    case .volumeAndTone: AudioSettingsSection(showsFormatNotice: showsNotice)
-                    case .voiceAndLevel: DialogueSettingsSection()
-                    case .spatialAudio: SpatialAudioSettingsSection()
-                    case .ambientSound: AmbientSettingsSection()
-                    }
+        List {
+            ForEach(sections, id: \.self) { section in
+                switch section {
+                case .volumeAndTone: AudioSettingsSection(showsFormatNotice: showsNotice)
+                case .voiceAndLevel: DialogueSettingsSection()
+                case .spatialAudio: SpatialAudioSettingsSection()
+                case .ambientSound: AmbientSettingsSection()
                 }
-            }
-            .scrollContentBackground(.hidden)
-            .background(Color.shelfBackground)
-            .tint(Color.shelfAmberText) // CO-7: switches keep the accent under systemChromeTint() below
-            .navigationTitle("Sound")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                // Batch 490 (REVIEW 2026-11-11 V1): the shared close button, as the player's sheets use.
-                ToolbarItem(placement: .topBarTrailing) {
-                    SheetCloseButton { dismiss() }
-                        .monochromeToolbarItem()
-                }
-                .shelfVisibilityPriority(.high)   // iPhone Duo (§2)
             }
         }
-        .systemChromeTint()
+        .scrollContentBackground(.hidden)
+        .background(Color.shelfBackground)
+        .tint(Color.shelfAmberText) // CO-7: switches keep the accent under systemChromeTint() on the sheet
     }
 }
 
 extension SoundSheetLayout.Section: Hashable {}
-
-/// Presents `SoundSheet` when the ⋯ menu raises `AmbientBedEngine.pickerRequested` (the flag keeps
-/// its Batch 439 name; `AmbientBedEngine` isn't part of this change). Used as a `.background` so
-/// `PlayerView.swift` needs no new state.
-struct AmbientSheetHost: View {
-    @State private var engine = AmbientBedEngine.shared
-
-    var body: some View {
-        Color.clear
-            .sheet(isPresented: $engine.pickerRequested) {
-                SoundSheet()
-                    .presentationDetents([.medium, .large])
-                    .presentationDragIndicator(.visible)
-            }
-    }
-}

@@ -12,7 +12,9 @@ final class N3SettingsAboutTests: XCTestCase {
         var state = SettingsSearchEntry.LiveState()
         state.savedServerCount = 2
         let pages = Set(SettingsSearchIndex.entries(includesClassicLockScreen: true, state: state).map(\.page))
-        for page in SettingsPage.allCases {
+        // Batch 511: Reading Sites and Release Radar are entry points that open Services; their
+        // entries carry `page: .services`.
+        for page in SettingsPage.allCases where !page.isServicesEntryPoint {
             XCTAssertTrue(pages.contains(page), "No search entry opens \(page).")
         }
     }
@@ -33,9 +35,9 @@ final class N3SettingsAboutTests: XCTestCase {
         // Batch 505 (scan 2026-12-11 S4): "goal" now lands on the goal picker in Settings ›
         // Playback, not on the Features & Tips explainer.
         XCTAssertTrue(SettingsSearchIndex.results(for: "goal").contains { $0.row == SettingsRow.dailyGoal })
-        XCTAssertTrue(SettingsSearchIndex.results(for: "year in review").contains { $0.row == SettingsRow.featureYearInReview })
         XCTAssertTrue(SettingsSearchIndex.results(for: "chapters").contains { $0.row == SettingsRow.featureAutoChapters })
-        XCTAssertTrue(SettingsSearchIndex.results(for: "mixtape").contains { $0.row == SettingsRow.featureClips })
+        // Batch 511: Year in Review and Mixtapes left Features & Tips (each has its own button
+        // on Stats and the player), so they no longer have search entries.
     }
 
     // MARK: - Feedback diagnostics

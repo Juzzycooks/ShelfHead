@@ -73,6 +73,15 @@ struct HomeView: View {
     /// Batch 496 (N5): the picker is never shown over App Lock (see `.fullScreenCover` in `body`).
     @State private var appLock = AppLockManager.shared
     @Environment(\.scenePhase) private var scenePhase
+    /// Batch 511: at accessibility text sizes the BROWSE chip row falls back to the stacked rows.
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// Batch 511: Mixtapes shows on Home only once there is a mixtape (`HomeBrowseChips`).
+    @State private var mixtapeStore = MixtapeStore.shared
+    /// Batch 511: Want to Read shows once a reading site is connected or the list has entries.
+    /// The flag is observed; the list's count is read from its file off the `body` path
+    /// (`refreshWantToReadCount()`), on appear, on foreground and when the flag changes.
+    @AppStorage(SettingsKeys.readingSiteConnected) private var readingSiteConnected = false
+    @State private var wantToReadCount = 0
     private var hasAnyKidProfile: Bool {
         _ = kidProfilesData
         return KidProfileStore.standard.hasAnyKid
@@ -376,6 +385,44 @@ struct HomeView: View {
         }
     }
 
+    /// Batch 511: whether Mixtapes / Want to Read have anything to open. Both keys stay in
+    /// `availableSectionKeys` either way (so Customise Home still lists them, with a note, and the
+    /// saved order keeps their place); only rendering waits for content.
+    private var hasMixtapes: Bool {
+        HomeBrowseChips.showsMixtapes(mixtapeCount: mixtapeStore.mixtapes.count)
+    }
+    private var hasWantToRead: Bool {
+        HomeBrowseChips.showsWantToRead(isReadingSiteConnected: readingSiteConnected, listCount: wantToReadCount)
+    }
+
+    /// Batch 511: false only for a destination key that is waiting for content, so BROWSE's
+    /// header rule and the "anything below BROWSE?" check never count a row that draws nothing.
+    private func rendersContent(_ key: String) -> Bool {
+        switch key {
+        case Self.mixtapesKey: return hasMixtapes
+        case Self.wantToReadKey: return hasWantToRead
+        default: return true
+        }
+    }
+
+    /// Batch 511: Customise Home's "why isn't it showing?" notes, keyed by section key.
+    private var customizeNotes: [String: String] {
+        var out: [String: String] = [:]
+        for key in [Self.mixtapesKey, Self.wantToReadKey] {
+            if let note = HomeBrowseChips.customiseNote(forKey: key, hasMixtapes: hasMixtapes,
+                                                       hasWantToRead: hasWantToRead) {
+                out[key] = note
+            }
+        }
+        return out
+    }
+
+    /// Batch 511: the list's count, read from its file here rather than in `body`.
+    private func refreshWantToReadCount() {
+        let count = WantToReadStore.load().count
+        if count != wantToReadCount { wantToReadCount = count }
+    }
+
     /// The sections the user can toggle/reorder in `HomeCustomizeSheet`, already in
     /// their current display order.
     private var customizableSections: [(key: String, title: String)] {
@@ -409,13 +456,17 @@ struct HomeView: View {
             }
         } else if key == Self.bSideKey {
             if hasUnstartedBooks {
+                // Batch 511: the accessibility-size fallback for the chip row (see below).
                 HomeBSideCard()
                     .padding(.horizontal, Space.pageH)
             }
         } else if key == Self.mixtapesKey || key == Self.wantToReadKey {
             // Batch 507 (B11): pushed on Home's own stack, like Your Week's link (iPhone and the
             // iPad sidebar-adaptable tab alike: Home is a plain `NavigationStack` in both shells).
-            if HomeState.offersBrowseDestinations(isPodcastLibrary: libraryViewModel.isPodcastLibrary) {
+            // Batch 511: these stacked rows are now the accessibility-size fallback for the chip
+            // row (`HomeBrowseChipRow`), and like the chips they wait for content.
+            if HomeState.offersBrowseDestinations(isPodcastLibrary: libraryViewModel.isPodcastLibrary),
+               rendersContent(key) {
                 if key == Self.mixtapesKey {
                     HomeDestinationRow(icon: "music.note.list", title: "Mixtapes",
                                        subtitle: "Your favourite moments, played in order") {
@@ -575,6 +626,11 @@ struct HomeView: View {
                     ScrollViewReader { scrollProxy in
                     ScrollView {
                         VStack(alignment: .leading, spacing: 24) {
+                            // Batch 511: the greeting and the NOW zone share a tighter 12pt
+                            // gap (was the page's 24pt rhythm plus 8pt of the header's own
+                            // top padding), so the current book sits near the top. The
+                            // greeting introduces the hero rather than standing apart from it.
+                            VStack(alignment: .leading, spacing: 12) {
                             // Reverted per user feedback (26 August 2026): Stage 2 had
                             // removed this greeting from the NOW zone entirely (keeping
                             // it only in the empty state) to make room for the bigger
@@ -582,7 +638,7 @@ struct HomeView: View {
                             // even with a book in progress, so `headerView` (greeting
                             // only — the streak capsule stays retired to the Listening
                             // tab, see Stage 3) is back to rendering unconditionally.
-                            headerView(showsSubtitle: !nowZoneItems.isEmpty)
+                            headerView
                                 .id(Self.topAnchorID)
 
                             // D2 (design brief 2026-08-12): Home is explicitly two zones,
@@ -601,6 +657,7 @@ struct HomeView: View {
                             } else {
                                 nowZoneEmptyState
                             }
+                            }
 
                             // Critique 2026-10-05 (Home, 2nd): compact failure card directly
                             // under the hero (book first), only when shelves failed to load.
@@ -615,8 +672,11 @@ struct HomeView: View {
                             // The divider only renders when there's actually a browse
                             // section beneath it — an orphaned "BROWSE" label above nothing
                             // is worse than no label at all.
+                            // Batch 511: `rendersContent` drops Mixtapes / Want to Read while
+                            // they have nothing to open, so neither the header rule nor the
+                            // empty check below counts a row that draws nothing.
                             let browseKeys = orderedSectionKeys.filter {
-                                tier(for: $0) == .browse && !hiddenSections.contains($0)
+                                tier(for: $0) == .browse && !hiddenSections.contains($0) && rendersContent($0)
                             }
                             if !browseKeys.isEmpty {
                                 // Critique 2026-10-05 (Home), JUDGMENT CALL: BROWSE used to
@@ -648,8 +708,19 @@ struct HomeView: View {
                                             .padding(.horizontal, Space.pageH)
                                     }
                                     VStack(alignment: .leading, spacing: 24) {
-                                        ForEach(browseKeys, id: \.self) { key in
-                                            sectionView(for: key)
+                                        // Batch 511: B-Side, Mixtapes and Want to Read share one
+                                        // row of chips at the place of the first of them
+                                        // (`HomeBrowseChips.blocks`); at accessibility text sizes
+                                        // each is its own stacked row again, in its own place.
+                                        ForEach(HomeBrowseChips.blocks(visibleKeys: browseKeys,
+                                                                       collapsesChips: !dynamicTypeSize.isAccessibilitySize),
+                                                id: \.self) { block in
+                                            switch block {
+                                            case .section(let key):
+                                                sectionView(for: key)
+                                            case .chips(let keys):
+                                                HomeBrowseChipRow(keys: keys)
+                                            }
                                         }
                                     }
                                 }
@@ -837,6 +908,7 @@ struct HomeView: View {
                 }
                 // Batch 496 (N5): the saved-account count decides the profile button.
                 Task { await authViewModel.loadAccounts() }
+                refreshWantToReadCount()   // Batch 511
                 if libraryViewModel.libraries.isEmpty {
                     await libraryViewModel.loadLibraries()
                 }
@@ -877,6 +949,7 @@ struct HomeView: View {
             // owner; this tab and Library both used to present it.
             .sheet(isPresented: $showCustomize) {
                 HomeCustomizeSheet(availableSections: customizableSections, hidden: $hiddenSections, order: $sectionOrder,
+                                   notes: customizeNotes,
                                    moreShelves: HomeMoreShelves.rows(releaseRadarEnabled: releaseRadarEnabled,
                                                                      releaseRadarHasEntries: !ReleaseRadarViewModel.shared.entries.isEmpty,
                                                                      isInHousehold: HouseholdStore.shared.isInHousehold,
@@ -914,6 +987,14 @@ struct HomeView: View {
             .onChange(of: appLock.isLocked) { _, locked in
                 if locked { showProfilePicker = false }
             }
+            // Batch 511: the Want to Read list is a file, not observable. Re-read it when Home
+            // comes back (a pop from Want to Read, a tab switch on iOS 26), on return to the
+            // foreground, and when a reading site is connected or disconnected in Settings.
+            .onAppear { refreshWantToReadCount() }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { refreshWantToReadCount() }
+            }
+            .onChange(of: readingSiteConnected) { _, _ in refreshWantToReadCount() }
             .toast(message: $releaseRadar.notInterestedToast,
                    style: .info, duration: 4, bottomInset: bottomInset,
                    action: ToastAction(label: LocalizedStringResource("Undo")) {
@@ -1114,25 +1195,24 @@ struct HomeView: View {
     /// progress or not. The streak capsule that used to sit in this same row stays
     /// retired to the Listening tab (Stage 3) — not reinstated here since that wasn't
     /// part of the feedback; say if you'd like it back too.
-    private func headerView(showsSubtitle: Bool) -> some View {
+    private var headerView: some View {
         // Code review fix (26 August 2026): the wrapping `HStack { ... Spacer() }`
         // was vestigial — it existed to hold this leading text block alongside the
         // streak capsule that used to share this row, which moved to the Listening
         // tab back in Stage 3. With nothing left to push away from, the `Spacer()`
         // did nothing; the `VStack` alone lays out the same way on its own.
+        // Critique 2026-10-05 (Home, 2nd) had already dropped "Pick up where you left off"
+        // above a "Nothing in progress" card. Batch 511 (declutter): dropped above the hero
+        // too, where the Continue Listening card directly below says the same thing; the
+        // greeting alone stays (the owner kept it on purpose). `HomeState.headerLines` pins it.
+        // Batch 511: no top padding of its own any more (the scroll content's 8pt is enough).
         VStack(alignment: .leading, spacing: 2) {
-            Typo.pageTitle(Text(greetingText))
-                .foregroundStyle(Color.shelfCream)
-
-            // Critique 2026-10-05 (Home, 2nd): "Pick up where you left off" above a
-            // "Nothing in progress" card contradicted it; only shown with a book to resume.
-            if showsSubtitle {
-                Typo.metadata(Text("Pick up where you left off"))
-                    .foregroundStyle(Color.shelfMuted)
+            ForEach(HomeState.headerLines(hour: Calendar.current.component(.hour, from: Date())), id: \.self) { line in
+                Typo.pageTitle(Text(verbatim: line))
+                    .foregroundStyle(Color.shelfCream)
             }
         }
         .padding(.horizontal, Space.pageH)
-        .padding(.top, 8)
     }
 
     /// The nav-bar wordmark. Kept out of the toolbar's glass capsule on iOS 26 (see G8
@@ -1161,10 +1241,6 @@ struct HomeView: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("ShelfHead")
-    }
-
-    private var greetingText: String {
-        HomeState.greeting(hour: Calendar.current.component(.hour, from: Date()))
     }
 }
 
@@ -2195,6 +2271,14 @@ private struct SmartFilterCard: View {
 /// unlabelled `shuffle` glyph in `LibraryView`'s nav bar. Given a real, labelled home
 /// here (and a matching button in `LibraryView`'s own empty state) instead.
 struct HomeBSideCard: View {
+    /// Batch 511: `.chip` is the capsule in BROWSE's chip row (`HomeBrowseChipRow`); `.row` the
+    /// stacked row it falls back to at accessibility text sizes. Same action, state, toast and
+    /// VoiceOver hint either way, so only the label differs.
+    enum Style { case row, chip }
+    var style: Style = .row
+    /// Batch 511: where the chip's "nothing to shuffle" toast goes. A toast overlaid on a chip
+    /// inside a horizontal `ScrollView` would be clipped to the chip, so the chip row hosts it.
+    var externalToast: Binding<String?>? = nil
     @Environment(LibraryViewModel.self) private var libraryViewModel
     @Environment(PlayerViewModel.self) private var playerViewModel
     @State private var isShuffling = false
@@ -2219,6 +2303,12 @@ struct HomeBSideCard: View {
         Button {
             shuffle()
         } label: {
+            if style == .chip {
+                // Batch 511: the capsule. "Plays instead of …" isn't drawn here (a chip has room
+                // for its title only); it stays in the VoiceOver hint below and in the
+                // "Playing instead of … Undo" confirmation `startPlaybackOfferingUndo` shows.
+                HomeBrowseChipLabel(icon: "shuffle", title: "Flip to a B-side", isBusy: isShuffling)
+            } else {
             HStack(spacing: 12) {
                 if isShuffling {
                     ProgressView().tint(Color.shelfAmberText)
@@ -2256,6 +2346,7 @@ struct HomeBSideCard: View {
             .padding(.vertical, 10)
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
+            }
         }
         .buttonStyle(.plain)
         .disabled(isShuffling)
@@ -2287,7 +2378,8 @@ struct HomeBSideCard: View {
         }
         guard let pick = unstarted.randomElement() else {
             Haptics.warning()   // Batch 495 (V7): nothing to shuffle
-            toastMessage = String(localized: "Every book in this library has already been started.")
+            let message = String(localized: "Every book in this library has already been started.")
+            if let externalToast { externalToast.wrappedValue = message } else { toastMessage = message }
             return
         }
         Haptics.selection()
@@ -2354,6 +2446,88 @@ struct HomeDestinationRow<Destination: View>: View {
 struct HomeWantToReadDestination: View {
     @State private var model = ReadingSitesViewModel()
     var body: some View { WantToReadView(model: model) }
+}
+
+/// Batch 511 (declutter): B-Side, Mixtapes and Want to Read as one horizontally scrolling row of
+/// capsules instead of up to three two-line rows 24pt apart. `keys` is already filtered to what
+/// is visible and has content, in the user's order (`HomeBrowseChips.blocks`). Each chip does what
+/// its row did: B-Side plays (same confirmation and Undo), the other two push their screens on
+/// Home's own stack. The row's subtitles become the chips' VoiceOver hints.
+struct HomeBrowseChipRow: View {
+    let keys: [String]
+    @State private var toastMessage: String?
+
+    var body: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: Space.s) {
+                ForEach(keys, id: \.self) { key in
+                    chip(for: key)
+                }
+            }
+            .padding(.horizontal, Space.pageH)
+        }
+        .scrollIndicators(.hidden)
+        .toast(message: $toastMessage, style: .info)
+    }
+
+    @ViewBuilder
+    private func chip(for key: String) -> some View {
+        switch key {
+        case HomeView.bSideKey:
+            HomeBSideCard(style: .chip, externalToast: $toastMessage)
+        case HomeView.mixtapesKey:
+            NavigationLink {
+                MixtapesView()
+            } label: {
+                HomeBrowseChipLabel(icon: "music.note.list", title: "Mixtapes")
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(Text("Your favourite moments, played in order"))
+        case HomeView.wantToReadKey:
+            NavigationLink {
+                HomeWantToReadDestination()
+            } label: {
+                HomeBrowseChipLabel(icon: "bookmark", title: "Want to Read")
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(Text("Your reading list from Goodreads, StoryGraph or Hardcover"))
+        default:
+            EmptyView()
+        }
+    }
+}
+
+/// Batch 511: one chip's label in DESIGN.md's inactive scope-chip style (Deck Well capsule, Cream
+/// Readout `Typo.chip` semibold), spelled as Library's scope chips are (`LibraryView.chip(_:)`):
+/// the capsule stays chip-sized and the hit area is 44pt tall. The glyph keeps the amber of the
+/// stacked rows it replaces. `isBusy` swaps the glyph for a spinner while B-Side starts a book.
+struct HomeBrowseChipLabel: View {
+    let icon: String
+    let title: LocalizedStringResource
+    var isBusy: Bool = false
+
+    var body: some View {
+        HStack(spacing: 6) {
+            if isBusy {
+                ProgressView()
+                    .controlSize(.mini)
+                    .tint(Color.shelfAmberText)
+            } else {
+                Typo.chip(Image(systemName: icon), weight: .semibold)
+                    .foregroundStyle(Color.shelfAmberText)
+                    .accessibilityHidden(true)
+            }
+            Typo.chip(Text(title), weight: .semibold)
+                .lineLimit(1)
+                .foregroundStyle(Color.shelfCream)
+        }
+        .fixedSize()
+        .padding(.horizontal, Space.m)
+        .padding(.vertical, 6)
+        .background(Capsule().fill(Color.shelfSurface))
+        .frame(minHeight: 44)   // 44 pt target; the capsule itself stays chip-sized
+        .contentShape(Rectangle())
+    }
 }
 
 /// Compact "Your Week" glance for Home. Deliberately minimal — the full breakdown
@@ -2517,6 +2691,9 @@ struct HomeCustomizeSheet: View {
     let availableSections: [(key: String, title: String)]
     @Binding var hidden: Set<String>
     @Binding var order: [String]
+    /// Batch 511: a short line under a row's title saying why it isn't on Home right now
+    /// (Mixtapes / Want to Read waiting for content), keyed by section key.
+    var notes: [String: String] = [:]
     /// N1 (REVIEW 2026-11-11): the opt-in shelves, which `availableSections` leaves out while they have no content.
     var moreShelves: [HomeMoreShelves.Row] = []
     /// Dismisses the sheet and opens that Settings page.
@@ -2540,7 +2717,14 @@ struct HomeCustomizeSheet: View {
                                     Haptics.selection()
                                 }
                             )) {
-                                Text(section.title).foregroundStyle(Color.shelfCream)
+                                // Batch 511: the note sits under the title, inside the
+                                // Toggle's label, so VoiceOver reads it with the switch.
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(section.title).foregroundStyle(Color.shelfCream)
+                                    if let note = notes[section.key] {
+                                        Typo.supporting(Text(verbatim: note)).foregroundStyle(Color.shelfMuted)
+                                    }
+                                }
                             }
                         }
                         .onMove(perform: move)
@@ -2670,6 +2854,68 @@ enum HomeMoreShelves {
     }
 }
 
+// MARK: - BROWSE chip row (Batch 511)
+
+/// Batch 511 (declutter): the pure decisions behind BROWSE's chip row — which of B-Side, Mixtapes
+/// and Want to Read show, where the row goes, and what Customise Home says about a hidden one.
+/// Pinned by `Batch511HomeDeclutterTests`.
+enum HomeBrowseChips {
+    /// The keys that collapse into the chip row, each still its own Customise Home entry.
+    static let keys: [String] = [HomeView.bSideKey, HomeView.mixtapesKey, HomeView.wantToReadKey]
+
+    /// Mixtapes waits for a mixtape (saved clips live inside mixtapes, so a clip implies one).
+    static func showsMixtapes(mixtapeCount: Int) -> Bool {
+        mixtapeCount > 0
+    }
+
+    /// Want to Read waits for a connected reading site or a non-empty list (a CSV import fills
+    /// the list without connecting anything).
+    static func showsWantToRead(isReadingSiteConnected: Bool, listCount: Int) -> Bool {
+        isReadingSiteConnected || listCount > 0
+    }
+
+    enum Block: Hashable {
+        case section(String)
+        case chips([String])
+    }
+
+    /// BROWSE's render list. `visibleKeys` are the shown keys in display order, already filtered
+    /// to what has content. With `collapsesChips`, every chip key goes into one row placed where
+    /// the first of them is (so a user who dragged them apart in Customise Home still gets one
+    /// row, at the first one's place, in their relative order); otherwise (accessibility text
+    /// sizes) each key stays its own section in its own place.
+    static func blocks(visibleKeys: [String], collapsesChips: Bool) -> [Block] {
+        guard collapsesChips else { return visibleKeys.map { .section($0) } }
+        let chipKeys = visibleKeys.filter { keys.contains($0) }
+        var out: [Block] = []
+        var placedChips = false
+        for key in visibleKeys {
+            if keys.contains(key) {
+                if !placedChips {
+                    out.append(.chips(chipKeys))
+                    placedChips = true
+                }
+            } else {
+                out.append(.section(key))
+            }
+        }
+        return out
+    }
+
+    /// Customise Home's note under a row that is switched on but has nothing to show yet; nil
+    /// when the row shows (or for any other key).
+    static func customiseNote(forKey key: String, hasMixtapes: Bool, hasWantToRead: Bool) -> String? {
+        switch key {
+        case HomeView.mixtapesKey where !hasMixtapes:
+            return String(localized: "Shows once you make a mixtape", comment: "Customise Home: why the Mixtapes entry isn’t on Home yet")
+        case HomeView.wantToReadKey where !hasWantToRead:
+            return String(localized: "Shows once you connect a reading site or import a list", comment: "Customise Home: why the Want to Read entry isn’t on Home yet")
+        default:
+            return nil
+        }
+    }
+}
+
 #Preview {
     HomeView()
         .environment(LibraryViewModel())
@@ -2737,6 +2983,13 @@ enum HomeState {
         case 12..<17: return String(localized: "Good afternoon")
         default: return String(localized: "Good evening")
         }
+    }
+
+    /// Batch 511 (declutter): the lines above the NOW zone. The greeting only: "Pick up where you
+    /// left off" repeated what the Continue Listening card directly below already says, and above
+    /// "Nothing in progress" it contradicted it (Critique 2026-10-05), so it is gone in every state.
+    static func headerLines(hour: Int) -> [String] {
+        [greeting(hour: hour)]
     }
 
     enum EmptyKind: Equatable {

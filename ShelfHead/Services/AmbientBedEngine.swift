@@ -87,7 +87,7 @@ final class AmbientBedEngine {
     private(set) var bed: AmbientBed?
     private(set) var level: Double
     private(set) var isPlaying = false
-    /// The player's ⋯ menu sets this; `AmbientSheetHost` presents the sheet.
+    /// The player's ⋯ menu sets this; `PlaybackSettingsSheetHost` presents the sheet (Batch 511).
     var pickerRequested = false
 
     @ObservationIgnored private var fadeFactor: Float = 1

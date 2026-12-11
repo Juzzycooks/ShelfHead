@@ -80,6 +80,8 @@ struct CassetteWallView: View {
     /// Called with a library item id when a cassette is tapped. When nil the wall pushes
     /// Book Detail itself.
     var onOpenBook: ((String) -> Void)?
+    /// Batch 511: true inside `FinishedBooksView`, which owns the navigation title.
+    var isEmbedded: Bool
 
     @Environment(LibraryViewModel.self) private var libraryViewModel
     @State private var catalog = FinishedBookCatalog.shared
@@ -87,11 +89,24 @@ struct CassetteWallView: View {
 
     private struct OpenBook: Hashable, Identifiable { let id: String }
 
-    init(onOpenBook: ((String) -> Void)? = nil) {
+    init(onOpenBook: ((String) -> Void)? = nil, isEmbedded: Bool = false) {
         self.onOpenBook = onOpenBook
+        self.isEmbedded = isEmbedded
     }
 
     var body: some View {
+        // Batch 511: standalone (Year in Review's link) the wall names itself; inside Finished
+        // Books the page's own title stays.
+        if isEmbedded {
+            screen
+        } else {
+            screen
+                .navigationTitle("Cassette Wall")
+                .navigationBarTitleDisplayMode(.inline)
+        }
+    }
+
+    private var screen: some View {
         ZStack {
             Color.shelfBackground.ignoresSafeArea()
             // Batch 490 (REVIEW 2026-11-11 E2): a failed load no longer reads as "no finished books".
@@ -112,8 +127,6 @@ struct CassetteWallView: View {
                 content
             }
         }
-        .navigationTitle("Cassette Wall")
-        .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(item: $openBook) { book in
             CassetteWallBookDestination(itemId: book.id)
         }
@@ -130,6 +143,67 @@ struct CassetteWallView: View {
 
     private func open(_ id: String) {
         if let onOpenBook { onOpenBook(id) } else { openBook = OpenBook(id: id) }
+    }
+}
+
+// MARK: - Finished Books (wall + passport)
+
+/// Batch 511: the two views of the finished-book catalog on one page. Stats › More used to list
+/// Cassette Wall and Listening Passport as two rows over the same data.
+enum FinishedBooksPage: String, CaseIterable, Identifiable {
+    case wall, passport
+
+    /// The last segment shown, so the page reopens where the listener left it.
+    static let defaultsKey = "stats_finishedBooksPage"
+
+    var id: String { rawValue }
+
+    var title: LocalizedStringResource {
+        switch self {
+        case .wall: LocalizedStringResource("Wall", comment: "Finished Books page segment that shows the cassette wall")
+        case .passport: LocalizedStringResource("Passport", comment: "Finished Books page segment that shows the listening passport")
+        }
+    }
+
+    /// The saved segment, or the wall when nothing (or something unknown) is saved.
+    static func restored(_ rawValue: String?) -> FinishedBooksPage {
+        rawValue.flatMap(FinishedBooksPage.init(rawValue:)) ?? .wall
+    }
+}
+
+/// Batch 511: Finished Books. A segmented control (HIG Segmented controls: "switch between
+/// closely related subviews") over the unchanged wall and passport, each keeping its own
+/// loading, empty and failed states, book links and (Passport) Share button.
+struct FinishedBooksView: View {
+    @AppStorage(FinishedBooksPage.defaultsKey) private var savedPage = FinishedBooksPage.wall.rawValue
+
+    private var page: Binding<FinishedBooksPage> {
+        Binding(get: { FinishedBooksPage.restored(savedPage) },
+                set: { savedPage = $0.rawValue })
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Picker(selection: page) {
+                ForEach(FinishedBooksPage.allCases) { Text($0.title).tag($0) }
+            } label: {
+                Text("Finished books view", comment: "Accessibility label of the Wall / Passport picker on the Finished Books page")
+            }
+            .pickerStyle(.segmented)
+            // iPad / wide windows: the control stays a readable width, centred.
+            .frame(maxWidth: 480)
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, Space.pageH)
+            .padding(.vertical, Space.s)
+
+            switch page.wrappedValue {
+            case .wall: CassetteWallView(isEmbedded: true)
+            case .passport: ListeningPassportView(isEmbedded: true)
+            }
+        }
+        .background(Color.shelfBackground.ignoresSafeArea())
+        .navigationTitle("Finished Books")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 

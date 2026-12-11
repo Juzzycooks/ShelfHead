@@ -1,1416 +1,263 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "Bookmark this moment saves straight away, and you can add a title afterwards." : {
+    "A short catch-up on what you’ve heard so far, or on the last few minutes. Under Explore the Story in the player’s ⋯ menu; needs a transcript and Apple Intelligence." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "machine_translated",
-            "value" : "“为此刻添加书签”会立即保存，之后可以再添加标题。"
+            "value" : "简要回顾你到目前为止听过的内容，或最近几分钟的内容。位于播放器“⋯”菜单的“探索故事”中；需要转写稿和 Apple 智能。"
           }
         }
       }
     },
-    "Create playlists in the app, see covers on collections and playlists, and start from recent searches on the Search tab." : {
+    "Each one gets its own row in Settings once it’s set up." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "machine_translated",
-            "value" : "可在 App 内创建播放列表，合集和播放列表会显示封面，还可以在“搜索”标签页从最近搜索开始。"
+            "value" : "设置好后，每项功能都会在“设置”中拥有自己的一行。"
           }
         }
       }
     },
-    "Fixed: devices signed in to the same account now find each other." : {
+    "Everything here is set up." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "machine_translated",
-            "value" : "已修复：登录同一账户的设备现在可以找到彼此。"
+            "value" : "这里的功能都已设置好。"
           }
         }
       }
     },
-    "Listening Profiles say what they changed and can be undone. Touch and hold Speed for presets." : {
+    "Find a line you heard and jump to it, with Search in Book…, under Explore the Story in the player’s ⋯ menu. Needs a transcript." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "machine_translated",
-            "value" : "收听模式会说明更改了哪些设置，并可撤销。按住“速度”可选择预设。"
+            "value" : "找到你听过的一句话并跳转到那里：使用播放器“⋯”菜单“探索故事”中的“在书中搜索…”。需要转写稿。"
           }
         }
       }
     },
-    "Mixtapes and Want to Read have their own rows on Home." : {
+    "Finished Books" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "machine_translated",
-            "value" : "“混音带”和“想读”现在在主页有各自的入口。"
+            "value" : "已听完的书"
           }
         }
       }
     },
-    "Notifications and widgets" : {
+    "Finished books view" : {
+      "comment" : "Accessibility label of the Wall / Passport picker on the Finished Books page",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "machine_translated",
-            "value" : "通知与小组件"
+            "value" : "已听完的书视图"
           }
         }
       }
     },
-    "Off until you turn them on. If you already use them, nothing changes." : {
+    "More Features" : {
+      "comment" : "Settings page title: optional features that aren't set up yet (Household, Kids, Reading Sites, Release Radar)",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "machine_translated",
-            "value" : "默认关闭，需要时再打开。如果你已在使用，则不会有任何变化。"
+            "value" : "更多功能"
           }
         }
       }
     },
-    "Quieter download notifications, a daily reminder that knows you listened, and a sleep timer that shows when it ends." : {
+    "Passport" : {
+      "comment" : "Finished Books page segment that shows the listening passport",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "machine_translated",
-            "value" : "下载通知更安静，每日提醒会知道你是否已收听，睡眠定时器会显示结束时间。"
+            "value" : "收听护照"
           }
         }
       }
     },
-    "Tapping a queued book keeps the one you were playing, with Undo. Play in Order plays the rest next." : {
+    "Playback Settings" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "machine_translated",
-            "value" : "轻点待播列表中的书时，会保留你正在听的那本，并可撤销。“按顺序播放”会接着播放其余的书。"
+            "value" : "播放设置"
           }
         }
       }
     },
-    "%lld books playing next" : {
-      "comment" : "Toast after Play in Order puts several books at the head of Up Next, in order. %lld is the count (not 1)",
+    "Playback Settings…" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "machine_translated",
-            "value" : "接下来播放 %lld 本书"
+            "value" : "播放设置…"
           }
         }
       }
     },
-    "Couldn’t Remove Server" : {
+    "Read along with the narrator in place of the cover, with Show Captions, under Explore the Story in the player’s ⋯ menu. Needs a transcript." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "machine_translated",
-            "value" : "无法移除服务器"
+            "value" : "在封面位置跟着朗读者阅读：使用播放器“⋯”菜单“探索故事”中的“显示字幕”。需要转写稿。"
           }
         }
       }
     },
-    "Couldn’t delete a bookmark. Your server didn’t allow it." : {
-      "comment" : "Shown when the server refused a bookmark delete for good (no permission)",
+    "Reading sites and Release Radar" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "machine_translated",
-            "value" : "无法删除书签。你的服务器不允许此操作。"
+            "value" : "阅读网站和新书雷达"
           }
         }
       }
     },
-    "Couldn’t save a bookmark note. Your server no longer has this bookmark, or your account can’t change it." : {
-      "comment" : "Shown when the server refused a bookmark note edit for good (bookmark deleted or no permission)",
+    "Recent changes, diagnostics and feedback" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "machine_translated",
-            "value" : "无法存储书签备注。你的服务器上已没有此书签，或你的账户无权更改它。"
+            "value" : "最近更改、诊断和反馈"
           }
         }
       }
     },
-    "Couldn’t save a bookmark. Your server no longer has this book, or your account can’t change it." : {
-      "comment" : "Shown when the server refused a new bookmark for good (book deleted or no permission)",
+    "Services" : {
+      "comment" : "Settings page title: Reading Sites (Hardcover, Goodreads, StoryGraph) and Release Radar (Audible's public catalogue)",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "machine_translated",
-            "value" : "无法存储书签。你的服务器上已没有这本书，或你的账户无权更改它。"
+            "value" : "服务"
           }
         }
       }
     },
-    "Some bookmark changes couldn’t be saved. Your server no longer has those books or bookmarks, or your account can’t change them." : {
-      "comment" : "Toast when several queued bookmark changes were refused by the server and removed from the sync queue",
+    "Share Progress…" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "machine_translated",
-            "value" : "部分书签更改无法存储。你的服务器上已没有这些图书或书签，或你的账户无权更改它们。"
+            "value" : "分享进度…"
           }
         }
       }
     },
-    "Starts with %@, then %lld more at the top of Up Next." : {
-      "comment" : "Caption under Play in Order; first %@ is the title of the first book, %lld is how many more go to the head of the Up Next queue, ahead of anything already queued",
+    "Shows once you connect a reading site or import a list" : {
+      "comment" : "Customise Home: why the Want to Read entry isn’t on Home yet",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Starts with %1$@, then %2$lld more at the top of Up Next."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "从《%1$@》开始，另外 %2$lld 本放到待播列表最前面。"
-          }
-        }
-      }
-    },
-    "The bookmark couldn’t be saved. Your server no longer has this book, or your account can’t change it." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "书签无法存储。你的服务器上已没有这本书，或你的账户无权更改它。"
-          }
-        }
-      }
-    },
-    "Transcripts are off. Transcribe turns them on for this book." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "转写稿已关闭。点按“转写”会为这本书打开转写稿。"
-          }
-        }
-      }
-    },
-    "%lld podcast episodes" : {
-      "comment" : "Downloads page: several downloaded podcast episodes; %lld is the count",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "%lld 个播客单集"
-          }
-        }
-      }
-    },
-    "1 podcast episode" : {
-      "comment" : "Downloads page: exactly one downloaded podcast episode",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "1 个播客单集"
-          }
-        }
-      }
-    },
-    "Advanced: Custom HTTP Headers" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "高级：自定义 HTTP 标头"
-          }
-        }
-      }
-    },
-    "After a few days away, the prepared recap plays before the book. Recaps are prepared overnight, so this needs Transcribe while charging on." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "隔几天再收听时，会先播放准备好的回顾，再继续播放图书。回顾在夜间准备，因此需要打开“充电时转写”。"
-          }
-        }
-      }
-    },
-    "To have your other downloaded books transcribed overnight while charging, turn that on in Settings › Transcripts." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "如果想在夜间充电时转写其他已下载的图书，请在“设置 › 转写稿”中打开该选项。"
-          }
-        }
-      }
-    },
-    "Transcribes your downloaded books overnight, only on power. Skipped in Low Power Mode or when the phone is hot." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "在夜间接通电源时转写你已下载的图书。低电量模式下或手机发热时会跳过。"
-          }
-        }
-      }
-    },
-    "Transcripts are turned off. The button below turns them on and transcribes this book only." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "转写稿已关闭。点按下方按钮会将其打开，并且只转写这本书。"
-          }
-        }
-      }
-    },
-    "Turn On Transcripts and Transcribe This Book" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "打开转写稿并转写这本书"
-          }
-        }
-      }
-    },
-    "Turn on Book transcripts first." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "请先打开“书籍转写稿”。"
-          }
-        }
-      }
-    },
-    "Your reading list from Goodreads, StoryGraph or Hardcover" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "来自 Goodreads、StoryGraph 或 Hardcover 的阅读清单"
-          }
-        }
-      }
-    },
-    "%@ is out today" : {
-      "comment" : "Release-day notification title. %@ is the book title.",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "《%@》今天发布"
-          }
-        }
-      }
-    },
-    "%@ on" : {
-      "comment" : "Toast after picking a listening profile that changed nothing. %@ is the profile, e.g. Work",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "已开启%@"
-          }
-        }
-      }
-    },
-    "%@ sets the volume boost. Turning the profile off puts yours back." : {
-      "comment" : "Sound settings footer while a listening profile controls volume boost. %@ is the profile, e.g. Commute",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "%@会设置音量增强。关闭该收听模式后，会恢复你自己的设置。"
-          }
-        }
-      }
-    },
-    "%@ · Finished" : {
-      "comment" : "Lock Screen widget line for a finished book. %@ is the author.",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "%@ · 已听完"
-          }
-        }
-      }
-    },
-    "%@, %@. %@ in, %@ left." : {
-      "comment" : "Siri's answer to Get Current Audiobook. Book title, chapter title, time listened (e.g. '1 hour, 2 minutes'), time left.",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "%1$@，%2$@。已听 %3$@，剩余 %4$@。"
-          }
-        }
-      }
-    },
-    "%@, %@. %@ in." : {
-      "comment" : "Siri's answer to Get Current Audiobook for a book of unknown length. Book title, chapter title, time listened.",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "%1$@，%2$@。已听 %3$@。"
-          }
-        }
-      }
-    },
-    "%@, %@. Tap to open the series." : {
-      "comment" : "Release-day notification body. Series name, then a label like 'Book 5'. A tap opens the series in the library.",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "%1$@，%2$@。轻点即可打开该系列。"
-          }
-        }
-      }
-    },
-    "%@. %@ in, %@ left." : {
-      "comment" : "Siri's answer to Get Current Audiobook for a book without chapters. Book title, time listened, time left.",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "%1$@。已听 %2$@，剩余 %3$@。"
-          }
-        }
-      }
-    },
-    "%@. %@ in." : {
-      "comment" : "Siri's answer to Get Current Audiobook for a book without chapters or length. Book title, time listened.",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "%1$@。已听 %2$@。"
-          }
-        }
-      }
-    },
-    "%lld min left" : {
-      "comment" : "Control Centre sleep timer value while paused. %lld is whole minutes left on the timer.",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "剩余 %lld 分钟"
-          }
-        }
-      }
-    },
-    "+%lld more" : {
-      "comment" : "Listening profile confirmation: how many further settings changed. %lld is the count",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "另有 %lld 项"
-          }
-        }
-      }
-    },
-    "A book with chapter trims, set here or from the player’s ⋯ menu, uses them instead of title matching. Title matching applies only to books whose trims are Off." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "设置了章节跳过的书（在此处或在播放器的“⋯”菜单中设置）会使用章节跳过，而不使用标题匹配。只有章节跳过为“关闭”的书才会使用标题匹配。"
-          }
-        }
-      }
-    },
-    "Add Title" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "添加标题"
-          }
-        }
-      }
-    },
-    "Advanced" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "高级"
-          }
-        }
-      }
-    },
-    "Bookmark in one step" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "一步添加书签"
-          }
-        }
-      }
-    },
-    "Cellular Data" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "蜂窝数据"
-          }
-        }
-      }
-    },
-    "Chapter start and end" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "章节开头和结尾"
-          }
-        }
-      }
-    },
-    "Choose from 1 to 3,600 seconds" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "请选择 1 到 3,600 秒"
-          }
-        }
-      }
-    },
-    "Clear Cover Cache" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "清除封面缓存"
-          }
-        }
-      }
-    },
-    "Covers download again when they’re next shown" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "封面会在下次显示时重新下载"
-          }
-        }
-      }
-    },
-    "Current Audiobook" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "当前有声书"
-          }
-        }
-      }
-    },
-    "Custom HTTP Headers are for a server behind a proxy that needs its own header, such as Cloudflare Access or Authelia. Most people can leave them empty." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "自定义 HTTP 标头适用于位于代理之后、需要专属标头的服务器，例如 Cloudflare Access 或 Authelia。大多数人可以留空。"
-          }
-        }
-      }
-    },
-    "Daily goal: %lld min" : {
-      "comment" : "Stats goal menu button; %lld is the daily listening goal in minutes",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "每日目标：%lld 分钟"
-          }
-        }
-      }
-    },
-    "Daily goal: Off" : {
-      "comment" : "Stats goal menu button when the daily listening goal is switched off",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "每日目标：关闭"
-          }
-        }
-      }
-    },
-    "Downloads have their own switch: Download on Wi-Fi only, in Settings › Downloads." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "下载有单独的开关：“设置”›“下载”中的“仅在 Wi-Fi 下下载”。"
-          }
-        }
-      }
-    },
-    "Episode Details" : {
-      "comment" : "Button on a podcast episode row that opens its full notes\nTitle of the sheet showing a podcast episode's full notes",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "单集详情"
-          }
-        }
-      }
-    },
-    "Export & Import Connections" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "导出与导入连接"
-          }
-        }
-      }
-    },
-    "Export & Import Settings" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "导出与导入设置"
-          }
-        }
-      }
-    },
-    "Exports server addresses and usernames only, never passwords or Custom HTTP Headers. Importing fills in the Add Server form; you still enter that account’s password, and add any Custom HTTP Headers again if that server needs them." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "仅导出服务器地址和用户名，绝不包含密码或自定义 HTTP 标头。导入后会填写“添加服务器”表单；你仍需输入该账户的密码，如果该服务器需要自定义 HTTP 标头，也需重新添加。"
-          }
-        }
-      }
-    },
-    "Fine Adjust…" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "微调…"
-          }
-        }
-      }
-    },
-    "Finished · %@" : {
-      "comment" : "Widget / control subtitle for a book listened to the end. %@ is the book title.",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "已听完 · %@"
-          }
-        }
-      }
-    },
-    "Jump anywhere in the book" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "跳到书中任意位置"
-          }
-        }
-      }
-    },
-    "Jumps forward this many seconds when a chapter starts, and moves on to the next chapter this many seconds before one ends. Choosing a chapter, scrubbing or using next and previous chapter never triggers it." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "章节开始时向前跳过设定的秒数，并在章节结束前相同的秒数处进入下一章。选择章节、拖动进度条或使用上一章、下一章时不会触发。"
-          }
-        }
-      }
-    },
-    "Keeps your password in this device’s Keychain, so ShelfHead can sign you in again when a session expires or you switch servers. When off, no password is kept and you’re asked for it each time." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "将你的密码保存在此设备的钥匙串中，以便会话过期或切换服务器时 ShelfHead 能为你重新登录。关闭后不会保存密码，每次都会要求你输入。"
-          }
-        }
-      }
-    },
-    "Leave empty to use your skip interval from Settings." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "留空则使用“设置”中的跳转间隔。"
-          }
-        }
-      }
-    },
-    "Listening Goal" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "收听目标"
-          }
-        }
-      }
-    },
-    "Listening profile off" : {
-      "comment" : "Toast after turning the listening profile off, when no setting changed",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "收听模式已关闭"
-          }
-        }
-      }
-    },
-    "Make one here, or open a book and choose Add to Playlist." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "在这里新建，或打开一本书并选择“添加到播放列表”。"
-          }
-        }
-      }
-    },
-    "Needs Haptic feedback." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "需要打开“触感反馈”。"
-          }
-        }
-      }
-    },
-    "Needs connection" : {
-      "comment" : "CarPlay Library row detail: the row needs the server, which can't be reached",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "需要网络连接"
-          }
-        }
-      }
-    },
-    "No notes for this episode." : {
-      "comment" : "Episode Details sheet when the episode has no description",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "此单集没有简介。"
-          }
-        }
-      }
-    },
-    "Open a book and choose Add to Collection to put it here." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "打开一本书并选择“添加到合集”，即可将其放到这里。"
-          }
-        }
-      }
-    },
-    "Open a book and choose Add to Playlist to put it here." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "打开一本书并选择“添加到播放列表”，即可将其放到这里。"
-          }
-        }
-      }
-    },
-    "Opens a GitHub issue. You can paste in a feedback report; it leaves out your server address." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "将打开 GitHub 问题页面。你可以粘贴一份反馈报告；报告不含你的服务器地址。"
-          }
-        }
-      }
-    },
-    "Paused · %@" : {
-      "comment" : "Sleep timer Live Activity while paused. %@ is the book title.",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "已暂停 · %@"
-          }
-        }
-      }
-    },
-    "Pick up %@ where you left off." : {
-      "comment" : "Daily reminder notification body. %@ is the title of the book being listened to.",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "从上次听到的地方继续收听《%@》。"
-          }
-        }
-      }
-    },
-    "Profile off: %@" : {
-      "comment" : "Toast after turning the listening profile off. %@ lists what went back, e.g. 1×, boost off",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "收听模式已关闭：%@"
-          }
-        }
-      }
-    },
-    "Queue the next book in this series, or open any book and choose Up Next from its More options." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "将此系列的下一本加入待播列表，或打开任意一本书，在“更多选项”中选择“待播列表”。"
-          }
-        }
-      }
-    },
-    "Remember password" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "记住密码"
-          }
-        }
-      }
-    },
-    "Reset Volume & Tone" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "重置音量与音色"
-          }
-        }
-      }
-    },
-    "Saves now. You can add a title afterwards." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "立即保存。之后可以添加标题。"
-          }
-        }
-      }
-    },
-    "Searches for this again" : {
-      "comment" : "VoiceOver hint on a recent search in the Search tab",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "再次搜索此内容"
-          }
-        }
-      }
-    },
-    "Seconds" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "秒数"
-          }
-        }
-      }
-    },
-    "Send & Share" : {
-      "comment" : "Book Detail menu: submenu holding Send to E-reader, Recommend, Listening Link, Download to Apple Watch and Share Progress",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "发送与分享"
-          }
-        }
-      }
-    },
-    "Sets volume boost to off and bass and treble to flat." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "关闭音量增强，并将低音和高音恢复为平直。"
-          }
-        }
-      }
-    },
-    "Share Feedback Report" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "分享反馈报告"
-          }
-        }
-      }
-    },
-    "Show Finished" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "显示已听完"
-          }
-        }
-      }
-    },
-    "Shows the full episode notes" : {
-      "comment" : "VoiceOver hint on a podcast episode's details button",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "显示完整的单集简介"
-          }
-        }
-      }
-    },
-    "Skip back ${seconds} seconds" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "后退 ${seconds} 秒"
-          }
-        }
-      }
-    },
-    "Skip back by your skip interval" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "按你的跳转间隔后退"
-          }
-        }
-      }
-    },
-    "Skip forward ${seconds} seconds" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "前进 ${seconds} 秒"
-          }
-        }
-      }
-    },
-    "Skip forward by your skip interval" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "按你的跳转间隔前进"
-          }
-        }
-      }
-    },
-    "Skipping" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "跳过"
-          }
-        }
-      }
-    },
-    "Skipping…" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "跳过…"
-          }
-        }
-      }
-    },
-    "Skips chapters that look like publisher intros and outros, such as “Opening Credits”, “Also by this author” or copyright pages. Title matching isn’t perfect, so check it on a few of your books before leaving it on." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "跳过看起来像出版方片头和片尾的章节，例如“片头字幕”“作者其他作品”或版权页。标题匹配并不完美，请先在几本书上确认效果，再决定是否保持开启。"
-          }
-        }
-      }
-    },
-    "Skips the seconds you choose at the start and end of every chapter. Applies to this book only · deliberate seeks never skip." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "跳过每章开头和结尾的指定秒数。仅适用于这本书 · 手动跳转不会被跳过。"
-          }
-        }
-      }
-    },
-    "Swipe right to play. Swipe left to remove or keep downloaded. Works offline." : {
-      "comment" : "Downloads footer; names the swipe actions on a downloaded book when none can be sent to a nearby device",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "向右轻扫即可播放。向左轻扫可移除或保留下载。离线时也可使用。"
-          }
-        }
-      }
-    },
-    "Swipe right to play. Swipe left to remove, keep downloaded or send to a nearby device. Works offline." : {
-      "comment" : "Downloads footer; names the swipe actions on a downloaded book",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "向右轻扫即可播放。向左轻扫可移除、保留下载或发送到附近设备。离线时也可使用。"
-          }
-        }
-      }
-    },
-    "The ring on the Stats tab." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "即“统计”标签页中的圆环。"
-          }
-        }
-      }
-    },
-    "To start one, open a book and choose Add to Collection." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "要新建合集，请打开一本书并选择“添加到合集”。"
-          }
-        }
-      }
-    },
-    "Touch and hold Bookmarks to save this moment without opening the list." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "按住“书签”即可保存此刻，无需打开列表。"
-          }
-        }
-      }
-    },
-    "Touch and hold this bar, then drag to move through the whole book." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "按住此进度条，然后拖动即可在整本书中移动。"
-          }
-        }
-      }
-    },
-    "Until %@" : {
-      "comment" : "Control Centre sleep timer value while a countdown runs. %@ is the time it ends, e.g. 11:42 PM.",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "%@ 前"
-          }
-        }
-      }
-    },
-    "Use default lengths" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "使用默认跳转间隔"
-          }
-        }
-      }
-    },
-    "Use default timing" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "使用默认时长"
-          }
-        }
-      }
-    },
-    "Volume boost, bass and treble apply to every book, not only the one playing." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "音量增强、低音和高音适用于所有书籍，而不仅是正在播放的这本。"
-          }
-        }
-      }
-    },
-    "Wi-Fi-only downloads" : {
-      "comment" : "Listening profile confirmation",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "仅在 Wi-Fi 下下载"
-          }
-        }
-      }
-    },
-    "ambient off" : {
-      "comment" : "Listening profile confirmation: ambient sound turned off",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "环境音已关闭"
-          }
-        }
-      }
-    },
-    "ambient: %@" : {
-      "comment" : "Listening profile confirmation: ambient sound chosen. %@ is the sound, e.g. Rain",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "环境音：%@"
-          }
-        }
-      }
-    },
-    "boost +%lld dB" : {
-      "comment" : "Listening profile confirmation: volume boost set. %lld is decibels",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "音量增强 +%lld dB"
-          }
-        }
-      }
-    },
-    "boost off" : {
-      "comment" : "Listening profile confirmation: volume boost turned off",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "音量增强已关闭"
-          }
-        }
-      }
-    },
-    "chapter haptics off" : {
-      "comment" : "Listening profile confirmation",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "章节触感已关闭"
-          }
-        }
-      }
-    },
-    "chapter haptics on" : {
-      "comment" : "Listening profile confirmation",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "章节触感已开启"
-          }
-        }
-      }
-    },
-    "downloads on any network" : {
-      "comment" : "Listening profile confirmation",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "任意网络均可下载"
-          }
-        }
-      }
-    },
-    "fade-out off" : {
-      "comment" : "Listening profile confirmation: the sleep timer no longer fades out",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "渐弱淡出已关闭"
-          }
-        }
-      }
-    },
-    "fade-out on" : {
-      "comment" : "Listening profile confirmation: the sleep timer fades out",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "渐弱淡出已开启"
-          }
-        }
-      }
-    },
-    "min" : {
-      "comment" : "Goal widget circular gauge: unit under today's minutes",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "分钟"
-          }
-        }
-      }
-    },
-    "next book plays by itself" : {
-      "comment" : "Listening profile confirmation: Up Next autoplay on",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "自动播放下一本"
-          }
-        }
-      }
-    },
-    "no automatic next book" : {
-      "comment" : "Listening profile confirmation: Up Next autoplay off",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "不自动播放下一本"
-          }
-        }
-      }
-    },
-    "password, remember password, stay signed in, sign in, keychain" : {
-      "comment" : "Settings search keywords for 'Remember password', comma-separated. Translate each term and add common synonyms; keep commas between terms.",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "密码、记住密码、保持登录、登录、钥匙串、存储密码、自动登录"
-          }
-        }
-      }
-    },
-    "screen can sleep" : {
-      "comment" : "Listening profile confirmation",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "屏幕可自动锁定"
-          }
-        }
-      }
-    },
-    "screen stays awake" : {
-      "comment" : "Listening profile confirmation",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "屏幕保持常亮"
-          }
-        }
-      }
-    },
-    "series continues" : {
-      "comment" : "Listening profile confirmation: auto-continue series on",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "自动续播系列"
-          }
-        }
-      }
-    },
-    "series won’t continue" : {
-      "comment" : "Listening profile confirmation: auto-continue series off",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "不自动续播系列"
-          }
-        }
-      }
-    },
-    "stops at chapter end" : {
-      "comment" : "Listening profile confirmation: playback stops at the end of the chapter",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "本章结束时停止"
-          }
-        }
-      }
-    },
-    "timer %lld min" : {
-      "comment" : "Listening profile confirmation: a sleep timer was set. %lld is minutes",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "定时 %lld 分钟"
-          }
-        }
-      }
-    },
-    "timer off" : {
-      "comment" : "Listening profile confirmation: the sleep timer was cancelled",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "已取消定时"
-          }
-        }
-      }
-    },
-    "timer: %@" : {
-      "comment" : "Listening profile confirmation: the sleep timer changed. %@ is the timer, e.g. End of book",
-      "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "machine_translated",
-            "value" : "定时：%@"
+            "value" : "连接阅读网站或导入书单后才会显示"
           }
         }
       }
     },
-    "Explore the Story…" : {
+    "Shows once you make a mixtape" : {
+      "comment" : "Customise Home: why the Mixtapes entry isn’t on Home yet",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "machine_translated",
-            "value" : "探索故事…"
+            "value" : "制作混音带后才会显示"
           }
         }
       }
     },
-    "Transcribing… %lld%%" : {
+    "Support" : {
+      "comment" : "Settings page title: Recent Changes, Diagnostics and sending feedback",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "machine_translated",
-            "value" : "正在转写… %lld%%"
+            "value" : "支持"
           }
         }
       }
     },
-    "A transcript lets you search this book, read it as it plays, catch up with Previously On or I Zoned Out, and look things up with X-Ray and Ask the Book." : {
+    "These apply to every book." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "machine_translated",
-            "value" : "有了转写稿，你可以在书中搜索、边听边读、用“前情回顾”或“我走神了”跟上进度，还能用 X-Ray 和“问问这本书”查找内容。"
+            "value" : "这些设置适用于所有书籍。"
           }
         }
       }
     },
-    "It is made on this device from the downloaded audio. That takes a while and uses some battery and storage, so it only starts when you ask." : {
+    "These apply to this book only." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "machine_translated",
-            "value" : "转写稿在本设备上根据已下载的音频生成。这需要一些时间，也会消耗电量和存储空间，所以只在你要求时才开始。"
+            "value" : "这些设置仅适用于这本书。"
           }
         }
       }
     },
-    "You can close this. Transcribing carries on." : {
+    "Wall" : {
+      "comment" : "Finished Books page segment that shows the cassette wall",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "machine_translated",
-            "value" : "可以关闭此页面，转写会继续进行。"
+            "value" : "磁带墙"
           }
         }
       }
     },
-    "Transcribe This Book" : {
+    "Your cassette wall and listening passport" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "machine_translated",
-            "value" : "转写这本书"
+            "value" : "你的磁带墙和收听护照"
           }
         }
       }
     },
-    "Playing instead of %@, now first in Up Next" : {
-      "comment" : "Toast with Undo after a tap in Up Next replaced the current book, which went back to the top of Up Next. %@ is the previous book or episode title",
+    "feedback, feedback report, report a problem, bug, support" : {
+      "comment" : "Settings search keywords for 'Share Feedback Report', comma-separated. Translate each term and add common synonyms; keep commas between terms.",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "machine_translated",
-            "value" : "正在播放，已替代《%@》，它现在排在待播列表首位"
+            "value" : "反馈, 反馈报告, 报告问题, 错误, 支持"
           }
         }
       }
     },
-    "Choose Another Device" : {
+    "feedback, github, issue, bug, contact, support" : {
+      "comment" : "Settings search keywords for 'Send Feedback', comma-separated. Keep GitHub untranslated; translate the other terms.",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "machine_translated",
-            "value" : "选择其他设备"
+            "value" : "反馈, GitHub, 问题, 错误, 联系, 支持"
           }
         }
       }
     },
-    "Goes back to the list of nearby devices." : {
+    "more features, optional, set up, extras" : {
+      "comment" : "Settings search keywords for 'More Features', comma-separated. Translate each term and add common synonyms; keep commas between terms.",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "machine_translated",
-            "value" : "返回附近设备列表。"
+            "value" : "更多功能, 可选, 设置, 附加功能"
           }
         }
       }
@@ -1778,6 +625,17 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "%@ · 另有 1 本已在待播列表中"
+          }
+        }
+      }
+    },
+    "%@ · Finished" : {
+      "comment" : "Lock Screen widget line for a finished book. %@ is the author.",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "%@ · 已听完"
           }
         }
       }
@@ -2295,6 +1153,17 @@
         }
       }
     },
+    "%@ is out today" : {
+      "comment" : "Release-day notification title. %@ is the book title.",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "《%@》今天发布"
+          }
+        }
+      }
+    },
     "%@ is ready for offline listening." : {
       "comment" : "Download-complete notification body. %@ is the audiobook title.",
       "localizations" : {
@@ -2423,6 +1292,17 @@
         }
       }
     },
+    "%@ on" : {
+      "comment" : "Toast after picking a listening profile that changed nothing. %@ is the profile, e.g. Work",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "已开启%@"
+          }
+        }
+      }
+    },
     "%@ on %@" : {
       "comment" : "Account label. First %@ is the username, second is the server host.",
       "localizations" : {
@@ -2490,6 +1370,17 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "%1$@ 推荐了《%2$@》。"
+          }
+        }
+      }
+    },
+    "%@ sets the volume boost. Turning the profile off puts yours back." : {
+      "comment" : "Sound settings footer while a listening profile controls volume boost. %@ is the profile, e.g. Commute",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "%@会设置音量增强。关闭该收听模式后，会恢复你自己的设置。"
           }
         }
       }
@@ -2754,6 +1645,39 @@
         }
       }
     },
+    "%@, %@. %@ in, %@ left." : {
+      "comment" : "Siri's answer to Get Current Audiobook. Book title, chapter title, time listened (e.g. '1 hour, 2 minutes'), time left.",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "%1$@，%2$@。已听 %3$@，剩余 %4$@。"
+          }
+        }
+      }
+    },
+    "%@, %@. %@ in." : {
+      "comment" : "Siri's answer to Get Current Audiobook for a book of unknown length. Book title, chapter title, time listened.",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "%1$@，%2$@。已听 %3$@。"
+          }
+        }
+      }
+    },
+    "%@, %@. Tap to open the series." : {
+      "comment" : "Release-day notification body. Series name, then a label like 'Book 5'. A tap opens the series in the library.",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "%1$@，%2$@。轻点即可打开该系列。"
+          }
+        }
+      }
+    },
     "%@, %lld minutes. Busiest: %@, %lld minutes." : {
       "comment" : "VoiceOver week summary: %1$@ is a count of active days, %2$lld total minutes, %3$@ a weekday name, %4$lld minutes on that day",
       "localizations" : {
@@ -2874,6 +1798,7 @@
       }
     },
     "%@: %@" : {
+      "comment" : "Toast after picking a listening profile. First %@ is the profile, second lists what changed, e.g. 0.75×, timer 30 min",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -2928,6 +1853,28 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "%1$@。可用操作：%2$@"
+          }
+        }
+      }
+    },
+    "%@. %@ in, %@ left." : {
+      "comment" : "Siri's answer to Get Current Audiobook for a book without chapters. Book title, time listened, time left.",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "%1$@。已听 %2$@，剩余 %3$@。"
+          }
+        }
+      }
+    },
+    "%@. %@ in." : {
+      "comment" : "Siri's answer to Get Current Audiobook for a book without chapters or length. Book title, time listened.",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "%1$@。已听 %2$@。"
           }
         }
       }
@@ -3244,6 +2191,17 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "%lld books playing next" : {
+      "comment" : "Toast after Play in Order puts several books at the head of Up Next, in order. %lld is the count (not 1)",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "接下来播放 %lld 本书"
           }
         }
       }
@@ -3666,6 +2624,17 @@
         }
       }
     },
+    "%lld min left" : {
+      "comment" : "Control Centre sleep timer value while paused. %lld is whole minutes left on the timer.",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "剩余 %lld 分钟"
+          }
+        }
+      }
+    },
     "%lld min today" : {
       "comment" : "Goal widget with no goal set; %lld minutes today",
       "localizations" : {
@@ -3839,6 +2808,17 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "已听百分之 %lld"
+          }
+        }
+      }
+    },
+    "%lld podcast episodes" : {
+      "comment" : "Downloads page: several downloaded podcast episodes; %lld is the count",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "%lld 个播客单集"
           }
         }
       }
@@ -4190,6 +3170,17 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "增加 %lld 分贝"
+          }
+        }
+      }
+    },
+    "+%lld more" : {
+      "comment" : "Listening profile confirmation: how many further settings changed. %lld is the count",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "另有 %lld 项"
           }
         }
       }
@@ -4635,6 +3626,17 @@
         }
       }
     },
+    "1 podcast episode" : {
+      "comment" : "Downloads page: exactly one downloaded podcast episode",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "1 个播客单集"
+          }
+        }
+      }
+    },
     "1 position waiting to sync" : {
       "localizations" : {
         "zh-Hans" : {
@@ -4784,6 +3786,16 @@
         }
       }
     },
+    "A book with chapter trims, set here or from the player’s ⋯ menu, uses them instead of title matching. Title matching applies only to books whose trims are Off." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "设置了章节跳过的书（在此处或在播放器的“⋯”菜单中设置）会使用章节跳过，而不使用标题匹配。只有章节跳过为“关闭”的书才会使用标题匹配。"
+          }
+        }
+      }
+    },
     "A chapter is over 3 hours" : {
       "comment" : "A description of a chapter that is too long.",
       "isCommentAutoGenerated" : true,
@@ -4923,6 +3935,16 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "A 到 Z"
+          }
+        }
+      }
+    },
+    "A transcript lets you search this book, read it as it plays, catch up with Previously On or I Zoned Out, and look things up with X-Ray and Ask the Book." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "有了转写稿，你可以在书中搜索、边听边读、用“前情回顾”或“我走神了”跟上进度，还能用 X-Ray 和“问问这本书”查找内容。"
           }
         }
       }
@@ -5556,6 +4578,16 @@
         }
       }
     },
+    "Add Title" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "添加标题"
+          }
+        }
+      }
+    },
     "Add to Collection" : {
       "localizations" : {
         "zh-Hans" : {
@@ -5734,8 +4766,28 @@
         }
       }
     },
+    "Advanced" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "高级"
+          }
+        }
+      }
+    },
     "Advanced: custom HTTP headers" : {
       "extractionState" : "stale",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "高级：自定义 HTTP 标头"
+          }
+        }
+      }
+    },
+    "Advanced: Custom HTTP Headers" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -5764,6 +4816,16 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "隔几天再收听时，会先播放准备好的回顾，再继续播放图书。回顾会在夜间充电时准备。"
+          }
+        }
+      }
+    },
+    "After a few days away, the prepared recap plays before the book. Recaps are prepared overnight, so this needs Transcribe while charging on." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "隔几天再收听时，会先播放准备好的回顾，再继续播放图书。回顾在夜间准备，因此需要打开“充电时转写”。"
           }
         }
       }
@@ -6002,6 +5064,17 @@
         }
       }
     },
+    "ambient off" : {
+      "comment" : "Listening profile confirmation: ambient sound turned off",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "环境音已关闭"
+          }
+        }
+      }
+    },
     "Ambient Sound" : {
       "comment" : "The title of the ambient sound settings.",
       "isCommentAutoGenerated" : true,
@@ -6021,6 +5094,17 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "环境音, 雨声, 壁炉, 火车, 布朗噪声, 白噪声, 背景, 助眠声音"
+          }
+        }
+      }
+    },
+    "ambient: %@" : {
+      "comment" : "Listening profile confirmation: ambient sound chosen. %@ is the sound, e.g. Rain",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "环境音：%@"
           }
         }
       }
@@ -7357,6 +6441,16 @@
         }
       }
     },
+    "Bookmark in one step" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "一步添加书签"
+          }
+        }
+      }
+    },
     "Bookmark saved — will sync when you’re back online" : {
       "comment" : "Toast when a bookmark is queued offline",
       "localizations" : {
@@ -7416,6 +6510,16 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "为此刻添加书签 · %@"
+          }
+        }
+      }
+    },
+    "Bookmark this moment saves straight away, and you can add a title afterwards." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "“为此刻添加书签”会立即保存，之后可以再添加标题。"
           }
         }
       }
@@ -7749,6 +6853,28 @@
         }
       }
     },
+    "boost +%lld dB" : {
+      "comment" : "Listening profile confirmation: volume boost set. %lld is decibels",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "音量增强 +%lld dB"
+          }
+        }
+      }
+    },
+    "boost off" : {
+      "comment" : "Listening profile confirmation: volume boost turned off",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "音量增强已关闭"
+          }
+        }
+      }
+    },
     "Brown Noise" : {
       "comment" : "Ambient sound name",
       "localizations" : {
@@ -7761,7 +6887,7 @@
       }
     },
     "Browse" : {
-      "comment" : "Home section header above the browse shelves",
+      "comment" : "Home section header above the browse shelves\nSearch tab: header above the Genres and Tags shortcuts",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -7955,8 +7081,7 @@
       }
     },
     "Can’t reach your server" : {
-      "comment" : "Text displayed in a warning banner at the top of the screen when a network error occurs.",
-      "isCommentAutoGenerated" : true,
+      "comment" : "Connectivity banner: server unreachable",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -8221,6 +7346,16 @@
         }
       }
     },
+    "Cellular Data" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "蜂窝数据"
+          }
+        }
+      }
+    },
     "cellular, streaming, mobile data" : {
       "comment" : "Settings search keywords for 'Stream on cellular', comma-separated. Translate each term and add common synonyms; keep commas between terms.",
       "localizations" : {
@@ -8415,6 +7550,28 @@
         }
       }
     },
+    "chapter haptics off" : {
+      "comment" : "Listening profile confirmation",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "章节触感已关闭"
+          }
+        }
+      }
+    },
+    "chapter haptics on" : {
+      "comment" : "Listening profile confirmation",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "章节触感已开启"
+          }
+        }
+      }
+    },
     "Chapter navigation" : {
       "comment" : "VoiceOver label for the next/previous chapter links at the end of a chapter",
       "localizations" : {
@@ -8465,6 +7622,16 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "章节开头"
+          }
+        }
+      }
+    },
+    "Chapter start and end" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "章节开头和结尾"
           }
         }
       }
@@ -8822,6 +7989,16 @@
         }
       }
     },
+    "Choose Another Device" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "选择其他设备"
+          }
+        }
+      }
+    },
     "Choose at least 1 minute" : {
       "localizations" : {
         "zh-Hans" : {
@@ -8838,6 +8015,16 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "选择书籍"
+          }
+        }
+      }
+    },
+    "Choose from 1 to 3,600 seconds" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "请选择 1 到 3,600 秒"
           }
         }
       }
@@ -8983,6 +8170,16 @@
     "Clear cover cache" : {
       "comment" : "Text displayed in a button that clears the cache of downloaded book covers.",
       "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "清除封面缓存"
+          }
+        }
+      }
+    },
+    "Clear Cover Cache" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -9701,6 +8898,17 @@
         }
       }
     },
+    "Couldn’t delete a bookmark. Your server didn’t allow it." : {
+      "comment" : "Shown when the server refused a bookmark delete for good (no permission)",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "无法删除书签。你的服务器不允许此操作。"
+          }
+        }
+      }
+    },
     "Couldn’t Download" : {
       "comment" : "Downloads section header for failed downloads",
       "localizations" : {
@@ -10391,6 +9599,16 @@
         }
       }
     },
+    "Couldn’t Remove Server" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "无法移除服务器"
+          }
+        }
+      }
+    },
     "Couldn’t remove that server. Please try again." : {
       "comment" : "Error message when a server can't be removed.",
       "isCommentAutoGenerated" : true,
@@ -10437,6 +9655,28 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "无法重试“%@”——无法连接到服务器。"
+          }
+        }
+      }
+    },
+    "Couldn’t save a bookmark note. Your server no longer has this bookmark, or your account can’t change it." : {
+      "comment" : "Shown when the server refused a bookmark note edit for good (bookmark deleted or no permission)",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "无法存储书签备注。你的服务器上已没有此书签，或你的账户无权更改它。"
+          }
+        }
+      }
+    },
+    "Couldn’t save a bookmark. Your server no longer has this book, or your account can’t change it." : {
+      "comment" : "Shown when the server refused a new bookmark for good (book deleted or no permission)",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "无法存储书签。你的服务器上已没有这本书，或你的账户无权更改它。"
           }
         }
       }
@@ -10904,6 +10144,16 @@
         }
       }
     },
+    "Covers download again when they’re next shown" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "封面会在下次显示时重新下载"
+          }
+        }
+      }
+    },
     "Covers of the books you are part-way through. Tap one to open it." : {
       "localizations" : {
         "zh-Hans" : {
@@ -10965,6 +10215,16 @@
         }
       }
     },
+    "Create playlists in the app, see covers on collections and playlists, and start from recent searches on the Search tab." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "可在 App 内创建播放列表，合集和播放列表会显示封面，还可以在“搜索”标签页从最近搜索开始。"
+          }
+        }
+      }
+    },
     "Crown" : {
       "comment" : "Kids avatar picture name, read by VoiceOver",
       "localizations" : {
@@ -11004,6 +10264,16 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "当前账户"
+          }
+        }
+      }
+    },
+    "Current Audiobook" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "当前有声书"
           }
         }
       }
@@ -11094,6 +10364,16 @@
         }
       }
     },
+    "Custom HTTP Headers are for a server behind a proxy that needs its own header, such as Cloudflare Access or Authelia. Most people can leave them empty." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "自定义 HTTP 标头适用于位于代理之后、需要专属标头的服务器，例如 Cloudflare Access 或 Authelia。大多数人可以留空。"
+          }
+        }
+      }
+    },
     "Custom Sleep Timer" : {
       "comment" : "The title of a sheet that lets the user set a custom sleep timer.",
       "isCommentAutoGenerated" : true,
@@ -11172,6 +10452,17 @@
         }
       }
     },
+    "Daily goal: %lld min" : {
+      "comment" : "Stats goal menu button; %lld is the daily listening goal in minutes",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "每日目标：%lld 分钟"
+          }
+        }
+      }
+    },
     "Daily goal: %lld minutes." : {
       "comment" : "VoiceOver; %lld is the daily listening goal in minutes",
       "localizations" : {
@@ -11179,6 +10470,17 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "每日目标：%lld 分钟。"
+          }
+        }
+      }
+    },
+    "Daily goal: Off" : {
+      "comment" : "Stats goal menu button when the daily listening goal is switched off",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "每日目标：关闭"
           }
         }
       }
@@ -12543,6 +11845,27 @@
         }
       }
     },
+    "Downloads have their own switch: Download on Wi-Fi only, in Settings › Downloads." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "下载有单独的开关：“设置”›“下载”中的“仅在 Wi-Fi 下下载”。"
+          }
+        }
+      }
+    },
+    "downloads on any network" : {
+      "comment" : "Listening profile confirmation",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "任意网络均可下载"
+          }
+        }
+      }
+    },
     "Downloads this book so it can play without a connection" : {
       "localizations" : {
         "zh-Hans" : {
@@ -13019,6 +12342,17 @@
         }
       }
     },
+    "Episode Details" : {
+      "comment" : "Button on a podcast episode row that opens its full notes\nTitle of the sheet showing a podcast episode's full notes",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "单集详情"
+          }
+        }
+      }
+    },
     "Episode downloaded" : {
       "localizations" : {
         "zh-Hans" : {
@@ -13208,6 +12542,16 @@
         }
       }
     },
+    "Explore the Story…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "探索故事…"
+          }
+        }
+      }
+    },
     "Export" : {
       "comment" : "Section title for the export settings in the Reading Sites settings view.",
       "isCommentAutoGenerated" : true,
@@ -13259,6 +12603,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "导出与导入"
+          }
+        }
+      }
+    },
+    "Export & Import Connections" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "导出与导入连接"
+          }
+        }
+      }
+    },
+    "Export & Import Settings" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "导出与导入设置"
           }
         }
       }
@@ -13382,7 +12746,7 @@
       }
     },
     "export, import, backup, connections, servers" : {
-      "comment" : "Settings search keywords for 'Export / Import Connections', comma-separated. Translate each term and add common synonyms; keep commas between terms.",
+      "comment" : "Settings search keywords for 'Export & Import Connections', comma-separated. Translate each term and add common synonyms; keep commas between terms.",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -13432,6 +12796,16 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "只会导出服务器地址和用户名，绝不包含密码或自定义 HTTP 标头。导入时会预填“添加服务器”表单；你仍需输入该账户的密码，如果该服务器需要反向代理标头，也需要手动重新添加。“导出/导入设置”会以同样方式带上你的 App 偏好设置（播放、下载、外观、收藏），同样不包含任何凭据。"
+          }
+        }
+      }
+    },
+    "Exports server addresses and usernames only, never passwords or Custom HTTP Headers. Importing fills in the Add Server form; you still enter that account’s password, and add any Custom HTTP Headers again if that server needs them." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "仅导出服务器地址和用户名，绝不包含密码或自定义 HTTP 标头。导入后会填写“添加服务器”表单；你仍需输入该账户的密码，如果该服务器需要自定义 HTTP 标头，也需重新添加。"
           }
         }
       }
@@ -13497,6 +12871,28 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "睡眠前渐弱淡出"
+          }
+        }
+      }
+    },
+    "fade-out off" : {
+      "comment" : "Listening profile confirmation: the sleep timer no longer fades out",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "渐弱淡出已关闭"
+          }
+        }
+      }
+    },
+    "fade-out on" : {
+      "comment" : "Listening profile confirmation: the sleep timer fades out",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "渐弱淡出已开启"
           }
         }
       }
@@ -13829,6 +13225,16 @@
         }
       }
     },
+    "Fine Adjust…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "微调…"
+          }
+        }
+      }
+    },
     "Fine scrubbing" : {
       "localizations" : {
         "zh-Hans" : {
@@ -13870,7 +13276,7 @@
       }
     },
     "finished" : {
-      "comment" : "VoiceOver fragment in a book row's label: the book is finished\nVoiceOver fragment on a book tile for a finished book",
+      "comment" : "VoiceOver fragment in a book row's label: the book is finished\nVoiceOver fragment on a book tile for a finished book\nVoiceOver widget state, lowercase",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -13887,6 +13293,17 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "已听完"
+          }
+        }
+      }
+    },
+    "Finished · %@" : {
+      "comment" : "Widget / control subtitle for a book listened to the end. %@ is the book title.",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "已听完 · %@"
           }
         }
       }
@@ -13978,6 +13395,16 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "修复"
+          }
+        }
+      }
+    },
+    "Fixed: devices signed in to the same account now find each other." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "已修复：登录同一账户的设备现在可以找到彼此。"
           }
         }
       }
@@ -14536,6 +13963,16 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "目标、收听目标、每天分钟数、连续天数、圆环"
+          }
+        }
+      }
+    },
+    "Goes back to the list of nearby devices." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "返回附近设备列表。"
           }
         }
       }
@@ -15675,6 +15112,16 @@
         }
       }
     },
+    "It is made on this device from the downloaded audio. That takes a while and uses some battery and storage, so it only starts when you ask." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "转写稿在本设备上根据已下载的音频生成。这需要一些时间，也会消耗电量和存储空间，所以只在你要求时才开始。"
+          }
+        }
+      }
+    },
     "It may have been removed, or your server can’t be reached." : {
       "comment" : "Error message when a book can't be opened.",
       "isCommentAutoGenerated" : true,
@@ -15764,6 +15211,16 @@
         }
       }
     },
+    "Jump anywhere in the book" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "跳到书中任意位置"
+          }
+        }
+      }
+    },
     "Jump back available" : {
       "comment" : "VoiceOver announcement when an undo-seek chip appears",
       "localizations" : {
@@ -15826,6 +15283,16 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "正在跳转。"
+          }
+        }
+      }
+    },
+    "Jumps forward this many seconds when a chapter starts, and moves on to the next chapter this many seconds before one ends. Choosing a chapter, scrubbing or using next and previous chapter never triggers it." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "章节开始时向前跳过设定的秒数，并在章节结束前相同的秒数处进入下一章。选择章节、拖动进度条或使用上一章、下一章时不会触发。"
           }
         }
       }
@@ -16016,6 +15483,16 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "在 iCloud 中保存每本书的最后位置，这样在无法连接服务器时，你也可以从上次听到的地方继续。"
+          }
+        }
+      }
+    },
+    "Keeps your password in this device’s Keychain, so ShelfHead can sign you in again when a session expires or you switch servers. When off, no password is kept and you’re asked for it each time." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "将你的密码保存在此设备的钥匙串中，以便会话过期或切换服务器时 ShelfHead 能为你重新登录。关闭后不会保存密码，每次都会要求你输入。"
           }
         }
       }
@@ -16314,6 +15791,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "留空则使用章节和时间。"
+          }
+        }
+      }
+    },
+    "Leave empty to use your skip interval from Settings." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "留空则使用“设置”中的跳转间隔。"
           }
         }
       }
@@ -16653,6 +16140,16 @@
         }
       }
     },
+    "Listening Goal" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "收听目标"
+          }
+        }
+      }
+    },
     "Listening heatmap, last %lld weeks" : {
       "comment" : "%lld is a number of weeks",
       "localizations" : {
@@ -16718,6 +16215,17 @@
         }
       }
     },
+    "Listening profile off" : {
+      "comment" : "Toast after turning the listening profile off, when no setting changed",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "收听模式已关闭"
+          }
+        }
+      }
+    },
     "Listening profile set to %@." : {
       "localizations" : {
         "zh-Hans" : {
@@ -16745,6 +16253,16 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "收听模式、模式、预设、通勤、睡眠模式、工作模式、驾驶、场景、情景"
+          }
+        }
+      }
+    },
+    "Listening Profiles say what they changed and can be undone. Touch and hold Speed for presets." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "收听模式会说明更改了哪些设置，并可撤销。按住“速度”可选择预设。"
           }
         }
       }
@@ -17265,6 +16783,16 @@
         }
       }
     },
+    "Make one here, or open a book and choose Add to Playlist." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "在这里新建，或打开一本书并选择“添加到播放列表”。"
+          }
+        }
+      }
+    },
     "Make Video" : {
       "localizations" : {
         "zh-Hans" : {
@@ -17769,6 +17297,17 @@
         }
       }
     },
+    "min" : {
+      "comment" : "Goal widget circular gauge: unit under today's minutes",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "分钟"
+          }
+        }
+      }
+    },
     "min this week" : {
       "comment" : "Share card stat caption",
       "localizations" : {
@@ -17873,6 +17412,16 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "混音带"
+          }
+        }
+      }
+    },
+    "Mixtapes and Want to Read have their own rows on Home." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "“混音带”和“想读”现在在主页有各自的入口。"
           }
         }
       }
@@ -18301,6 +17850,27 @@
         }
       }
     },
+    "Needs connection" : {
+      "comment" : "CarPlay Library row detail: the row needs the server, which can't be reached",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "需要网络连接"
+          }
+        }
+      }
+    },
+    "Needs Haptic feedback." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "需要打开“触感反馈”。"
+          }
+        }
+      }
+    },
     "Needs iOS 18 or later." : {
       "comment" : "Note explaining that the feature needs iOS 18 or later.",
       "isCommentAutoGenerated" : true,
@@ -18533,6 +18103,17 @@
         }
       }
     },
+    "next book plays by itself" : {
+      "comment" : "Listening profile confirmation: Up Next autoplay on",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "自动播放下一本"
+          }
+        }
+      }
+    },
     "Next chapter" : {
       "localizations" : {
         "zh-Hans" : {
@@ -18650,6 +18231,17 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "没有与“%@”匹配的作者"
+          }
+        }
+      }
+    },
+    "no automatic next book" : {
+      "comment" : "Listening profile confirmation: Up Next autoplay off",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "不自动播放下一本"
           }
         }
       }
@@ -19159,6 +18751,17 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "没有与“%@”匹配的演播者"
+          }
+        }
+      }
+    },
+    "No notes for this episode." : {
+      "comment" : "Episode Details sheet when the episode has no description",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "此单集没有简介。"
           }
         }
       }
@@ -20023,6 +19626,16 @@
         }
       }
     },
+    "Notifications and widgets" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "通知与小组件"
+          }
+        }
+      }
+    },
     "Notifications Are Off" : {
       "localizations" : {
         "zh-Hans" : {
@@ -20222,6 +19835,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "默认关闭。继续播放你当前的书。"
+          }
+        }
+      }
+    },
+    "Off until you turn them on. If you already use them, nothing changes." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "默认关闭，需要时再打开。如果你已在使用，则不会有任何变化。"
           }
         }
       }
@@ -20668,6 +20291,26 @@
         }
       }
     },
+    "Open a book and choose Add to Collection to put it here." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "打开一本书并选择“添加到合集”，即可将其放到这里。"
+          }
+        }
+      }
+    },
+    "Open a book and choose Add to Playlist to put it here." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "打开一本书并选择“添加到播放列表”，即可将其放到这里。"
+          }
+        }
+      }
+    },
     "Open a book, tap Clip in the player's menu, then Add to Mixtape." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -20966,6 +20609,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "将打开 GitHub 问题页面。如需附上报告，请先“分享诊断信息”；报告不含你的服务器地址。"
+          }
+        }
+      }
+    },
+    "Opens a GitHub issue. You can paste in a feedback report; it leaves out your server address." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "将打开 GitHub 问题页面。你可以粘贴一份反馈报告；报告不含你的服务器地址。"
           }
         }
       }
@@ -21493,6 +21146,17 @@
         }
       }
     },
+    "password, remember password, stay signed in, sign in, keychain" : {
+      "comment" : "Settings search keywords for 'Remember password', comma-separated. Translate each term and add common synonyms; keep commas between terms.",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "密码、记住密码、保持登录、登录、钥匙串、存储密码、自动登录"
+          }
+        }
+      }
+    },
     "password, sign in, keychain" : {
       "comment" : "Settings search keywords for 'Stay signed in', comma-separated. Translate each term and add common synonyms; keep commas between terms.",
       "extractionState" : "stale",
@@ -21622,6 +21286,17 @@
         }
       }
     },
+    "Paused · %@" : {
+      "comment" : "Sleep timer Live Activity while paused. %@ is the book title.",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "已暂停 · %@"
+          }
+        }
+      }
+    },
     "Paw print" : {
       "comment" : "Avatar picture name, read by VoiceOver",
       "localizations" : {
@@ -21746,6 +21421,17 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "选择一本你听到一半的书"
+          }
+        }
+      }
+    },
+    "Pick up %@ where you left off." : {
+      "comment" : "Daily reminder notification body. %@ is the title of the book being listened to.",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "从上次听到的地方继续收听《%@》。"
           }
         }
       }
@@ -22344,6 +22030,17 @@
         }
       }
     },
+    "Playing instead of %@, now first in Up Next" : {
+      "comment" : "Toast with Undo after a tap in Up Next replaced the current book, which went back to the top of Up Next. %@ is the previous book or episode title",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "正在播放，已替代《%@》，它现在排在待播列表首位"
+          }
+        }
+      }
+    },
     "Playing next" : {
       "comment" : "Toast after Play Next puts a book at the head of the Up Next queue",
       "localizations" : {
@@ -22848,6 +22545,17 @@
         }
       }
     },
+    "Profile off: %@" : {
+      "comment" : "Toast after turning the listening profile off. %@ lists what went back, e.g. 1×, boost off",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "收听模式已关闭：%@"
+          }
+        }
+      }
+    },
     "Profile Picker" : {
       "comment" : "Section header title for the profile picker settings.",
       "isCommentAutoGenerated" : true,
@@ -22977,6 +22685,16 @@
         }
       }
     },
+    "Queue the next book in this series, or open any book and choose Up Next from its More options." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "将此系列的下一本加入待播列表，或打开任意一本书，在“更多选项”中选择“待播列表”。"
+          }
+        }
+      }
+    },
     "Queued" : {
       "comment" : "Download row status for a book waiting its turn",
       "localizations" : {
@@ -23060,6 +22778,16 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "快捷预设"
+          }
+        }
+      }
+    },
+    "Quieter download notifications, a daily reminder that knows you listened, and a sleep timer that shows when it ends." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "下载通知更安静，每日提醒会知道你是否已收听，睡眠定时器会显示结束时间。"
           }
         }
       }
@@ -23656,6 +23384,16 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "剩余时间"
+          }
+        }
+      }
+    },
+    "Remember password" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "记住密码"
           }
         }
       }
@@ -24400,6 +24138,16 @@
         }
       }
     },
+    "Reset Volume & Tone" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "重置音量与音色"
+          }
+        }
+      }
+    },
     "Resource not found" : {
       "comment" : "Error message displayed when a requested resource cannot be found.",
       "extractionState" : "stale",
@@ -25070,6 +24818,16 @@
         }
       }
     },
+    "Saves now. You can add a title afterwards." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "立即保存。之后可以添加标题。"
+          }
+        }
+      }
+    },
     "Say something about this part" : {
       "localizations" : {
         "zh-Hans" : {
@@ -25173,6 +24931,28 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "计划、定时、就寝、睡前、时段、时间段、睡觉时间"
+          }
+        }
+      }
+    },
+    "screen can sleep" : {
+      "comment" : "Listening profile confirmation",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "屏幕可自动锁定"
+          }
+        }
+      }
+    },
+    "screen stays awake" : {
+      "comment" : "Listening profile confirmation",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "屏幕保持常亮"
           }
         }
       }
@@ -25473,6 +25253,17 @@
         }
       }
     },
+    "Searches for this again" : {
+      "comment" : "VoiceOver hint on a recent search in the Search tab",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "再次搜索此内容"
+          }
+        }
+      }
+    },
     "Searching…" : {
       "comment" : "Text displayed in a loading view while searching for books.",
       "isCommentAutoGenerated" : true,
@@ -25492,6 +25283,16 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "第二强调色"
+          }
+        }
+      }
+    },
+    "Seconds" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "秒数"
           }
         }
       }
@@ -25696,6 +25497,17 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "发送"
+          }
+        }
+      }
+    },
+    "Send & Share" : {
+      "comment" : "Book Detail menu: submenu holding Send to E-reader, Recommend, Listening Link, Download to Apple Watch and Share Progress",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "发送与分享"
           }
         }
       }
@@ -25914,6 +25726,17 @@
         }
       }
     },
+    "series continues" : {
+      "comment" : "Listening profile confirmation: auto-continue series on",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "自动续播系列"
+          }
+        }
+      }
+    },
     "Series not found" : {
       "comment" : "Title of a view when a series isn't in the library's series list.",
       "isCommentAutoGenerated" : true,
@@ -25922,6 +25745,17 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "未找到该系列"
+          }
+        }
+      }
+    },
+    "series won’t continue" : {
+      "comment" : "Listening profile confirmation: auto-continue series off",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "不自动续播系列"
           }
         }
       }
@@ -26426,6 +26260,16 @@
         }
       }
     },
+    "Sets volume boost to off and bass and treble to flat." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "关闭音量增强，并将低音和高音恢复为平直。"
+          }
+        }
+      }
+    },
     "Settings" : {
       "localizations" : {
         "zh-Hans" : {
@@ -26590,6 +26434,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "分享诊断信息"
+          }
+        }
+      }
+    },
+    "Share Feedback Report" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "分享反馈报告"
           }
         }
       }
@@ -27160,6 +27014,16 @@
         }
       }
     },
+    "Show Finished" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "显示已听完"
+          }
+        }
+      }
+    },
     "Show header value" : {
       "localizations" : {
         "zh-Hans" : {
@@ -27329,6 +27193,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "仅显示前 %lld 个结果。请输入更具体的内容来缩小范围。"
+          }
+        }
+      }
+    },
+    "Shows the full episode notes" : {
+      "comment" : "VoiceOver hint on a podcast episode's details button",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "显示完整的单集简介"
           }
         }
       }
@@ -28053,12 +27928,32 @@
         }
       }
     },
+    "Skip back ${seconds} seconds" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "后退 ${seconds} 秒"
+          }
+        }
+      }
+    },
     "Skip back and forward for this book only, on the player, lock screen and widgets." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "仅对这本书生效的后退和前进间隔，适用于播放器、锁定屏幕和小组件。"
+          }
+        }
+      }
+    },
+    "Skip back by your skip interval" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "按你的跳转间隔后退"
           }
         }
       }
@@ -28142,6 +28037,26 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "前进 %lld 秒"
+          }
+        }
+      }
+    },
+    "Skip forward ${seconds} seconds" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "前进 ${seconds} 秒"
+          }
+        }
+      }
+    },
+    "Skip forward by your skip interval" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "按你的跳转间隔前进"
           }
         }
       }
@@ -28284,12 +28199,52 @@
         }
       }
     },
+    "Skipping" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "跳过"
+          }
+        }
+      }
+    },
+    "Skipping…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "跳过…"
+          }
+        }
+      }
+    },
+    "Skips chapters that look like publisher intros and outros, such as “Opening Credits”, “Also by this author” or copyright pages. Title matching isn’t perfect, so check it on a few of your books before leaving it on." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "跳过看起来像出版方片头和片尾的章节，例如“片头字幕”“作者其他作品”或版权页。标题匹配并不完美，请先在几本书上确认效果，再决定是否保持开启。"
+          }
+        }
+      }
+    },
     "Skips chapters titled like credits." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "跳过标题类似制作人员名单的章节。"
+          }
+        }
+      }
+    },
+    "Skips the seconds you choose at the start and end of every chapter. Applies to this book only · deliberate seeks never skip." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "跳过每章开头和结尾的指定秒数。仅适用于这本书 · 手动跳转不会被跳过。"
           }
         }
       }
@@ -28583,6 +28538,17 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "智能睡眠定时器"
+          }
+        }
+      }
+    },
+    "Some bookmark changes couldn’t be saved. Your server no longer has those books or bookmarks, or your account can’t change them." : {
+      "comment" : "Toast when several queued bookmark changes were refused by the server and removed from the sync queue",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "部分书签更改无法存储。你的服务器上已没有这些图书或书签，或你的账户无权更改它们。"
           }
         }
       }
@@ -29303,6 +29269,23 @@
         }
       }
     },
+    "Starts with %@, then %lld more at the top of Up Next." : {
+      "comment" : "Caption under Play in Order; first %@ is the title of the first book, %lld is how many more go to the head of the Up Next queue, ahead of anything already queued",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Starts with %1$@, then %2$lld more at the top of Up Next."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "从《%1$@》开始，另外 %2$lld 本放到待播列表最前面。"
+          }
+        }
+      }
+    },
     "Starts with %@, then %lld more in Up Next." : {
       "comment" : "Caption under Play in Order; first %@ is the title of the first book, %lld is how many more are queued",
       "extractionState" : "stale",
@@ -29497,6 +29480,17 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "在附近的章节分隔处停止。"
+          }
+        }
+      }
+    },
+    "stops at chapter end" : {
+      "comment" : "Listening profile confirmation: playback stops at the end of the chapter",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "本章结束时停止"
           }
         }
       }
@@ -29743,6 +29737,28 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "向右轻扫即可播放，向左轻扫即可移除。离线时也可使用。"
+          }
+        }
+      }
+    },
+    "Swipe right to play. Swipe left to remove or keep downloaded. Works offline." : {
+      "comment" : "Downloads footer; names the swipe actions on a downloaded book when none can be sent to a nearby device",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "向右轻扫即可播放。向左轻扫可移除或保留下载。离线时也可使用。"
+          }
+        }
+      }
+    },
+    "Swipe right to play. Swipe left to remove, keep downloaded or send to a nearby device. Works offline." : {
+      "comment" : "Downloads footer; names the swipe actions on a downloaded book",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "向右轻扫即可播放。向左轻扫可移除、保留下载或发送到附近设备。离线时也可使用。"
           }
         }
       }
@@ -30190,6 +30206,16 @@
         }
       }
     },
+    "Tapping a queued book keeps the one you were playing, with Undo. Play in Order plays the rest next." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "轻点待播列表中的书时，会保留你正在听的那本，并可撤销。“按顺序播放”会接着播放其余的书。"
+          }
+        }
+      }
+    },
     "Target %lld wpm" : {
       "comment" : "A label displaying the target words per minute for the narrator.",
       "isCommentAutoGenerated" : true,
@@ -30587,6 +30613,16 @@
         }
       }
     },
+    "The bookmark couldn’t be saved. Your server no longer has this book, or your account can’t change it." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "书签无法存储。你的服务器上已没有这本书，或你的账户无权更改它。"
+          }
+        }
+      }
+    },
     "The books stay in your library." : {
       "localizations" : {
         "zh-Hans" : {
@@ -30811,8 +30847,9 @@
         }
       }
     },
-    "The file says book %@ in this series. Audiobookshelf can’t take a number while uploading; set it on the book afterwards." : {
+    "The file says book %@ in this series. Audiobookshelf can't take a number while uploading; set it on the book afterwards." : {
       "comment" : "A note in the upload form explaining that the suggested book number is not suitable for audiobooks.",
+      "extractionState" : "stale",
       "isCommentAutoGenerated" : true,
       "localizations" : {
         "zh-Hans" : {
@@ -30823,9 +30860,8 @@
         }
       }
     },
-    "The file says book %@ in this series. Audiobookshelf can't take a number while uploading; set it on the book afterwards." : {
+    "The file says book %@ in this series. Audiobookshelf can’t take a number while uploading; set it on the book afterwards." : {
       "comment" : "A note in the upload form explaining that the suggested book number is not suitable for audiobooks.",
-      "extractionState" : "stale",
       "isCommentAutoGenerated" : true,
       "localizations" : {
         "zh-Hans" : {
@@ -31118,6 +31154,16 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "无法准备回顾的语音。"
+          }
+        }
+      }
+    },
+    "The ring on the Stats tab." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "即“统计”标签页中的圆环。"
           }
         }
       }
@@ -32671,12 +32717,45 @@
         }
       }
     },
+    "timer %lld min" : {
+      "comment" : "Listening profile confirmation: a sleep timer was set. %lld is minutes",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "定时 %lld 分钟"
+          }
+        }
+      }
+    },
     "Timer length" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "定时器时长"
+          }
+        }
+      }
+    },
+    "timer off" : {
+      "comment" : "Listening profile confirmation: the sleep timer was cancelled",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "已取消定时"
+          }
+        }
+      }
+    },
+    "timer: %@" : {
+      "comment" : "Listening profile confirmation: the sleep timer changed. %@ is the timer, e.g. End of book",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "定时：%@"
           }
         }
       }
@@ -32793,6 +32872,16 @@
         }
       }
     },
+    "To have your other downloaded books transcribed overnight while charging, turn that on in Settings › Transcripts." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "如果想在夜间充电时转写其他已下载的图书，请在“设置 › 转写稿”中打开该选项。"
+          }
+        }
+      }
+    },
     "To join one instead, ask its owner to send you an invitation and open it on this iPhone." : {
       "localizations" : {
         "zh-Hans" : {
@@ -32809,6 +32898,16 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "要存储卡片，请在“设置”中允许 ShelfHead 添加照片。"
+          }
+        }
+      }
+    },
+    "To start one, open a book and choose Add to Collection." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "要新建合集，请打开一本书并选择“添加到合集”。"
           }
         }
       }
@@ -33016,6 +33115,16 @@
         }
       }
     },
+    "Touch and hold Bookmarks to save this moment without opening the list." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "按住“书签”即可保存此刻，无需打开列表。"
+          }
+        }
+      }
+    },
     "Touch and hold the app icon for Resume, Downloads and Search. New Control Centre controls skip back, skip forward and add a bookmark." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -33023,6 +33132,16 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "长按 App 图标可使用“继续播放”“下载”和“搜索”。控制中心新增了后退、前进和添加书签控制。"
+          }
+        }
+      }
+    },
+    "Touch and hold this bar, then drag to move through the whole book." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "按住此进度条，然后拖动即可在整本书中移动。"
           }
         }
       }
@@ -33066,6 +33185,16 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "转写"
+          }
+        }
+      }
+    },
+    "Transcribe This Book" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "转写这本书"
           }
         }
       }
@@ -33114,12 +33243,32 @@
         }
       }
     },
+    "Transcribes your downloaded books overnight, only on power. Skipped in Low Power Mode or when the phone is hot." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "在夜间接通电源时转写你已下载的图书。低电量模式下或手机发热时会跳过。"
+          }
+        }
+      }
+    },
     "Transcribing…" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "正在转写…"
+          }
+        }
+      }
+    },
+    "Transcribing… %lld%%" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "正在转写… %lld%%"
           }
         }
       }
@@ -33266,6 +33415,26 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "转写稿在这台 iPhone 上根据已下载的书籍生成，绝不会离开设备。它们用于搜索、字幕等功能。"
+          }
+        }
+      }
+    },
+    "Transcripts are off. Transcribe turns them on for this book." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "转写稿已关闭。点按“转写”会为这本书打开转写稿。"
+          }
+        }
+      }
+    },
+    "Transcripts are turned off. The button below turns them on and transcribes this book only." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "转写稿已关闭。点按下方按钮会将其打开，并且只转写这本书。"
           }
         }
       }
@@ -33519,12 +33688,32 @@
         }
       }
     },
+    "Turn on Book transcripts first." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "请先打开“书籍转写稿”。"
+          }
+        }
+      }
+    },
     "Turn on Siri for ShelfHead in the Settings app to ask Siri to play a book." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "请在“设置”中为 ShelfHead 打开 Siri，即可让 Siri 播放有声书。"
+          }
+        }
+      }
+    },
+    "Turn On Transcripts and Transcribe This Book" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "打开转写稿并转写这本书"
           }
         }
       }
@@ -33829,6 +34018,17 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "取消星标"
+          }
+        }
+      }
+    },
+    "Until %@" : {
+      "comment" : "Control Centre sleep timer value while a countdown runs. %@ is the time it ends, e.g. 11:42 PM.",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "%@ 前"
           }
         }
       }
@@ -34199,6 +34399,16 @@
         }
       }
     },
+    "Use default lengths" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "使用默认跳转间隔"
+          }
+        }
+      }
+    },
     "Use default skip" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -34206,6 +34416,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "使用默认跳转间隔"
+          }
+        }
+      }
+    },
+    "Use default timing" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "使用默认时长"
           }
         }
       }
@@ -34511,6 +34731,16 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "音量增强 / 低音 / 高音"
+          }
+        }
+      }
+    },
+    "Volume boost, bass and treble apply to every book, not only the one playing." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "音量增强、低音和高音适用于所有书籍，而不仅是正在播放的这本。"
           }
         }
       }
@@ -34908,6 +35138,17 @@
         }
       }
     },
+    "Wi-Fi-only downloads" : {
+      "comment" : "Listening profile confirmation",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "仅在 Wi-Fi 下下载"
+          }
+        }
+      }
+    },
     "Wi-Fi-only downloads are on. Connect to Wi-Fi, or turn this off in Settings." : {
       "comment" : "Error message when trying to download a book while on Wi-Fi-only mode.",
       "extractionState" : "stale",
@@ -35170,6 +35411,16 @@
         }
       }
     },
+    "You can close this. Transcribing carries on." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "可以关闭此页面，转写会继续进行。"
+          }
+        }
+      }
+    },
     "You can undo this" : {
       "localizations" : {
         "zh-Hans" : {
@@ -35356,8 +35607,7 @@
       }
     },
     "You’re offline" : {
-      "comment" : "Title of an empty state when the user is offline.",
-      "isCommentAutoGenerated" : true,
+      "comment" : "Connectivity banner: device has no network\nMini player status when the device has no network",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -35853,6 +36103,16 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "你的头像"
+          }
+        }
+      }
+    },
+    "Your reading list from Goodreads, StoryGraph or Hardcover" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "来自 Goodreads、StoryGraph 或 Hardcover 的阅读清单"
           }
         }
       }

@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 /// Batch 443: the Reading Sites page content (Hardcover sync, want-to-read import, finished-books
 /// export). Like `TranscriptsSettingsView`, the body is a group of sections for
 /// `SettingsCategoryPage` to host. Nothing syncs until a token is connected and a toggle is on.
+/// Batch 511: the first of the two sections of Settings › Services (Release Radar follows).
 struct ReadingSitesView: View {
     @AppStorage(SettingsKeys.readingSiteSyncProgress) private var syncProgress = false
     @AppStorage(SettingsKeys.readingSiteMarkFinished) private var markFinished = false
